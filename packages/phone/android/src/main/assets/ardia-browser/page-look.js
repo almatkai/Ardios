@@ -203,8 +203,22 @@
     }
     return { ...next, docked: !!next.element };
   };
+  const menuSpan = (element) => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (!element || !(w > 0)) return null;
+    let top = element.getBoundingClientRect().top;
+    for (let node = composedParent(element); node && node !== body && node !== document.documentElement; node = composedParent(node)) {
+      const r = node.getBoundingClientRect();
+      if (r.height > h * 0.35 || r.bottom < h - 72) break;
+      top = Math.min(top, r.top);
+    }
+    const height = h - top;
+    return height > 0 && height <= h * 0.35 ? height / w : 0;
+  };
   const scale = window.visualViewport?.scale;
   const current = measureBottom();
+  const bottomBarSpan = menuSpan(current.element);
   const bottomBar = current.docked;
   let needsNativeClearance = false;
   const bottomBarColor = current.color;
@@ -399,5 +413,5 @@
     if (body) delete body.dataset.ardiaBasePad;
   }
   if (pageAtEnd && needsClearance && scrollRoot.scrollHeight > pageHeight) scrollRoot.scrollTo({ top: scrollRoot.scrollHeight, behavior: 'instant' });
-  return JSON.stringify({ icon: scored.length ? scored[0].href : null, theme: meta ? resolve(meta.getAttribute('content')) : null, background, content, bottomBar: bottomBar || needsNativeClearance, bottomBarColor });
+  return JSON.stringify({ icon: scored.length ? scored[0].href : null, theme: meta ? resolve(meta.getAttribute('content')) : null, background, content, bottomBar: bottomBar || needsNativeClearance, bottomBarColor, bottomBarSpan });
 })

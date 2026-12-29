@@ -54,3 +54,24 @@ test("a page that scrolls in its own box gets the room under the toolbar inside 
     assert.deepEqual([room(), attributes.size], [0, 0]);
   }
 });
+
+test("the site's own bottom menu reports its height, whichever part of it was hit", () => {
+  const body = { innerText: "Money", dataset: {}, boxShadow: "none" };
+  const look = (menuHeight) => {
+    const menu = {
+      parentElement: body, position: "fixed", matches: () => false, querySelector: () => null,
+      getBoundingClientRect: () => ({ top: 800 - menuHeight, bottom: 800, height: menuHeight, width: 400, left: 0, right: 400 }),
+    };
+    const link = {
+      parentElement: menu, position: "static", matches: selector => selector.includes("a,button"),
+      getBoundingClientRect: () => ({ top: 740, bottom: 784, height: 44, width: 60, left: 170, right: 230 }),
+    };
+    const document = {
+      body, documentElement: { scrollHeight: 800 }, querySelectorAll: () => [], getElementById: () => null,
+      elementsFromPoint: (x, y) => (x >= 170 && x < 230 && y >= 740 && y < 784 ? [link, menu, body] : [body]),
+    };
+    return JSON.parse(vm.runInNewContext(withClearance(0), { window: { innerWidth: 400, innerHeight: 800 }, document, getComputedStyle: node => node }));
+  };
+  assert.deepEqual([look(80).bottomBar, look(80).bottomBarSpan], [true, 0.2]);
+  assert.equal(look(600).bottomBarSpan, 60 / 400);
+});

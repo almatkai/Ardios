@@ -3,7 +3,6 @@ package com.ardia.android.ui
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -253,6 +251,7 @@ class TabSwipeController(private val scope: CoroutineScope) {
     var settlingTab by mutableStateOf<Tab?>(null)
         private set
     var width by mutableFloatStateOf(0f)
+    var height by mutableFloatStateOf(0f)
     var currentTabId by mutableStateOf<String?>(null)
     var left by mutableStateOf<Tab?>(null)
     var right by mutableStateOf<Tab?>(null)
@@ -505,6 +504,7 @@ fun TabSwipeCard(
     browser: Browser,
     tab: Tab,
     pictureRevision: Long,
+    window: () -> Float,
     modifier: Modifier = Modifier,
     edgeShadowSide: Int = 0,
     edgeShadowAlpha: () -> Float = { 0f },
@@ -537,12 +537,12 @@ fun TabSwipeCard(
                     .background(Brush.horizontalGradient(colors)),
             )
         }
-        Column(Modifier.fillMaxSize().background(scheme.surface)) {
+        Column(Modifier.fillMaxSize().background(pageFloor(browser, tab) ?: scheme.surface)) {
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tone ?: scheme.surface))
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val shown = picture
                 if (shown != null) {
-                    Image(bitmap = shown, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                    GlidingPagePicture(browser, tab, shown, window, { 1f }, Modifier.fillMaxSize())
                 } else {
                     TabFace(tab, title, tone)
                 }

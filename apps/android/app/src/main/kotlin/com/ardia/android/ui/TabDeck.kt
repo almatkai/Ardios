@@ -2,6 +2,7 @@ package com.ardia.android.ui
 
 import com.ardia.android.glass.glassFade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -162,6 +163,10 @@ fun TabDeck(
         }
     }
     val flying = active?.takeUnless { it.phase == DeckTransitionPhase.SettlingTab || transition.lifting }
+    val barCollapsed by browser.barCollapsed.collectAsState()
+    val folds = flying != null && barCollapsed
+    val foldShare = animateFloatAsState(if (folds) 1f else 0f, BrowserMotion.reveal.spec(), label = "deckFold")
+    val fold: () -> Float = remember(transition) { { transition.folded(foldShare.value) } }
     val rise = with(density) { DeckTransitionPose.CHROME_RISE.dp.toPx() }
     GlassTheme {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -237,6 +242,8 @@ fun TabDeck(
                     DeckTransitionPageBar(
                         browser = browser,
                         tab = flying.tab,
+                        folds = folds,
+                        fold = fold,
                         modifier = (if (exiting) Modifier.zIndex(1f) else Modifier.clearAndSetSemantics {}).glassFade { transition.active?.pose?.pageBarAlpha(transition.currentProgress()) ?: 0f },
                     )
                 }
@@ -247,7 +254,7 @@ fun TabDeck(
                     passing = exiting || transition.lifting,
                     onSearch = { searching = true },
                     onSidebar = { if (!exiting && !overlayVisible) openSidebar() },
-                    modifier = (if (exiting) Modifier.clearAndSetSemantics {} else Modifier).glassFade(controls),
+                    modifier = (if (exiting) Modifier.clearAndSetSemantics {} else Modifier).foldingAway(fold = fold).glassFade(controls),
                 )
             }
         }

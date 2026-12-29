@@ -26,7 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import com.ardia.android.browse.Browser
 import com.ardia.android.browse.parseTone
 import com.ardia.browser.PageState
@@ -127,6 +130,17 @@ class DeckTransitionController {
     fun currentProgress(): Float {
         val current = active ?: return 0f
         return if (syncedSerial == current.serial) progress.value else current.initialProgress
+    }
+
+    fun landing(): Float = when (active?.phase) {
+        DeckTransitionPhase.OpeningTab -> (1f - currentProgress()).coerceIn(0f, 1f)
+        DeckTransitionPhase.SettlingTab -> 1f
+        else -> 0f
+    }
+
+    fun folded(share: Float): Float = when (active?.phase) {
+        DeckTransitionPhase.OpeningTab, DeckTransitionPhase.EnteringDeck -> (1f - currentProgress()).coerceIn(0f, 1f) * share
+        else -> 0f
     }
 
     fun currentFrame(): DeckRect? {
@@ -321,7 +335,7 @@ fun DeckFlyingCard(
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val shown = picture
             if (shown != null) {
-                PagePicture(shown, Modifier.fillMaxSize())
+                GlidingPagePicture(browser, tab, shown, { transition.pose.pageFrame.height }, controller::landing, Modifier.fillMaxSize())
             } else {
                 Box(Modifier.fillMaxSize().unscaled(controller)) { TabFace(tab, title, tone) }
             }
@@ -330,7 +344,7 @@ fun DeckFlyingCard(
 }
 
 @Composable
-fun DeckTransitionPageBar(browser: Browser, tab: Tab, modifier: Modifier) {
+fun DeckTransitionPageBar(browser: Browser, tab: Tab, folds: Boolean, fold: () -> Float, modifier: Modifier) {
     val snapshot by browser.snapshot.collectAsState()
     val page by browser.shownPage.collectAsState()
     val matchingPage = page?.takeIf { it.id == tab.id }
@@ -338,6 +352,19 @@ fun DeckTransitionPageBar(browser: Browser, tab: Tab, modifier: Modifier) {
     val line = remember(snapshot, tab.isPrivate) { browser.swipeLine(tab.isPrivate) }
     val model = barModel(browser, state, tab.url, tab.faviconUrl, tab.isPrivate, line.size, tab.isQuick)
     MaterialTheme(colorScheme = LocalBarLook.current.scheme ?: MaterialTheme.colorScheme) {
-        GlassBar(browser, model, line.size, pager = null, modifier = modifier, passing = true)
+        GlassBar(browser, model, line.size, pager = null, modifier = modifier.foldingAway(fold = fold), passing = true)
+        if (folds) {
+            val slim = state.hasBottomBar
+            BarPill(
+                model,
+                onExpand = {},
+                onMenu = {},
+                modifier = Modifier
+                    .zIndex(2f)
+                    .clearAndSetSemantics {}
+                    .graphicsLayer { translationY = if (slim) (Bar.inset - Bar.slimInset).toPx() * fold() else 0f }
+                    .foldingIn(fold = fold),
+            )
+        }
     }
 }

@@ -154,6 +154,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
         pager.finishSettling()
     }
     val settling = pager.settlingTab
+    val window = remember(pager) { { pager.height } }
     val hasLeft = left != null
     val hasRight = right != null
     val activeDrag by remember(pager) {
@@ -196,7 +197,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
             val preview = deckTransition.active
             if (preview?.phase == DeckTransitionPhase.SettlingTab) {
                 TabSwipeCard(
-                    browser, preview.tab, pictureRevision,
+                    browser, preview.tab, pictureRevision, window,
                     modifier = Modifier.blockPreviewTouches().graphicsLayer { alpha = deckTransition.currentOverlayAlpha() },
                 )
             } else if (cover != RestoreCover.Hidden) {
@@ -212,7 +213,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
                         contentAlignment = Alignment.Center,
                     ) {
                         if (cover == RestoreCover.Picture && restorePicture != null) {
-                            TabSwipeCard(browser, tab, pictureRevision, initialPicture = restorePicture)
+                            TabSwipeCard(browser, tab, pictureRevision, window, initialPicture = restorePicture)
                         } else {
                             CircularProgressIndicator()
                         }
@@ -229,13 +230,14 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
             }
         }
         if (settling != null) {
-            TabSwipeCard(browser, settling, pictureRevision, modifier = Modifier.blockPreviewTouches())
+            TabSwipeCard(browser, settling, pictureRevision, window, modifier = Modifier.blockPreviewTouches())
         } else if (activeDrag) {
             if (left != null && dragSide == -1) {
                 TabSwipeCard(
                     browser = browser,
                     tab = left,
                     pictureRevision = pictureRevision,
+                    window = window,
                     edgeShadowSide = -1,
                     edgeShadowAlpha = { incoming(-1).shadow },
                     modifier = Modifier.graphicsLayer {
@@ -250,6 +252,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
                     browser = browser,
                     tab = right,
                     pictureRevision = pictureRevision,
+                    window = window,
                     edgeShadowSide = 1,
                     edgeShadowAlpha = { incoming(1).shadow },
                     modifier = Modifier.graphicsLayer {
@@ -319,7 +322,10 @@ private fun BrowsingScaffold(
             .fillMaxSize()
             .then(if (docked && !transition.lifting) Modifier.background(background) else Modifier)
             .then(if (pageHasKeyboard) Modifier.windowInsetsPadding(ime) else Modifier)
-            .onSizeChanged { pager.width = it.width.toFloat() },
+            .onSizeChanged {
+                pager.width = it.width.toFloat()
+                pager.height = it.height.toFloat()
+            },
         content = {
             Box(Modifier.fillMaxSize().glassSource(backdrop)) { content() }
             Box(

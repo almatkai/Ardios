@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -185,6 +186,26 @@ fun Modifier.combinedClickableCompat(onClick: () -> Unit, onLongClick: (() -> Un
 internal fun foldingBarHeight(expanded: Int, folded: Int, progress: Float): Int =
     lerp(expanded, folded, progress.coerceIn(0f, 1f))
 
+private val FoldOrigin = TransformOrigin(0.5f, 1f)
+
+internal fun Modifier.foldingAway(still: Boolean = false, fold: () -> Float): Modifier = graphicsLayer {
+    val folded = fold()
+    val scale = if (still) 1f else lerp(1f, Bar.pillHeight / Bar.height, folded)
+    scaleX = scale
+    scaleY = scale
+    alpha = 1f - folded
+    transformOrigin = FoldOrigin
+}
+
+internal fun Modifier.foldingIn(still: Boolean = false, fold: () -> Float): Modifier = graphicsLayer {
+    val folded = fold()
+    val scale = if (still) 1f else lerp(Bar.height / Bar.pillHeight, 1f, folded)
+    scaleX = scale
+    scaleY = scale
+    alpha = folded
+    transformOrigin = FoldOrigin
+}
+
 @Composable
 fun FoldingPageBar(
     playerRoom: Dp,
@@ -205,7 +226,6 @@ fun FoldingPageBar(
     val pillInFront by remember(fold) { derivedStateOf { fold.value >= 0.5f } }
     val foreground = Modifier.zIndex(1f)
     val background = Modifier.clearAndSetSemantics {}
-    val pillScale = Bar.pillHeight / Bar.height
     Box(
         modifier = Modifier.layout { measurable, constraints ->
             val child = measurable.measure(constraints)
@@ -218,24 +238,12 @@ fun FoldingPageBar(
     ) {
         if (showBar) {
             bar(
-                (if (pillInFront) background else foreground).graphicsLayer {
-                    val scale = if (reduceMotion) 1f else lerp(1f, pillScale, fold.value)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - fold.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                },
+                (if (pillInFront) background else foreground).foldingAway(reduceMotion) { fold.value },
             )
         }
         if (showPill) {
             Row(
-                modifier = (if (pillInFront) foreground else background).graphicsLayer {
-                    val scale = if (reduceMotion) 1f else lerp(1f / pillScale, 1f, fold.value)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = fold.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                },
+                modifier = (if (pillInFront) foreground else background).foldingIn(reduceMotion) { fold.value },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BarPill(model, onExpand, onMenu, Modifier.weight(1f, fill = false), onStep = onStep, pager = pager)
