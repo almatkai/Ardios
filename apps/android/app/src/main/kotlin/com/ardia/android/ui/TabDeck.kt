@@ -230,6 +230,7 @@ fun TabDeck(
                         transition = flying,
                         controller = transition,
                         pictureRevision = pictureRevision,
+                        playerRoom = playerRoom,
                     )
                 }
             }

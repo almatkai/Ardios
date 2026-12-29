@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ardia.android.browse.Browser
 import com.ardia.android.browse.parseTone
@@ -505,6 +506,7 @@ fun TabSwipeCard(
     tab: Tab,
     pictureRevision: Long,
     window: () -> Float,
+    playerRoom: Dp,
     modifier: Modifier = Modifier,
     edgeShadowSide: Int = 0,
     edgeShadowAlpha: () -> Float = { 0f },
@@ -542,7 +544,7 @@ fun TabSwipeCard(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val shown = picture
                 if (shown != null) {
-                    GlidingPagePicture(browser, tab, shown, window, { 1f }, Modifier.fillMaxSize())
+                    GlidingPagePicture(browser, tab, shown, window, playerRoom, { 1f }, Modifier.fillMaxSize())
                 } else {
                     TabFace(tab, title, tone)
                 }

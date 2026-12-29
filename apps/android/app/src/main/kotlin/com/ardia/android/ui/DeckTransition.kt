@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Dp
 import com.ardia.android.browse.Browser
 import com.ardia.android.browse.parseTone
 import com.ardia.browser.PageState
@@ -317,6 +318,7 @@ fun DeckFlyingCard(
     transition: ActiveDeckTransition,
     controller: DeckTransitionController,
     pictureRevision: Long,
+    playerRoom: Dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -335,7 +337,7 @@ fun DeckFlyingCard(
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val shown = picture
             if (shown != null) {
-                GlidingPagePicture(browser, tab, shown, { transition.pose.pageFrame.height }, controller::landing, Modifier.fillMaxSize())
+                GlidingPagePicture(browser, tab, shown, { transition.pose.pageFrame.height }, playerRoom, controller::landing, Modifier.fillMaxSize())
             } else {
                 Box(Modifier.fillMaxSize().unscaled(controller)) { TabFace(tab, title, tone) }
             }

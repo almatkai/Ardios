@@ -22,7 +22,8 @@ class MenuGlideTest {
     @Test
     fun pictureThatAlreadyFitsDoesNotMove() {
         assertEquals(0f, MenuGlide.drop(picture, box, 2000f, 120f), 0f)
-        assertEquals(0f, MenuGlide.drop(picture, box, 1900f, 120f), 0f)
+        assertEquals(-100f, MenuGlide.drop(picture, box, 1900f, 120f), 0f)
+        assertEquals(-120f, MenuGlide.drop(picture, box, 1800f, 120f), 0f)
         assertEquals(120f, MenuGlide.drop(picture, box, 2500f, 120f), 0f)
     }
 

@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -155,6 +156,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
     }
     val settling = pager.settlingTab
     val window = remember(pager) { { pager.height } }
+    val playerRoom = miniPlayerRoom(miniPlayer, Surface.Browsing, false)
     val hasLeft = left != null
     val hasRight = right != null
     val activeDrag by remember(pager) {
@@ -197,7 +199,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
             val preview = deckTransition.active
             if (preview?.phase == DeckTransitionPhase.SettlingTab) {
                 TabSwipeCard(
-                    browser, preview.tab, pictureRevision, window,
+                    browser, preview.tab, pictureRevision, window, playerRoom,
                     modifier = Modifier.blockPreviewTouches().graphicsLayer { alpha = deckTransition.currentOverlayAlpha() },
                 )
             } else if (cover != RestoreCover.Hidden) {
@@ -213,7 +215,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
                         contentAlignment = Alignment.Center,
                     ) {
                         if (cover == RestoreCover.Picture && restorePicture != null) {
-                            TabSwipeCard(browser, tab, pictureRevision, window, initialPicture = restorePicture)
+                            TabSwipeCard(browser, tab, pictureRevision, window, playerRoom, initialPicture = restorePicture)
                         } else {
                             CircularProgressIndicator()
                         }
@@ -230,7 +232,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
             }
         }
         if (settling != null) {
-            TabSwipeCard(browser, settling, pictureRevision, window, modifier = Modifier.blockPreviewTouches())
+            TabSwipeCard(browser, settling, pictureRevision, window, playerRoom, modifier = Modifier.blockPreviewTouches())
         } else if (activeDrag) {
             if (left != null && dragSide == -1) {
                 TabSwipeCard(
@@ -238,6 +240,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
                     tab = left,
                     pictureRevision = pictureRevision,
                     window = window,
+                    playerRoom = playerRoom,
                     edgeShadowSide = -1,
                     edgeShadowAlpha = { incoming(-1).shadow },
                     modifier = Modifier.graphicsLayer {
@@ -253,6 +256,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
                     tab = right,
                     pictureRevision = pictureRevision,
                     window = window,
+                    playerRoom = playerRoom,
                     edgeShadowSide = 1,
                     edgeShadowAlpha = { incoming(1).shadow },
                     modifier = Modifier.graphicsLayer {
@@ -317,6 +321,7 @@ private fun BrowsingScaffold(
         },
         label = "dockTray",
     )
+    val lag = rememberPageLag()
     Layout(
         modifier = Modifier
             .fillMaxSize()
@@ -335,7 +340,7 @@ private fun BrowsingScaffold(
                     .background(background),
             )
             Box(Modifier.fillMaxWidth().glassFade { if (transition.lifting) transition.active?.pose?.pageBarAlpha(transition.currentProgress()) ?: 1f else 1f }) {
-                BrowsingBar(browser, page, miniPlayer, pager, docked = docked, dockProgress = dockProgress)
+                BrowsingBar(browser, page, miniPlayer, pager, docked = docked, dockProgress = dockProgress, moving = { transition.isActive || pager.isActive })
             }
         },
     ) { children, constraints ->
@@ -347,10 +352,12 @@ private fun BrowsingScaffold(
             constraints.maxHeight
         }
         val viewport = children[0].measure(Constraints.fixed(constraints.maxWidth, pageHeight))
-        val tray = children[1].measure(Constraints.fixed(constraints.maxWidth, bar.height))
+        lag.laidOut = pageHeight
+        val behind = if (docked) lag.behind(pageHeight, PageLag.most.roundToPx()) else 0
+        val tray = children[1].measure(Constraints.fixed(constraints.maxWidth, bar.height + behind))
         layout(constraints.maxWidth, constraints.maxHeight) {
             viewport.place(0, 0)
-            if (dockProgress > 0.001f) tray.place(0, barTop)
+            if (dockProgress > 0.001f) tray.place(0, barTop - behind)
             bar.place(0, barTop)
         }
     }
@@ -470,6 +477,7 @@ fun BrowsingBar(
     pager: TabSwipeController? = null,
     docked: Boolean = false,
     dockProgress: Float = if (docked) 1f else 0f,
+    moving: () -> Boolean = { false },
 ) {
     val snapshot by browser.snapshot.collectAsState()
     val tab = snapshot.selected() ?: return
@@ -537,16 +545,26 @@ fun BrowsingBar(
             if (next != trackedDirection) trackedDirection = next
         }
     }
-    val scrollDirection = if (trackingRoot) trackedDirection else engineDirection
+    val glassBar = LocalGlassBar.current
+    var touched by remember { mutableStateOf(false) }
+    val lastFold = remember { booleanArrayOf(false) }
+    val dockedFold = rememberDockedFold(tab.id, docked, lastFold[0]) { touched || glassBar.panel != null || moving() }
+    val waiting = docked && !dockedFold.ready
+    val scrollDirection = when {
+        trackingRoot -> trackedDirection
+        waiting -> MobileScrollDirection.UP
+        else -> engineDirection
+    }
     val atTop = state.isScrolledToTop && state.scrollDirection == ScrollDirection.Up
     LaunchedEffect(state.url) {
+        if (pillTapped) dockedFold.hold()
         pillTapped = false
         pulledDown = false
     }
     LaunchedEffect(scrollDirection, atTop, collapses) {
         if (collapses && !atTop && scrollDirection == MobileScrollDirection.DOWN) pulledDown = false
     }
-    val presentation = remember(collapses, scrollDirection, fullscreen != null, finding, state.failure != null, pillTapped, atTop, docked, pulledDown) {
+    val presentation = remember(collapses, scrollDirection, fullscreen != null, finding, state.failure != null, pillTapped, atTop, docked, waiting, pulledDown) {
         browsingBarPresentation(
             collapses = collapses,
             scrollDirection = scrollDirection,
@@ -555,19 +573,31 @@ fun BrowsingBar(
             failed = state.failure != null,
             pillTapped = pillTapped,
             atTop = atTop,
-            docked = docked,
+            docked = docked && !waiting,
             pulledDown = pulledDown,
         )
     }
     if (presentation == BarPresentation.HIDDEN && !finding) return
     val collapsed = presentation == BarPresentation.FOLDED
     ReportBarCollapsed(browser, collapsed)
+    SideEffect { lastFold[0] = collapsed }
     MaterialTheme(colorScheme = LocalBarLook.current.scheme ?: MaterialTheme.colorScheme) {
         val inset by animateDpAsState(if (docked && collapsed && !finding) Bar.slimInset else Bar.inset, tween(240, easing = Emphasized), label = "barInset")
         val topPadding = inset * dockProgress
         val playerRoom = if (docked) miniPlayerRoom(miniPlayer, Surface.Browsing, false) else 0.dp
         Box(
             Modifier.fillMaxWidth()
+                .pointerInput(Unit) {
+                    try {
+                        awaitPointerEventScope {
+                            while (true) {
+                                touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                            }
+                        }
+                    } finally {
+                        touched = false
+                    }
+                }
                 .padding(top = if (finding) topPadding + playerRoom else topPadding),
         ) {
             BarPlace(inset = inset) {
