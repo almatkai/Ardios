@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -95,6 +96,7 @@ import com.ardia.mobile.displayUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
@@ -507,6 +509,10 @@ fun BrowsingBar(
     val scrollTracker = remember(tab.id) { ScrollFoldTracker() }
     val scrollMemo = remember(tab.id) { ScrollMemo(page?.scrollRevision?.value ?: 0L) }
     var pillTapped by remember(tab.id) { mutableStateOf(false) }
+    val drags = page?.dragRevision
+    var openedAtDrag by remember(tab.id) { mutableLongStateOf(0L) }
+    val arrivedAtDrag = remember(tab.id, page) { drags?.value ?: 0L }
+    val dragged by remember(drags, arrivedAtDrag) { drags?.map { it != arrivedAtDrag }?.distinctUntilChanged() ?: flowOf(false) }.collectAsState(initial = false)
     var pulledDown by remember(tab.id) { mutableStateOf(false) }
     val engineDirection = if (state.scrollDirection == ScrollDirection.Down) MobileScrollDirection.DOWN else MobileScrollDirection.UP
     val currentEngineDirection by rememberUpdatedState(engineDirection)
@@ -522,7 +528,7 @@ fun BrowsingBar(
         revisions.collect { revision ->
             if (revision != scrollMemo.seen) {
                 scrollMemo.seen = revision
-                if (pillTapped) pillTapped = false
+                if (pillTapped && page.dragRevision.value != openedAtDrag) pillTapped = false
             }
             val web = webView ?: return@collect
             val offsetDp = web.scrollY.toDouble() / density.toDouble()
@@ -551,8 +557,8 @@ fun BrowsingBar(
     val dockedFold = rememberDockedFold(tab.id, docked, lastFold[0]) { touched || glassBar.panel != null || moving() }
     val waiting = docked && !dockedFold.ready
     val scrollDirection = when {
+        waiting && !dragged -> MobileScrollDirection.UP
         trackingRoot -> trackedDirection
-        waiting -> MobileScrollDirection.UP
         else -> engineDirection
     }
     val atTop = state.isScrolledToTop && state.scrollDirection == ScrollDirection.Up
@@ -616,6 +622,7 @@ fun BrowsingBar(
                         },
                         onExpand = {
                             pulledDown = false
+                            openedAtDrag = drags?.value ?: 0L
                             pillTapped = true
                         },
                         onMenu = browser::openPageMenu,

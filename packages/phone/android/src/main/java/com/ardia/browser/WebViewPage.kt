@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
@@ -202,6 +203,8 @@ internal class WebViewPage(
     private var footerClearanceDp = 0f
     private val mutableScrollRevision = MutableStateFlow(0L)
     override val scrollRevision: StateFlow<Long> = mutableScrollRevision
+    private val mutableDragRevision = MutableStateFlow(0L)
+    override val dragRevision: StateFlow<Long> = mutableDragRevision
     private var toneCopies = 0
     private var lastTouchY = 0f
     internal val answeredSignIns = HashSet<String>()
@@ -794,12 +797,14 @@ internal class WebViewPage(
         web.setFindListener { ordinal, count, isDone ->
             if (findQuery.isNotEmpty()) mutableFind.value = FindResult(findQuery, if (count == 0) -1 else ordinal, count, isDone)
         }
+        val drags = DragCounter(ViewConfiguration.get(web.context).scaledTouchSlop.toFloat())
         web.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 lastTouchX = event.x
                 lastTouchY = event.y
                 pageTouched.value = true
                 scrollTracker.touched(event.rawY.toDouble())
+                drags.touched(event.rawY)
                 if (isNavigatingHistory) {
                     isNavigatingHistory = false
                     mainHandler.removeCallbacks(clearHistoryNavigationRunnable)
@@ -807,13 +812,17 @@ internal class WebViewPage(
                     scrollSource = ROOT_SCROLLER
                 }
             }
-            if (event.actionMasked == MotionEvent.ACTION_MOVE) scrollTracker.dragged(event.rawY.toDouble())
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                scrollTracker.dragged(event.rawY.toDouble())
+                if (drags.starts(event.rawY)) mutableDragRevision.value += 1
+            }
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                 if (pageTouched.value) {
                     touchReleasedAt = SystemClock.uptimeMillis()
                     pageTouched.value = false
                 }
                 scrollTracker.released()
+                drags.released()
             }
             false
         }
