@@ -40,7 +40,8 @@ public struct DeckRoot: View {
         openingTab: openingTab,
         actions: actions,
         onIncognito: toggleSide,
-        onNewTab: newTab
+        onNewTab: newTab,
+        onSidebar: { openSidebar(geometry: geometry) }
       )
       .ignoresSafeArea(.container)
       .onAppear { configure(geometry) }
@@ -122,7 +123,20 @@ public struct DeckRoot: View {
     }
   }
 
-  private func open(_ tab: DeckTab, from frame: CGRect, geometry: DeckGeometry) {
+  private func openSidebar(geometry: DeckGeometry) {
+    guard openingTab == nil else { return }
+    app.haptics.play(.selection)
+    let deck = controller.deck
+    guard let tab = deck.focusedTab ?? deck.tabs.first, let frame = deck.cardFrame(of: tab.id, geometry: geometry) else {
+      app.selectTab(id: nil)
+      app.sidebar.open()
+      return
+    }
+    let sidebar = app.sidebar
+    open(tab, from: frame, geometry: geometry) { sidebar.open() }
+  }
+
+  private func open(_ tab: DeckTab, from frame: CGRect, geometry: DeckGeometry, then landed: (() -> Void)? = nil) {
     guard openingTab == nil, !actions.isMenuUp else { return }
     if case .landingInDeck = controller.transition.phase { controller.transition.hurryLanding() }
     controller.deck.holdStill()
@@ -135,13 +149,15 @@ public struct DeckRoot: View {
     let over = covers(over: tab, at: frame, geometry: geometry)
     guard !tab.url.isEmpty else {
       controller.transition.openCard(tabID: tab.id, cardFrame: frame, cardCorner: corner, covers: over, pressed: pressed) {
-        deck.open(tab)
+        let opened = deck.open(tab)
         openingTab = nil
+        if opened { landed?() }
       }
       return
     }
     controller.transition.openCard(tabID: tab.id, cardFrame: frame, cardCorner: corner, covers: over, pressed: pressed) {
       openingTab = nil
+      if app.tabs.selectedId == tab.id { landed?() }
     }
     if !deck.open(tab) {
       controller.transition.finish()

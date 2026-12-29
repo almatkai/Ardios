@@ -1,4 +1,5 @@
 import ArdiaCoreKit
+import ArdiaShell
 import ArdiaWeb
 import Foundation
 import LocalAuthentication
@@ -136,7 +137,11 @@ public final class LiveLoginVault: LoginVault {
   }
 
   nonisolated static func decision(in view: SyncView?, space: String?, origin: String, username: String) -> SaveDecision {
-    guard let view, let profile = profile(in: view, space: space) else { return .none }
+    guard let view, var profile = profile(in: view, space: space) else { return .none }
+    if SpaceBook.isPhoneMember(profile.syncId) {
+      guard let sibling = view.profiles.first(where: { $0.loginsOwner == profile.loginsOwner && !SpaceBook.isPhoneMember($0.syncId) }) else { return .none }
+      profile = sibling
+    }
     let existing = logins(in: view, space: profile.syncId, origin: origin).contains { $0.login.username == username }
     return existing ? .update(profile: profile.syncId) : .save(profile: profile.syncId)
   }

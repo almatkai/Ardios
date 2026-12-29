@@ -13,6 +13,8 @@ nonisolated public enum SettingsItem: String, CaseIterable, Hashable, Sendable {
   case matchBarToPage
   case barTint
   case tabView
+  case sidebarSide
+  case sidebarLayout
   case archiveInactiveTabs
   case archivedTabs
   case exportTabs
@@ -48,6 +50,8 @@ nonisolated public enum SettingsItem: String, CaseIterable, Hashable, Sendable {
     case .matchBarToPage: (.appearance, String(localized: "Match Bar to Page"), "paintbrush.fill", "indigo", "toolbar color website")
     case .barTint: (.appearance, String(localized: "Bar Tint"), "drop.fill", "teal", "toolbar color")
     case .tabView: (.tabs, String(localized: "Tab View"), "square.stack.fill", "orange", "grid stack layout")
+    case .sidebarSide: (.tabs, String(localized: "Sidebar"), "sidebar.left", "orange", "left right side")
+    case .sidebarLayout: (.tabs, String(localized: "Sidebar Layout"), "arrow.up.arrow.down", "orange", "thumb bottom top order")
     case .archiveInactiveTabs: (.tabs, String(localized: "Archive Inactive Tabs"), "clock.arrow.circlepath", "orange", "close tabs after automatically old unused")
     case .archivedTabs: (.tabs, String(localized: "Archived Tabs"), "archivebox.fill", "orange", "closed restore")
     case .exportTabs: (.tabs, String(localized: "Export Open Tabs"), "square.and.arrow.up", "blue", "share save list")

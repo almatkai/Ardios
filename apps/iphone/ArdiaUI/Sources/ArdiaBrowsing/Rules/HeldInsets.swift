@@ -2,8 +2,8 @@ import ArdiaDesign
 import SwiftUI
 
 enum HeldInsets {
-  static func whileMoving(deck: DeckTransitionPhase?, pager: BarPager, safe: EdgeInsets) -> EdgeInsets? {
+  static func whileMoving(deck: DeckTransitionPhase?, pager: BarPager, besideSidebar: Bool = false, safe: EdgeInsets) -> EdgeInsets? {
     let movesWithDeck = deck.map { $0 != .idle } ?? false
-    return movesWithDeck || pager.isMoving || pager.isHeld ? safe : nil
+    return movesWithDeck || besideSidebar || pager.isMoving || pager.isHeld ? safe : nil
   }
 }

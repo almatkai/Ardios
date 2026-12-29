@@ -68,6 +68,11 @@ public nonisolated final class PreviewCoreServices: CoreServices {
       case .closeAll:
         snapshot.tabs.removeAll()
         snapshot.selectedId = nil
+      case .tieToPin(let id, let key):
+        guard let at = snapshot.tabs.firstIndex(where: { $0.id == id }) else {
+          return .failure(.invalidInput(field: "id", reason: .notAllowed))
+        }
+        snapshot.tabs[at].pinnedKey = key
       }
       snapshot.revision += 1
       state.snapshot = snapshot

@@ -106,6 +106,7 @@ public struct BrowsingRoot: View {
     let shown = shownTab(line: line, index: index) ?? tab
     ZStack {
       StageBackdrop(transition: deckTransition, canvas: Color(rgb: SpaceInk.windowTintStops(for: model.spaceLook, dark: page.isPrivate || appScheme == .dark).0))
+        .opacity(model.sidebar.isShown ? 0 : 1)
       pageStack(tab: tab, line: line, index: index, geometry: geometry, safe: safe, bottomInset: bottomInset)
       ScrollEdgeAnchor(scrollView: tab.webView?.scrollView)
         .frame(width: geometry.row.width, height: geometry.control)
@@ -129,6 +130,7 @@ public struct BrowsingRoot: View {
       )
       .environment(\.colorScheme, barScheme(shown.state))
       .modifier(PullFade(transition: deckTransition))
+      .modifier(SidebarFade())
       .background {
         Color.clear
           .contentShape(.rect)
@@ -227,7 +229,7 @@ public struct BrowsingRoot: View {
     PageStrip(pager: pager, line: line, index: index, corner: geometry.insets.displayCorner?.radius ?? 0) { core, isCurrent in
       let slotTab = isCurrent ? tab : session.existingTab(core.id)
       ZStack {
-        PageSlot(core: core, tab: slotTab, isCurrent: isCurrent, snapshots: session.snapshots, topInset: safe.top, bottomInset: bottomInset, heldInsets: HeldInsets.whileMoving(deck: deckTransition?.phase, pager: pager, safe: safe))
+        PageSlot(core: core, tab: slotTab, isCurrent: isCurrent, snapshots: session.snapshots, topInset: safe.top, bottomInset: bottomInset, heldInsets: HeldInsets.whileMoving(deck: deckTransition?.phase, pager: pager, besideSidebar: model.sidebar.isShown, safe: safe))
         if let slotTab {
           if #unavailable(iOS 26) {
             PageStatusBand(page: slotTab.state, height: safe.top)
@@ -243,6 +245,7 @@ public struct BrowsingRoot: View {
       }
     }
     .modifier(DeckPose(transition: deckTransition, screen: geometry.screen, corner: geometry.insets.displayCorner?.radius ?? 0))
+    .modifier(SidebarCardPose(screen: geometry.screen, corner: geometry.insets.displayCorner?.radius ?? 0))
     .allowsHitTesting(model.shell.sheet == nil)
     .accessibilityHidden(model.shell.sheet != nil)
   }
@@ -436,6 +439,10 @@ public struct BrowsingRoot: View {
 
   private func actions(tab: WebTab, core: CoreTab, line: [CoreTab], index: Int, geometry: BarGeometry) -> BarActions {
     BarActions(
+      openSidebar: {
+        model.haptics.play(.selection)
+        model.sidebar.open()
+      },
       openDeck: { openDeck(core: core, geometry: geometry) },
       newTab: {
         model.openSearch(SearchSession(anchor: .barPlus, incognito: false))
