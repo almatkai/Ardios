@@ -39,6 +39,7 @@ import com.ardia.mobile.phraseCheck
 import com.ardia.mobile.syncCheckFolder
 import com.ardia.mobile.syncEntropyOf
 import com.ardia.mobile.syncLinkIsCode
+import com.ardia.mobile.syncLinkIsWholeCode
 import com.ardia.mobile.syncLinkNewKey
 import com.ardia.mobile.syncNewDeviceId
 import com.ardia.mobile.syncPrepareFresh
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -233,7 +235,10 @@ class AndroidSync(
             var pause = LINK_RETRY_FIRST_MS
             while (isActive) {
                 val link = folder as? LinkSyncFolder
-                if (link != null) {
+                if (link == null) {
+                    pause = LINK_RETRY_FIRST_MS
+                    stateFlow.first { it.pairing?.link != null }
+                } else {
                     val began = System.nanoTime()
                     link.follow {
                         scope.launch { if (folder === link) cycleNow() }
@@ -247,6 +252,8 @@ class AndroidSync(
     }
 
     fun isLinkCode(text: String): Boolean = text.length <= LONGEST_LINK_CODE && syncLinkIsCode(text)
+
+    fun isWholeLinkCode(text: String): Boolean = text.length <= LONGEST_LINK_CODE && syncLinkIsWholeCode(text)
 
     fun useLink(code: String) {
         if (linking?.isActive == true) return

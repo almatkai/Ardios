@@ -85,6 +85,15 @@
       "iphone": "shared",
       "android": "shared"
     },
+    "direct-sync": {
+      "title": "Sync straight with a computer or your own server",
+      "core": "ardia-sync-link",
+      "macos": "implemented",
+      "windows": "implemented",
+      "linux": "implemented",
+      "iphone": "tracked:#81",
+      "android": "implemented"
+    },
     "downloads": {
       "title": "Downloads manager",
       "core": "ardia-mobile-store",

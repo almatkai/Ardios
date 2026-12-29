@@ -362,7 +362,7 @@ fn install(coordinator: &AppCoordinator, engine: Arc<SyncEngine>, shared: Arc<Sh
     engine.set_sink(Arc::new(move |_| {
         if let Some(coordinator) = me.upgrade() {
             if let Some(engine) = linked.upgrade() {
-                follow_link(&coordinator, &engine);
+                super::link_host::follow(&coordinator, &engine);
             }
             super::folder_watch::SyncFolderWatch::sync_coordinator(&coordinator);
             coordinator.signal.emit(HostTopics::SYNC);
@@ -380,21 +380,9 @@ fn install(coordinator: &AppCoordinator, engine: Arc<SyncEngine>, shared: Arc<Sh
     start_shared_folders(coordinator, shared);
     watch_store(coordinator, &engine);
     engine.start_loop();
-    follow_link(coordinator, &engine);
+    super::link_host::follow(coordinator, &engine);
     coordinator.signal.emit(HostTopics::SYNC);
     answer_waiters(coordinator, Some(engine));
-}
-
-fn follow_link(coordinator: &AppCoordinator, engine: &Arc<SyncEngine>) {
-    let link = coordinator
-        .bridge
-        .lock()
-        .sync_init
-        .folder_watch
-        .link
-        .clone();
-    let (data_dir, scratch) = (engine.data_dir().to_path_buf(), coordinator.config.scratch);
-    link.follow(engine, move || super::keys::store_for(&data_dir, scratch));
 }
 
 pub fn running(coordinator: &AppCoordinator) -> Option<Arc<SyncEngine>> {
@@ -574,8 +562,7 @@ pub fn status(coordinator: &AppCoordinator) -> SyncStatus {
     let (probed_state, folder_exists) = if published
         .folder
         .as_deref()
-        .and_then(ardia_ui::sync_api::google_drive_account)
-        .is_some()
+        .is_some_and(ardia_ui::sync_api::is_online_location)
     {
         if published.status.data_missing {
             (SyncFolderState::Missing, false)

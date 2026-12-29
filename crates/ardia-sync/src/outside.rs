@@ -159,6 +159,30 @@ impl EngineOutside {
                 }
             };
         }
+        if let Some(server) = ardia_state::sync_api::sync_server_id(folder) {
+            let active = self.active.lock().folder.clone();
+            if active.as_deref() == Some(Path::new(folder)) {
+                return EffectOutcome::Done;
+            }
+            let link = super::server_link::ServerLink::open(
+                &self.data_dir,
+                self.key_store.as_ref(),
+                server,
+            );
+            if link.is_err() {
+                return EffectOutcome::Done;
+            }
+            return match Vault::server(keys, link).delete_chain() {
+                Ok(()) => {
+                    super::server_link::forget(&self.data_dir, self.key_store.as_ref(), server);
+                    EffectOutcome::Done
+                }
+                Err(problem) => {
+                    log::warn!("[sync] deleting the data on the sync server is pending: {problem}");
+                    EffectOutcome::Later
+                }
+            };
+        }
         let vault = Vault::new(Path::new(folder), keys, self.ubiquity.clone());
         let Some(in_use) = self.in_use(Path::new(folder), &vault.chain_path()) else {
             return EffectOutcome::Later;

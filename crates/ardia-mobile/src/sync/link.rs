@@ -119,11 +119,19 @@ fn written(address: &Address) -> Result<String, SyncLinkError> {
     serde_json::to_string(address).map_err(|_| SyncLinkError::BadCode)
 }
 
+#[must_use]
 #[uniffi::export]
 pub fn sync_link_is_code(text: String) -> bool {
     Invitation::looks_like_one(&text)
 }
 
+#[must_use]
+#[uniffi::export]
+pub fn sync_link_is_whole_code(text: String) -> bool {
+    Invitation::decode(&text).is_ok()
+}
+
+#[must_use]
 #[uniffi::export]
 pub fn sync_link_new_key() -> Vec<u8> {
     SecretKey::generate().to_bytes().to_vec()
@@ -246,6 +254,7 @@ impl SyncLink {
         self.client.resume();
     }
 
+    #[must_use]
     pub fn is_removed(&self) -> bool {
         self.client.is_removed()
     }
@@ -267,5 +276,22 @@ impl SyncLink {
             Ok(())
         })
         .await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WHOLE_CODE: &str = "ardios-link:1:eyJhIjp7InNlcnZlciI6IjU4NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYiLCJyZWxheXMiOltdLCJkaXJlY3QiOlsiMTkyLjE2OC4xLjQ6NDQzMyJdfSwidCI6IkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWsifQ";
+
+    #[test]
+    fn a_code_cut_short_is_a_code_but_not_a_whole_one() {
+        let whole = WHOLE_CODE.to_owned();
+        assert!(sync_link_is_whole_code(whole.clone()));
+        let cut = whole[..whole.len() - 4].to_owned();
+        assert!(sync_link_is_code(cut.clone()));
+        assert!(!sync_link_is_whole_code(cut));
+        assert!(!sync_link_is_whole_code("twelve plain words".to_owned()));
     }
 }

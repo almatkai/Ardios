@@ -48,6 +48,21 @@ Code:
     regular tabs when it syncs all open tabs (`otab:`), and the closes that go out with them.
 - `apps/browser/src/components/settings/panes/SyncSection.tsx` and `SyncSheets.tsx`: Settings › General › Sync.
 
+## Straight between devices
+
+`crates/ardia-sync-link` carries the same sealed files without a cloud folder (its `README.md` has the protocol, the threat
+table and the Docker server). Settings › General › Sync offers both ways:
+
+- **Through this Mac** (or PC): `crates/ardia-app/src/sync_engine/link_host.rs` serves this computer's own chain while Ardia
+  runs. The first device turns sync on with a folder of its own (`<data>/Phone Sync`) when none was chosen. Approval needs
+  the owner check and is tied to the digits on screen; the approved device gets the recovery phrase over that connection.
+  Turning it off, a new phrase or another folder forgets every device.
+- **Your own server**: `crates/ardia-sync/src/server_link.rs` makes a server, or another computer, this computer's vault.
+  A Docker server has no phrase to give, so the device asks for it or starts a new one.
+
+Edits go out a quarter of a second after they happen and open tabs after a second while a device is connected this way.
+Phones hear of a change at once and read it. The iPhone app can't use these codes yet.
+
 ## Threat model
 
 Protected against anyone who can read or write the sync folder but doesn't have the phrase:

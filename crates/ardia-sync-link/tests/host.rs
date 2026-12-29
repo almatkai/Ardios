@@ -1,7 +1,7 @@
 #![cfg(feature = "host")]
 #![allow(clippy::unwrap_used, clippy::large_futures, clippy::indexing_slicing)]
 
-use ardia_sync_link::host::{Host, Saved};
+use ardia_sync_link::host::{Host, Saved, known, remove_stopped};
 use ardia_sync_link::{Client, Invitation, LinkError, Paired, Pairing, Reach, SecretKey};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -43,6 +43,7 @@ fn asked(host: &Host) -> String {
 fn pair(phones: &Runtime, host: &Host, key: &SecretKey) -> Paired {
     let pairing = begin(phones, host, key);
     let code = asked(host);
+    assert_eq!(host.invitation_left(), None);
     assert_eq!(code, pairing.code);
     assert!(!host.approve("000000x", Zeroizing::new(vec![7; 32])));
     assert!(host.approve(&code, Zeroizing::new(vec![7; 32])));
@@ -60,7 +61,9 @@ fn the_same_computer_is_found_again_after_a_restart() {
     assert_eq!(host.devices()[0].name, "Phone");
     assert_eq!(host.invitation_left(), None);
     let port = Saved::read(&home.path().join("link")).unwrap().port;
+    let linked = host.devices();
     drop(host);
+    assert_eq!(known(&home.path().join("link")), linked);
 
     let host = start(&key, home.path(), CHAIN);
     assert_eq!(Saved::read(&home.path().join("link")).unwrap().port, port);
@@ -102,4 +105,20 @@ fn a_closed_sheet_turns_the_phone_away() {
         Err(LinkError::Declined)
     ));
     assert!(host.devices().is_empty());
+}
+
+#[test]
+fn a_device_removed_while_the_host_is_stopped_stays_out() {
+    let phones = Runtime::new().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let (key, phone) = (SecretKey::generate(), SecretKey::generate());
+    let host = start(&key, home.path(), CHAIN);
+    let paired = pair(&phones, &host, &phone);
+    let id = host.devices()[0].id.clone();
+    drop(host);
+    remove_stopped(&home.path().join("link"), &id).unwrap();
+    let host = start(&key, home.path(), CHAIN);
+    assert!(host.devices().is_empty());
+    let client = Client::new(phone, paired.address).unwrap();
+    assert_eq!(phones.block_on(client.list("")), Err(LinkError::Removed));
 }

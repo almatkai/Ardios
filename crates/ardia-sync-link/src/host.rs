@@ -1,6 +1,6 @@
-use crate::access::INVITATION_MS;
+use crate::access::{Access, Devices, INVITATION_MS};
 use crate::error::LinkError;
-use crate::server::{PairingRequest, Reach, Server, ServerOptions};
+use crate::server::{PairingRequest, Reach, Server, ServerOptions, read_devices, save_devices};
 use iroh::SecretKey;
 use parking_lot::Mutex;
 use qrcodegen::{QrCode, QrCodeEcc};
@@ -44,6 +44,29 @@ pub fn forget(directory: &Path) {
         folder.remove(SAVED);
         folder.remove(DEVICES);
     }
+}
+
+pub fn known(directory: &Path) -> Vec<Linked> {
+    read_devices(&directory.join(DEVICES))
+        .map(listed)
+        .unwrap_or_default()
+}
+
+pub fn remove_stopped(directory: &Path, device: &str) -> Result<(), LinkError> {
+    let path = directory.join(DEVICES);
+    let next = Access::new(read_devices(&path)?).without(device);
+    save_devices(&path, &next)
+}
+
+fn listed(known: Devices) -> Vec<Linked> {
+    known
+        .devices
+        .into_iter()
+        .map(|(id, device)| Linked {
+            id,
+            name: device.name,
+        })
+        .collect()
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -181,6 +204,9 @@ impl Host {
     }
 
     pub fn invitation_left(&self) -> Option<Duration> {
+        if !self.server.invitation_is_open() {
+            return None;
+        }
         let since = (*self.invited.lock())?.elapsed();
         Duration::from_millis(INVITATION_MS.unsigned_abs())
             .checked_sub(since)

@@ -98,6 +98,7 @@ pub enum SyncSheet {
         feedback: Option<RecoveryFeedback>,
     },
     Link(link::LinkSheet),
+    Join(join::JoinSheet),
     Stop,
     DeleteData {
         understood: bool,
@@ -121,6 +122,7 @@ impl SyncSheet {
             SyncSheet::Joined => "joined",
             SyncSheet::Connect { .. } => "connect",
             SyncSheet::Link(_) => "link",
+            SyncSheet::Join(_) => "join",
             SyncSheet::Stop => "stop",
             SyncSheet::DeleteData { .. } => "deleteData",
         }
@@ -141,6 +143,8 @@ pub struct SyncUi {
     seen: Option<(bool, SyncState, Option<String>)>,
     tick: Option<gpui::Task<()>>,
     phrase_watch: Option<gpui::Subscription>,
+    pub join_input: Option<Entity<TextInput>>,
+    join_watch: Option<gpui::Subscription>,
     pub link: crate::sync_api::LinkView,
     link_watch: Option<gpui::Task<()>>,
 }
@@ -156,6 +160,9 @@ impl SyncUi {
         cx: &mut Context<SettingsWindowView>,
     ) {
         if let Some(input) = &self.phrase_input {
+            input.update(cx, |input, cx| input.set_style(style, cx));
+        }
+        if let Some(input) = &self.join_input {
             input.update(cx, |input, cx| input.set_style(style, cx));
         }
     }
@@ -308,8 +315,10 @@ pub fn close(
     }
     let left = view.sync.sheet.take();
     window.focus(&view.focus, cx);
-    if let Some(SyncSheet::Link(sheet)) = left {
-        link::closed(view, &sheet, window, cx);
+    match left {
+        Some(SyncSheet::Link(sheet)) => link::closed(view, &sheet, window, cx),
+        Some(SyncSheet::Join(_)) => join::closed(view, cx),
+        _ => {}
     }
     cx.notify();
 }
@@ -363,6 +372,7 @@ fn show_menu(
 }
 
 mod in_window_menus;
+mod join;
 pub mod link;
 mod menus;
 
@@ -802,6 +812,8 @@ pub fn run(
         other => {
             if let Some(id) = other.strip_prefix("link:") {
                 link::run(view, id, window, cx);
+            } else if let Some(id) = other.strip_prefix("join:") {
+                join::run(view, id, window, cx);
             } else if let Some(sync_id) = other.strip_prefix("add:") {
                 ask(
                     view,
@@ -1046,6 +1058,8 @@ pub fn label_of(info: &FolderInfo) -> String {
 pub fn label_of_on(platform: Platform, info: &FolderInfo) -> String {
     if crate::sync_api::google_drive_account(&info.path).is_some() {
         "Google Drive".into()
+    } else if crate::sync_api::sync_server_id(&info.path).is_some() {
+        "Your sync server".into()
     } else {
         folder_label_on(platform, &info.path, home().as_deref())
     }
@@ -1704,6 +1718,8 @@ fn delete_sheet(view: &SettingsWindowView, understood: bool, busy: bool) -> AnyE
             "Delete Sync Data?",
             Some(if view.sync_status.folder.as_deref().and_then(crate::sync_api::google_drive_account).is_some() {
                 "Remove the shared sync from Google Drive? This stops sync on all devices. Uploads that were already in progress can leave encrypted files in Drive. Your data on each device stays.".into()
+            } else if view.sync_status.folder.as_deref().and_then(crate::sync_api::sync_server_id).is_some() {
+                "Remove the shared sync from your sync server? This stops sync on all devices. Your data on each device stays.".into()
             } else {
                 delete_subtitle().into()
             }),
@@ -1770,6 +1786,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
             feedback,
         } => connect_sheet(view, qr, words, feedback),
         SyncSheet::Link(sheet) => link::sheet(view, &sheet),
+        SyncSheet::Join(sheet) => join::sheet(view, &sheet, cx),
         SyncSheet::Stop => stop_sheet(view),
         SyncSheet::DeleteData { understood, busy } => delete_sheet(view, understood, busy),
     })
@@ -2104,6 +2121,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
             ));
         }
         rows.extend(link::rows(view));
+        rows.push(join::row(view));
         out = out.child(crate::primitives::list::group(&p, lit(view, rows)));
         if let Some(failure) = view.sync.failure.clone() {
             out = out.child(caption(&p, failure, true));
@@ -2123,8 +2141,14 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
     let uses_drive = info
         .as_ref()
         .is_some_and(|i| crate::sync_api::google_drive_account(&i.path).is_some());
-    let folder_missing =
-        !uses_drive && offline && info.as_ref().is_some_and(|i| !i.exists) && !cloud_drive_off;
+    let uses_server = info
+        .as_ref()
+        .is_some_and(|i| crate::sync_api::sync_server_id(&i.path).is_some());
+    let folder_missing = !uses_drive
+        && !uses_server
+        && offline
+        && info.as_ref().is_some_and(|i| !i.exists)
+        && !cloud_drive_off;
     let first = if locked {
         button(
             view,
@@ -2188,13 +2212,15 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
         row(
             &p,
             None,
-            Some(if uses_drive {
+            Some(if uses_drive || uses_server {
                 "Sync location".into()
             } else {
                 "Sync folder".into()
             }),
             Some(info.as_ref().map_or_else(|| " ".to_owned(), label_of)),
-            if uses_drive && crate::sync_api::google_drive_offered() {
+            if uses_server {
+                vec![join::open_button(view, "Connect Again…")]
+            } else if uses_drive && crate::sync_api::google_drive_offered() {
                 let choosing = view.sync.choosing_google_drive;
                 vec![button(
                     view,

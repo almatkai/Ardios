@@ -122,6 +122,24 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
                 Err(error) => SyncAnswer::Failed(error),
             }
         }
+        SyncAction::JoinServer(code) => {
+            match engine.join_server(&zeroize::Zeroizing::new(code.0)) {
+                Ok(digits) => SyncAnswer::Digits(digits),
+                Err(problem) => SyncAnswer::Failed(problem),
+            }
+        }
+        SyncAction::CancelJoining => {
+            engine.cancel_joining();
+            SyncAnswer::Done
+        }
+        SyncAction::FinishJoining => match engine.finish_joining() {
+            Ok((location, None)) => SyncAnswer::Path(Some(location)),
+            Ok((location, Some(entropy))) => match engine.enter_entropy(&location, &entropy) {
+                Ok(()) => SyncAnswer::Phrase(Ok(())),
+                Err(problem) => SyncAnswer::Phrase(Err(problem)),
+            },
+            Err(problem) => SyncAnswer::Failed(problem),
+        },
         SyncAction::SetFolder(path) => {
             engine.set_folder(&path);
             SyncAnswer::Done
@@ -224,9 +242,7 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
             })
             .is_some(),
         ),
-        SyncAction::RevealFolder(path)
-            if ardia_ui::sync_api::google_drive_account(&path).is_some() =>
-        {
+        SyncAction::RevealFolder(path) if ardia_ui::sync_api::is_online_location(&path) => {
             SyncAnswer::Done
         }
         SyncAction::RevealFolder(path) => {

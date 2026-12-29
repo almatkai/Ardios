@@ -136,6 +136,7 @@ pub(crate) fn transport(streams: u32) -> Result<QuicTransportConfig, LinkError> 
         .max_concurrent_bidi_streams(VarInt::from_u32(streams))
         .max_concurrent_uni_streams(VarInt::from_u32(0))
         .datagram_receive_buffer_size(None)
+        .enable_segmentation_offload(false)
         .max_idle_timeout(Some(idle))
         .keep_alive_interval(Duration::from_secs(10))
         .build())

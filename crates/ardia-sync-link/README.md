@@ -1,7 +1,7 @@
 # ardia-sync-link
 
 Carries Ardios sync between your own devices with no company in the middle. One side serves a folder of sealed sync
-files, the other reads and writes it. The same server runs in two places:
+files, the other, a phone or another computer, reads and writes it. The same server runs in two places:
 
 - **My computer**: the desktop app serves its sync folder while it runs.
 - **Own server**: `ardios-sync-server` runs in Docker on a NAS, a home computer or a VPS.
@@ -17,7 +17,7 @@ files, the other reads and writes it. The same server runs in two places:
 | Someone photographs the invitation | It has a 256-bit token that works once, for 2 minutes. The owner also compares a 6-digit code taken from that very connection, then approves. Five wrong tokens close the invitation. |
 | A lost phone | Removing it closes its connections at once and refuses its key. It keeps what it had already synced, and it still knows the recovery phrase, so start a new phrase if the phone was unlocked. |
 | An approved device turns bad | It can only name files in the sealed layout, can't replace a file, can't remove a folder and can't leave the served folder, also not through links. It can delete sealed files; the other devices keep their own copies. |
-| Someone floods the server | Addresses are proved before a handshake, requests, bodies, waits, streams, pairings and storage are all bounded. |
+| Someone floods the server | Requests, bodies, waits, streams, pairings and storage are all bounded, and an unproven address gets back at most three times what it sent. |
 
 What still shows: the relay and the network see both IP addresses, times and amounts of data. The server also sees device
 names, and how many files there are and how big.
@@ -32,7 +32,7 @@ docker compose -f crates/ardia-sync-link/compose.yaml up -d --build
 docker exec -it ardios-sync ardios-sync-server invite
 ```
 
-Scan the code in Ardios, compare the 6 digits, type `yes`. `devices` lists devices and `remove <id>` cuts one off.
+Scan the code in Ardios on a phone, or paste it in Settings › General › Sync › Your own server on a computer. Compare the 6 digits, type `yes`. `devices` lists devices and `remove <id>` cuts one off.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -44,3 +44,9 @@ Scan the code in Ardios, compare the 6 digits, type `yes`. `devices` lists devic
 
 A container's port is closed to devices on other networks unless you open it or leave the relay on. You never have to
 open a port on your router: with the relay on, both sides dial out.
+
+## Choices that look like mistakes
+
+- The server never asks a client to prove its address with a QUIC retry. A phone knocks by every path at once (Wi-Fi, VPN,
+  relay), the proof is tied to one of them, and more than half the connections failed.
+- Segmentation offload is off. Some Android networks refuse it, which cost the first packets and a second on every connection.

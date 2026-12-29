@@ -202,13 +202,55 @@ async fn cancelling_stops_a_wait_at_once() {
     assert!(client.list("").await.is_ok());
 }
 
+async fn detour(to: std::net::SocketAddr) -> std::net::SocketAddr {
+    let front = Arc::new(tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    let address = front.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut ways = std::collections::HashMap::new();
+        let mut packet = vec![0u8; 65536];
+        while let Ok((size, from)) = front.recv_from(&mut packet).await {
+            if let std::collections::hash_map::Entry::Vacant(way) = ways.entry(from) {
+                let back = Arc::new(tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap());
+                back.connect(to).await.unwrap();
+                way.insert(Arc::clone(&back));
+                let front = Arc::clone(&front);
+                tokio::spawn(async move {
+                    let mut packet = vec![0u8; 65536];
+                    while let Ok(size) = back.recv(&mut packet).await {
+                        let _ = front.send_to(&packet[..size], from).await;
+                    }
+                });
+            }
+            let _ = ways[&from].send(&packet[..size]).await;
+        }
+    });
+    address
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_that_knocks_by_several_ways_at_once_always_gets_in() {
+    let mut home = home().await;
+    let door = std::net::SocketAddr::from(([127, 0, 0, 1], home.server.port().unwrap()));
+    let ways = [detour(door).await, detour(door).await, detour(door).await];
+    for _ in 0..12 {
+        let mut invitation = home.server.invite();
+        invitation.address.direct = ways.to_vec();
+        let key = SecretKey::generate();
+        let pairing = Pairing::begin(&invitation, &key, "Phone").await.unwrap();
+        let request = home.requests.recv().await.unwrap();
+        assert_eq!(request.code, pairing.code);
+        drop(request);
+        assert!(matches!(pairing.approved().await, Err(LinkError::Declined)));
+    }
+}
+
 #[test]
 fn a_code_that_isnt_an_invitation_is_refused() {
     assert!(Invitation::decode("abandon abandon").is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "talks to the public relays"]
+#[ignore = "@almatkai until 2027-06-30: opt-in, it talks to the public relays"]
 async fn a_relay_alone_is_enough() {
     let folder = tempfile::tempdir().unwrap();
     let mut wide = options(folder.path(), SecretKey::generate());

@@ -72,6 +72,9 @@ pub enum SyncAction {
     },
     RecreateFolder,
     Link(LinkAction),
+    JoinServer(PhraseText),
+    FinishJoining,
+    CancelJoining,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -134,6 +137,7 @@ pub enum SyncAnswer {
     Flag(bool),
     Recreated(FolderRecreateResult),
     Link(LinkView),
+    Digits(String),
 }
 
 pub type SyncReply = futures::channel::oneshot::Receiver<SyncAnswer>;

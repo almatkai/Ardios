@@ -52,6 +52,12 @@ impl Access {
         });
     }
 
+    pub fn is_open(&self, now_ms: i64) -> bool {
+        self.open
+            .as_ref()
+            .is_some_and(|open| now_ms < open.expires_ms)
+    }
+
     pub fn withdraw(&mut self) {
         self.open = None;
     }

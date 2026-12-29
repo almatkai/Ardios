@@ -245,7 +245,7 @@ private fun SyncConnectSteps(
                 SetupStep(
                     number = 1,
                     title = "Show the Code on Your Computer",
-                    detail = "Settings › General › Sync › Connect Another Device",
+                    detail = "Settings › General › Sync › Connect a Device. Scan it here and you are done.",
                     progress = if (state.phraseAdded) StepProgress.Done else StepProgress.Current,
                 ) {
                     if (state.phraseAdded) {
@@ -445,7 +445,15 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                 }
                 GlassField(
                     value = phrase,
-                    onValueChange = { phrase = it.take(1024) },
+                    onValueChange = {
+                        if (sync.isWholeLinkCode(it)) {
+                            phrase = ""
+                            sync.useLink(it)
+                            onDone()
+                        } else {
+                            phrase = it.take(1024)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     textStyle = MaterialType.bodyLarge.copy(fontFamily = FontFamily.Monospace),

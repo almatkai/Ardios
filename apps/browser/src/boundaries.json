@@ -25,7 +25,8 @@
     "phone-darwin-notify": "a Darwin notification on iPhone, which any process on the device can post by name and which carries no payload",
     "phone-legacy": "the Expo iPhone app's browser.db (and its -wal), read once by the native core on first launch",
     "search-engine": "the reply body of the chosen search engine's suggestion endpoint, fetched by the app's URLSession",
-    "ai-model": "the answer of an AI model the Agent plugin asked for, from a command-line tool the user is signed in to or an API the user added a key for, which can hold any text the model or a prompt-injecting page chose"
+    "ai-model": "the answer of an AI model the Agent plugin asked for, from a command-line tool the user is signed in to or an API the user added a key for, which can hold any text the model or a prompt-injecting page chose",
+    "sync-link": "a device on the network: any computer that dials the sync server built into Ardia or run on its own, the server a device dials, or an invitation code someone pasted or scanned"
   },
   "customEvents": {
     "ardia:media-element": "Page-world shim names a media element for the isolated world to track; only an HTMLMediaElement is taken, and only its own playback state is read",
@@ -4156,6 +4157,52 @@
         "crates/ardia-sync/src/cloud_folders.rs#google_drive_mount_candidates",
         "crates/ardia-sync/src/cloud_folders.rs#validated_cloud_root",
         "crates/ardia-sync/src/cloud_folders.rs#dropbox_info_parser_bounds_size_and_rejects_traversal_and_control_bytes"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server.rs#PairDoor",
+      "source": "sync-link",
+      "guard": "A stranger can only offer a 256-bit token that works once within two minutes; five wrong ones close the invitation, names are cleaned and bounded, and nothing is sent back before the owner approves the digits taken from that very connection",
+      "checks": [
+        "crates/ardia-sync-link/src/server.rs#impl ProtocolHandler for PairDoor",
+        "crates/ardia-sync-link/src/access.rs#pub fn redeem",
+        "crates/ardia-sync-link/src/wire.rs#pub(crate) fn pairing_code",
+        "crates/ardia-sync-link/tests/link.rs#an_invitation_works_once_and_a_refusal_lets_nobody_in"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server.rs#SyncDoor",
+      "source": "sync-link",
+      "guard": "Only a device key on the allow-list is served; its requests are bounded and name sealed files in the fixed layout, create-only, inside the served folder and, on a computer, inside that computer's own chain",
+      "checks": [
+        "crates/ardia-sync-link/src/server.rs#impl ProtocolHandler for SyncDoor",
+        "crates/ardia-sync-link/src/server.rs#fn admit",
+        "crates/ardia-sync-link/src/store.rs#pub fn write",
+        "crates/ardia-sync-link/tests/link.rs#a_stranger_gets_nothing"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:address.rs#Invitation",
+      "source": "sync-link",
+      "guard": "A pasted or scanned code is bounded in length, must hold a whole token and an address with a valid server key, and every later connection must prove that key",
+      "checks": [
+        "crates/ardia-sync-link/src/address.rs#pub fn decode",
+        "crates/ardia-sync-link/src/client.rs#pub async fn begin",
+        "crates/ardia-sync-link/tests/link.rs#a_code_that_isnt_an_invitation_is_refused"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server_link.rs#ServerLink",
+      "source": "sync-link",
+      "guard": "What a server answers is bounded and only sealed files with valid names are read; each is opened with the sync key before it is applied, so a server can withhold files but not write them",
+      "checks": [
+        "crates/ardia-sync/src/server_link.rs#impl ServerLink",
+        "crates/ardia-sync-link/src/client.rs#pub async fn read",
+        "crates/ardia-sync-link/tests/link.rs#another_server_at_the_same_address_is_never_trusted"
       ],
       "detected": false
     }

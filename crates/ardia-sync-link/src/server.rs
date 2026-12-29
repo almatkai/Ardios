@@ -8,8 +8,8 @@ use crate::wire::{
 use crate::{PAIR_PROTOCOL, SYNC_PROTOCOL};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use iroh::endpoint::{Connection, Incoming, RecvStream, SendStream, VarInt, presets};
-use iroh::protocol::{AcceptError, IncomingFilterOutcome, ProtocolHandler, Router};
+use iroh::endpoint::{Connection, RecvStream, SendStream, VarInt, presets};
+use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, RelayMode, SecretKey};
 use parking_lot::Mutex;
 use std::collections::BTreeMap;
@@ -116,7 +116,7 @@ fn is_formatting(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
 }
 
-fn read_devices(path: &std::path::Path) -> Result<Devices, LinkError> {
+pub(crate) fn read_devices(path: &std::path::Path) -> Result<Devices, LinkError> {
     match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| LinkError::Storage),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Devices::default()),
@@ -124,7 +124,7 @@ fn read_devices(path: &std::path::Path) -> Result<Devices, LinkError> {
     }
 }
 
-fn save_devices(path: &std::path::Path, devices: &Devices) -> Result<(), LinkError> {
+pub(crate) fn save_devices(path: &std::path::Path, devices: &Devices) -> Result<(), LinkError> {
     let bytes = serde_json::to_vec_pretty(devices).map_err(|_| LinkError::Storage)?;
     let name = path
         .file_name()
@@ -150,9 +150,7 @@ impl Server {
         let store =
             Arc::new(Store::open(&options.folder, options.quota)?.only(options.chain.clone()));
         let endpoint = listen(&options).await?;
-        if options.reach != Reach::Nearby {
-            let _ = timeout(REACHABLE_WAIT, endpoint.online()).await;
-        }
+        let found = (options.reach != Reach::Nearby).then(|| endpoint.clone());
         let (requests, waiting) = mpsc::channel(PAIRINGS_AT_ONCE);
         let shared = Arc::new(Shared {
             endpoint: endpoint.clone(),
@@ -166,10 +164,12 @@ impl Server {
             requests,
         });
         let router = Router::builder(endpoint)
-            .incoming_filter(Arc::new(prove_address))
             .accept(SYNC_PROTOCOL, SyncDoor(Arc::clone(&shared)))
             .accept(PAIR_PROTOCOL, PairDoor(Arc::clone(&shared)))
             .spawn();
+        if let Some(endpoint) = found {
+            let _ = timeout(REACHABLE_WAIT, endpoint.online()).await;
+        }
         Ok((
             Server {
                 shared,
@@ -200,6 +200,10 @@ impl Server {
             address: self.address(),
             token,
         }
+    }
+
+    pub fn invitation_is_open(&self) -> bool {
+        self.shared.access.lock().is_open(now_ms())
     }
 
     pub fn withdraw_invitation(&self) {
@@ -236,14 +240,6 @@ impl Server {
 
     pub fn runtime(&self) -> &Handle {
         &self.runtime
-    }
-}
-
-fn prove_address(incoming: &Incoming) -> IncomingFilterOutcome {
-    if incoming.remote_addr_validated() {
-        IncomingFilterOutcome::Accept
-    } else {
-        IncomingFilterOutcome::Retry
     }
 }
 

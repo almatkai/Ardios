@@ -19,16 +19,23 @@ use crate::scale::px;
 use crate::settings::SettingsWindowView;
 use crate::sync_api::{LinkAction, LinkView, SyncAction, SyncAnswer, SyncState};
 
-const LOOK_EVERY: Duration = Duration::from_millis(500);
+const LOOK_EVERY: Duration = Duration::from_secs(1);
 const CODE_TEXT: f32 = 34.;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LinkStep {
+    #[default]
+    Waiting,
+    Starting,
+    Approving,
+    Added,
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct LinkSheet {
     pub qr: Option<Arc<Image>>,
-    pub starting: bool,
-    pub approving: bool,
+    pub step: LinkStep,
     pub copied: bool,
-    pub added: bool,
     pub first_setup: bool,
     pub problem: Option<String>,
 }
@@ -62,7 +69,7 @@ fn invite(view: &mut SettingsWindowView, cx: &mut Context<SettingsWindowView>) {
     let first_setup = match view.sync.sheet.as_mut() {
         Some(SyncSheet::Link(sheet)) => {
             *sheet = LinkSheet {
-                starting: true,
+                step: LinkStep::Starting,
                 first_setup: sheet.first_setup,
                 ..LinkSheet::default()
             };
@@ -71,7 +78,7 @@ fn invite(view: &mut SettingsWindowView, cx: &mut Context<SettingsWindowView>) {
         _ => return,
     };
     act(view, LinkAction::Invite, cx, move |sheet, answer| {
-        sheet.starting = false;
+        sheet.step = LinkStep::Waiting;
         sheet.first_setup = first_setup;
         match answer {
             SyncAnswer::Image(Some(image)) => sheet.qr = Some(image.clone()),
@@ -125,7 +132,9 @@ pub fn run(
                 return;
             };
             match view.sync.sheet.as_mut() {
-                Some(SyncSheet::Link(sheet)) if !sheet.approving => sheet.approving = true,
+                Some(SyncSheet::Link(sheet)) if sheet.step == LinkStep::Waiting => {
+                    sheet.step = LinkStep::Approving;
+                }
                 _ => return,
             }
             act(
@@ -133,10 +142,10 @@ pub fn run(
                 LinkAction::Approve(asking.code),
                 cx,
                 |sheet, answer| {
-                    sheet.approving = false;
+                    sheet.step = LinkStep::Waiting;
                     match answer {
                         SyncAnswer::Flag(true) => {
-                            sheet.added = true;
+                            sheet.step = LinkStep::Added;
                             sheet.problem = None;
                         }
                         SyncAnswer::Link(_) => {}
@@ -237,9 +246,9 @@ pub fn rows(view: &SettingsWindowView) -> Vec<AnyElement> {
     let p = view.look.p;
     let link = &view.sync.link;
     let status = &view.sync_status;
-    let drive = info_of(status, &view.sync)
-        .is_some_and(|info| crate::sync_api::google_drive_account(&info.path).is_some());
-    if drive && !link.on {
+    let online = info_of(status, &view.sync)
+        .is_some_and(|info| crate::sync_api::is_online_location(&info.path));
+    if online && !link.on {
         return Vec::new();
     }
     let blocked = status.enabled
@@ -260,7 +269,7 @@ pub fn rows(view: &SettingsWindowView) -> Vec<AnyElement> {
     buttons.push(button(
         view,
         "sync-link-open",
-        "Connect a Phone…",
+        "Connect a Device…",
         ButtonKind::Plain,
         blocked || view.sync.turning_on,
         cmd("link:open"),
@@ -332,13 +341,13 @@ fn code_box(view: &SettingsWindowView, sheet: &LinkSheet, usable: bool) -> AnyEl
             None => button(
                 view,
                 "sync-link-again",
-                if sheet.starting {
+                if sheet.step == LinkStep::Starting {
                     "Getting Ready…"
                 } else {
                     "New Code"
                 },
                 ButtonKind::Plain,
-                sheet.starting,
+                sheet.step == LinkStep::Starting,
                 cmd("link:again"),
             ),
         })
@@ -358,7 +367,7 @@ pub fn sheet(view: &SettingsWindowView, sheet: &LinkSheet) -> AnyElement {
     });
     let dialog = Dialog::sheet("sync-link-sheet", SheetSize::L, &p)
         .on_dismiss(view.emit.dismiss(command("close")));
-    if sheet.added {
+    if sheet.step == LinkStep::Added {
         return dialog
             .child(sheet_title(
                 "Connected",
@@ -425,19 +434,19 @@ pub fn sheet(view: &SettingsWindowView, sheet: &LinkSheet) -> AnyElement {
                         "sync-link-decline",
                         "Don’t Match",
                         ButtonKind::Plain,
-                        sheet.approving,
+                        sheet.step == LinkStep::Approving,
                         cmd("link:decline"),
                     ),
                 button(
                     view,
                     "sync-link-approve",
-                    if sheet.approving {
+                    if sheet.step == LinkStep::Approving {
                         "Approving…"
                     } else {
                         "Approve"
                     },
                     ButtonKind::Primary,
-                    sheet.approving,
+                    sheet.step == LinkStep::Approving,
                     cmd("link:approve"),
                 )],
                 &p,
@@ -453,7 +462,7 @@ pub fn sheet(view: &SettingsWindowView, sheet: &LinkSheet) -> AnyElement {
         .gap(px(space::M))
         .child(note(
             view,
-            "On your phone, open Ardia › Settings › Sync and scan this code.",
+            "On your phone, open Ardia › Settings › Sync and scan this code. On another computer, click Copy Code, then paste it there in Settings › General › Sync, next to Your own server.",
         ))
         .children(
             link.seconds_left
@@ -467,7 +476,7 @@ pub fn sheet(view: &SettingsWindowView, sheet: &LinkSheet) -> AnyElement {
         .children(problem);
     dialog
         .child(sheet_title(
-            "Connect a Phone",
+            "Connect a Device",
             Some(format!("It syncs straight with this {COMPUTER}, end-to-end encrypted.").into()),
             None,
             &p,
@@ -514,7 +523,7 @@ pub fn closed(
     act(view, LinkAction::Withdraw, cx, |_, _| {});
     view.sync.seen = None;
     super::refresh(view, cx);
-    if sheet.first_setup && (sheet.added || sheet.qr.is_some()) {
+    if sheet.first_setup && (sheet.step == LinkStep::Added || sheet.qr.is_some()) {
         open(view, SyncSheet::recovery_kit(), window, cx);
     }
 }

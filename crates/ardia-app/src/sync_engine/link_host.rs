@@ -6,13 +6,14 @@ use ardia_sync::keys::KeyStore;
 use ardia_sync_link::host::{self, Host, Saved};
 use ardia_sync_link::{LinkError, Reach, SecretKey};
 use ardia_ui::sync_api::{
-    LinkAction, LinkAsking, LinkDevice, LinkView, SyncAnswer, SyncState, google_drive_account,
+    LinkAction, LinkAsking, LinkDevice, LinkView, SyncAnswer, SyncState, is_online_location,
 };
 use parking_lot::Mutex;
 use zeroize::Zeroizing;
 
 use super::SyncEngine;
 use super::actions::{ActionContext, platform};
+use crate::AppCoordinator;
 
 const DIRECTORY: &str = "SyncLink";
 const OWN_FOLDER: &str = "Phone Sync";
@@ -215,8 +216,7 @@ impl LinkHost {
         LinkView {
             on: host.is_some() || Saved::read(&directory(engine)).is_some(),
             devices: host
-                .map(Host::devices)
-                .unwrap_or_default()
+                .map_or_else(|| host::known(&directory(engine)), Host::devices)
                 .into_iter()
                 .map(|device| LinkDevice {
                     id: device.id,
@@ -247,10 +247,11 @@ impl LinkHost {
             .published()
             .folder
             .as_deref()
-            .and_then(google_drive_account)
-            .is_some()
+            .is_some_and(is_online_location)
         {
-            return Err("Sync uses Google Drive, so other devices connect to it there.".to_owned());
+            return Err(
+                "Sync is stored somewhere else, so connect other devices there.".to_owned(),
+            );
         }
         let target =
             target(engine).ok_or("Unlock Sync with your recovery phrase first.".to_owned())?;
@@ -340,9 +341,15 @@ impl LinkHost {
                 );
             }
             LinkAction::Remove(device) => {
-                let removed = self.running().map(|host| host.remove(&device));
+                let removed = {
+                    let _working = self.0.work.lock();
+                    self.running().map_or_else(
+                        || host::remove_stopped(&directory(engine), &device),
+                        |host| host.remove(&device),
+                    )
+                };
                 self.set_pace(engine);
-                if let Some(Err(problem)) = removed {
+                if let Err(problem) = removed {
                     return SyncAnswer::Failed(told(problem));
                 }
             }
@@ -350,6 +357,18 @@ impl LinkHost {
         }
         SyncAnswer::Link(self.view(engine))
     }
+}
+
+pub fn follow(coordinator: &AppCoordinator, engine: &Arc<SyncEngine>) {
+    let link = coordinator
+        .bridge
+        .lock()
+        .sync_init
+        .folder_watch
+        .link
+        .clone();
+    let (data_dir, scratch) = (engine.data_dir().to_path_buf(), coordinator.config.scratch);
+    link.follow(engine, move || super::keys::store_for(&data_dir, scratch));
 }
 
 #[cfg(all(test, unix))]

@@ -48,6 +48,10 @@ impl Address {
         self.server.parse().map_err(|_| LinkError::BadInvitation)
     }
 
+    pub fn endpoint_is_usable(&self) -> bool {
+        self.endpoint().is_ok()
+    }
+
     pub(crate) fn relay_urls(&self) -> Result<Vec<RelayUrl>, LinkError> {
         if self.relays.len() > MOST_RELAYS {
             return Err(LinkError::BadInvitation);
