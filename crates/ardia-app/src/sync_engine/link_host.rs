@@ -11,8 +11,8 @@ use ardia_ui::sync_api::{
 use parking_lot::Mutex;
 use zeroize::Zeroizing;
 
-use super::SyncEngine;
 use super::actions::{ActionContext, platform};
+use super::{SyncEngine, owner_check};
 use crate::AppCoordinator;
 
 const DIRECTORY: &str = "SyncLink";
@@ -282,7 +282,7 @@ impl LinkHost {
     }
 
     fn approve(&self, context: &ActionContext, code: &str) -> SyncAnswer {
-        if !platform::confirm_disclosure(context, REASON) {
+        if !owner_check::alone(|| platform::confirm_disclosure(context, REASON)) {
             return SyncAnswer::Link(self.view(context.engine()));
         }
         SyncAnswer::Flag(self.approve_confirmed(context.engine(), code))

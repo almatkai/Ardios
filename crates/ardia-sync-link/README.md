@@ -15,6 +15,7 @@ files, the other, a phone or another computer, reads and writes it. The same ser
 | A fake server | The server's public key is in the invitation. A connection to any other key fails. |
 | A stranger connects | Only device keys the owner approved are served. Others are cut off before they can ask for anything. |
 | Someone photographs the invitation | It has a 256-bit token that works once, for 2 minutes. The owner also compares a 6-digit code taken from that very connection, then approves. Five wrong tokens close the invitation. |
+| Something clicks Approve while the owner is away | Approving always asks for Touch ID, Windows Hello or the password. A check made a moment ago for the recovery phrase doesn't count, and approving doesn't unlock the phrase. |
 | A lost phone | Removing it closes its connections at once and refuses its key. It keeps what it had already synced, and it still knows the recovery phrase, so start a new phrase if the phone was unlocked. |
 | An approved device turns bad | It can only name files in the sealed layout, can't replace a file, can't remove a folder and can't leave the served folder, also not through links. It can delete sealed files; the other devices keep their own copies. |
 | Someone floods the server | Requests, bodies, waits, streams, pairings and storage are all bounded, and an unproven address gets back at most three times what it sent. |
