@@ -156,6 +156,13 @@ impl KeyState {
         self.held.lock().keys.clone()
     }
 
+    pub fn entropy(&self) -> Option<Zeroizing<Vec<u8>>> {
+        let held = self.held.lock();
+        held.entropy
+            .as_ref()
+            .map(|entropy| Zeroizing::new(entropy.to_vec()))
+    }
+
     pub fn words(&self) -> Option<Vec<String>> {
         let held = self.held.lock();
         let entropy = held.entropy.as_ref()?;

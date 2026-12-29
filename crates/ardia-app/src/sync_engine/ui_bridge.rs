@@ -358,8 +358,12 @@ fn install(coordinator: &AppCoordinator, engine: Arc<SyncEngine>, shared: Arc<Sh
         return;
     }
     let me = coordinator.weak();
+    let linked = Arc::downgrade(&engine);
     engine.set_sink(Arc::new(move |_| {
         if let Some(coordinator) = me.upgrade() {
+            if let Some(engine) = linked.upgrade() {
+                super::link_host::follow(&coordinator, &engine);
+            }
             super::folder_watch::SyncFolderWatch::sync_coordinator(&coordinator);
             coordinator.signal.emit(HostTopics::SYNC);
         }
@@ -376,6 +380,7 @@ fn install(coordinator: &AppCoordinator, engine: Arc<SyncEngine>, shared: Arc<Sh
     start_shared_folders(coordinator, shared);
     watch_store(coordinator, &engine);
     engine.start_loop();
+    super::link_host::follow(coordinator, &engine);
     coordinator.signal.emit(HostTopics::SYNC);
     answer_waiters(coordinator, Some(engine));
 }
@@ -390,13 +395,14 @@ pub fn shutdown_saving_choices_by(
     deadline: std::time::Instant,
 ) -> ardia_state::settled::Settled {
     use ardia_state::settled::Settled;
-    let (cold_start, drain_save, folder_watcher) = {
+    let (cold_start, drain_save, folder_watcher, link) = {
         let mut bridge = coordinator.bridge.lock();
         bridge.sync_init.closed = true;
         (
             bridge.sync_init.cold_start.clone(),
             bridge.sync_init.drain_save.clone(),
             bridge.sync_init.folder_watch.stop_handle(),
+            bridge.sync_init.folder_watch.link.clone(),
         )
     };
     if let Some(engine) = running(coordinator) {
@@ -413,6 +419,7 @@ pub fn shutdown_saving_choices_by(
         first
     };
     super::folder_watch::SyncFolderWatch::stop(folder_watcher);
+    link.close();
     let cold_start_settled = if built_in_time {
         Settled::DONE
     } else {
@@ -516,6 +523,8 @@ fn watch_store(coordinator: &AppCoordinator, engine: &Arc<SyncEngine>) {
                 );
                 if edited {
                     engine.note_store_edit();
+                } else {
+                    engine.note_tab_edit();
                 }
             });
     std::mem::forget(subscription);
@@ -553,8 +562,7 @@ pub fn status(coordinator: &AppCoordinator) -> SyncStatus {
     let (probed_state, folder_exists) = if published
         .folder
         .as_deref()
-        .and_then(ardia_ui::sync_api::google_drive_account)
-        .is_some()
+        .is_some_and(ardia_ui::sync_api::is_online_location)
     {
         if published.status.data_missing {
             (SyncFolderState::Missing, false)

@@ -14,11 +14,16 @@ use zeroize::Zeroizing;
 use ardia_mobile_store::now_ms;
 
 mod bridge;
+mod link;
 mod records;
 
 pub(crate) use bridge::{FolderBridge, StoreBridge};
 pub use bridge::{
     LocalStore, LocalStoreError, SyncFolder, SyncFolderError, sync_folder_at, sync_store_at,
+};
+pub use link::{
+    SyncLink, SyncLinkError, SyncLinkListener, SyncLinkPaired, SyncLinkPairing, sync_link_is_code,
+    sync_link_new_key,
 };
 pub use records::{
     CachedSyncView, SyncAttention, SyncCycle, SyncPinned, SyncSearch, SyncSnapshot, SyncStart,

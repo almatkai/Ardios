@@ -21,6 +21,16 @@ sealed interface SyncLocation {
         override val name: String get() = place.name
     }
 
+    data class Link(val place: LinkPlace) : SyncLocation {
+        override val identity: String get() = "link:${place.server}"
+        override val name: String get() = if (place.isComputer) COMPUTER else SERVER
+
+        companion object {
+            const val COMPUTER = "Your Computer"
+            const val SERVER = "Your Server"
+        }
+    }
+
     data class Drive(val account: String) : SyncLocation {
         override val identity: String get() = "drive:$account"
         override val name: String get() = NAME

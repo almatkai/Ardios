@@ -1,0 +1,23 @@
+services:
+  ardios-sync:
+    build:
+      context: ../..
+      dockerfile: crates/ardia-sync-link/Dockerfile
+    container_name: ardios-sync
+    restart: unless-stopped
+    ports:
+      - "4717:4717/udp"
+    volumes:
+      - ardios-sync:/data
+    environment:
+      ARDIOS_SYNC_QUOTA_GB: "20"
+      ARDIOS_SYNC_RELAY: default
+      ARDIOS_SYNC_PUBLIC: ""
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+
+volumes:
+  ardios-sync:

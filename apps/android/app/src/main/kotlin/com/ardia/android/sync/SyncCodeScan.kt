@@ -76,12 +76,19 @@ fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit) {
                     lifecycle = LocalLifecycleOwner.current,
                     judge = { payload ->
                         when (payload) {
-                            is ScanVerdict.Accept -> if (sync.usePhrase(payload.phrase)) onDone() else rejected = true
+                            is ScanVerdict.Accept -> when {
+                                sync.isLinkCode(payload.phrase) -> {
+                                    sync.useLink(payload.phrase)
+                                    onDone()
+                                }
+                                sync.usePhrase(payload.phrase) -> onDone()
+                                else -> rejected = true
+                            }
                             ScanVerdict.Reject -> rejected = true
                             ScanVerdict.Repeat -> Unit
                         }
                     },
-                    isValid = { sync.checkPhrase(it).isValid },
+                    isValid = { sync.isLinkCode(it) || sync.checkPhrase(it).isValid },
                     onUnavailable = { access = CameraAccess.Unsupported },
                 )
                 Box(

@@ -37,6 +37,25 @@ pub fn google_drive_location(account: &str) -> String {
     format!("{GOOGLE_DRIVE_PREFIX}{account}")
 }
 
+const SERVER_PREFIX: &str = "ardios-sync-server:";
+
+pub fn sync_server_id(location: &str) -> Option<&str> {
+    let server = location.strip_prefix(SERVER_PREFIX)?;
+    (server.len() == 64
+        && server
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)))
+    .then_some(server)
+}
+
+pub fn sync_server_location(server: &str) -> String {
+    format!("{SERVER_PREFIX}{server}")
+}
+
+pub fn is_online_location(location: &str) -> bool {
+    google_drive_account(location).is_some() || sync_server_id(location).is_some()
+}
+
 pub const STALE_ICLOUD_DEFAULTS: [&str; 2] = [
     "Library/Mobile Documents/com~apple~CloudDocs/Ardia Sync",
     "Library/Mobile Documents/com~apple~CloudDocs/Netnyahoo Sync",
@@ -533,6 +552,23 @@ pub fn joined_message(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_whole_server_key_is_a_sync_server() {
+        let server = "0123456789abcdef".repeat(4);
+        let location = sync_server_location(&server);
+        assert_eq!(sync_server_id(&location), Some(server.as_str()));
+        assert!(is_online_location(&location));
+        assert!(is_online_location(&google_drive_location("abc")));
+        for other in [
+            "/Users/me/Ardia Sync",
+            "ardios-sync-server:",
+            "ardios-sync-server:../x",
+        ] {
+            assert!(!is_online_location(other));
+        }
+        assert_eq!(sync_server_id(&location.to_uppercase()), None);
+    }
 
     #[test]
     fn copy_matches_the_old_sync_sheets() {

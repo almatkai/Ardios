@@ -60,6 +60,17 @@ impl ActionContext {
         }
     }
 
+    pub fn engine(&self) -> &Arc<SyncEngine> {
+        &self.engine
+    }
+
+    fn link(&self) -> super::link_host::LinkHost {
+        self.app
+            .upgrade()
+            .map(|app| app.bridge.lock().sync_init.folder_watch.link.clone())
+            .unwrap_or_default()
+    }
+
     pub fn host(&self) -> &SyncHost {
         &self.host
     }
@@ -88,9 +99,13 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
             SyncAnswer::Phrase(engine.enter_phrase(&folder, &zeroize::Zeroizing::new(phrase.0)))
         }
         SyncAction::Stop { delete_data } => match engine.stop_checked(delete_data) {
-            Ok(()) => SyncAnswer::Done,
+            Ok(()) => {
+                context.link().turn_off(context);
+                SyncAnswer::Done
+            }
             Err(problem) => SyncAnswer::Failed(problem),
         },
+        SyncAction::Link(action) => context.link().run(context, action),
         SyncAction::SyncNow => SyncAnswer::Flag(engine.sync_now()),
         SyncAction::RecreateFolder => SyncAnswer::Recreated(engine.recreate_folder()),
         SyncAction::ChooseFolder => {
@@ -107,6 +122,24 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
                 Err(error) => SyncAnswer::Failed(error),
             }
         }
+        SyncAction::JoinServer(code) => {
+            match engine.join_server(&zeroize::Zeroizing::new(code.0)) {
+                Ok(digits) => SyncAnswer::Digits(digits),
+                Err(problem) => SyncAnswer::Failed(problem),
+            }
+        }
+        SyncAction::CancelJoining => {
+            engine.cancel_joining();
+            SyncAnswer::Done
+        }
+        SyncAction::FinishJoining => match engine.finish_joining() {
+            Ok((location, None)) => SyncAnswer::Path(Some(location)),
+            Ok((location, Some(entropy))) => match engine.enter_entropy(&location, &entropy) {
+                Ok(()) => SyncAnswer::Phrase(Ok(())),
+                Err(problem) => SyncAnswer::Phrase(Err(problem)),
+            },
+            Err(problem) => SyncAnswer::Failed(problem),
+        },
         SyncAction::SetFolder(path) => {
             engine.set_folder(&path);
             SyncAnswer::Done
@@ -209,9 +242,7 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
             })
             .is_some(),
         ),
-        SyncAction::RevealFolder(path)
-            if ardia_ui::sync_api::google_drive_account(&path).is_some() =>
-        {
+        SyncAction::RevealFolder(path) if ardia_ui::sync_api::is_online_location(&path) => {
             SyncAnswer::Done
         }
         SyncAction::RevealFolder(path) => {
