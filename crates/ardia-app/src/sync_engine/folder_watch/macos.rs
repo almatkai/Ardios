@@ -12,7 +12,7 @@ fn cold_registration_rebuilds_a_failed_watcher_once_without_a_status_change() {
     let made = Arc::clone(&attempts);
     let weak = Arc::downgrade(&engine);
     watch.start_with(&engine, move || {
-        let watcher = SyncFolderWatch::watcher(&weak);
+        let watcher = SyncFolderWatch::watcher(&weak, &LinkHost::default());
         let mut made = made.lock();
         watcher.refuse_streams(made.is_empty());
         made.push(watcher.clone());
@@ -34,7 +34,7 @@ fn a_sync_toggle_and_a_quit_return_while_the_watchers_queue_is_stuck() {
     let folder = tempfile::tempdir().unwrap();
     let (_store, engine) = enabled_engine(data.path(), folder.path());
     let watch = SyncFolderWatch::default();
-    let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine));
+    let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine), &LinkHost::default());
     let kept = watcher.clone();
     watch.start_with(&engine, move || kept.clone());
     watch.settle();

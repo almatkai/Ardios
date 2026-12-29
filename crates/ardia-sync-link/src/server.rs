@@ -43,6 +43,7 @@ pub enum Reach {
 pub struct ServerOptions {
     pub key: SecretKey,
     pub folder: PathBuf,
+    pub chain: Option<String>,
     pub devices: PathBuf,
     pub port: u16,
     pub quota: Option<u64>,
@@ -146,7 +147,8 @@ impl Server {
         options: ServerOptions,
     ) -> Result<(Server, mpsc::Receiver<PairingRequest>), LinkError> {
         let known = read_devices(&options.devices)?;
-        let store = Arc::new(Store::open(&options.folder, options.quota)?);
+        let store =
+            Arc::new(Store::open(&options.folder, options.quota)?.only(options.chain.clone()));
         let endpoint = listen(&options).await?;
         if options.reach != Reach::Nearby {
             let _ = timeout(REACHABLE_WAIT, endpoint.online()).await;
@@ -268,6 +270,7 @@ async fn listen(options: &ServerOptions) -> Result<Endpoint, LinkError> {
         let mut builder = Endpoint::builder(presets::Minimal)
             .secret_key(options.key.clone())
             .relay_mode(relays.clone())
+            .dns_resolver(crate::names::system())
             .transport_config(wire::transport(STREAMS)?)
             .bind_addr((Ipv4Addr::UNSPECIFIED, port))
             .map_err(|_| LinkError::Unreachable)?;

@@ -87,6 +87,8 @@ use vault::{ChainStatus, NewFolderError, Ubiquity, Vault};
 
 pub const CYCLE_MS: u64 = 15_000;
 pub const AFTER_EDIT_MS: u64 = 3_000;
+pub const PROMPT_EDIT_MS: u64 = 250;
+pub const PROMPT_TAB_MS: u64 = 1_000;
 const FOLDER_WATCH_DEBOUNCE_MS: u64 = 75;
 pub const QUIT_WAIT: Duration = Duration::from_secs(3);
 pub const CHAIN_OUTAGE: &str = "chainOutage";
@@ -142,6 +144,7 @@ pub struct SyncEngine {
     schedule: Arc<Mutex<Schedule>>,
     wake: Arc<Condvar>,
     stopping: AtomicBool,
+    prompt: AtomicBool,
     remote_edits: Mutex<()>,
     folder_op: AtomicBool,
     drive_sign_in: AtomicBool,
@@ -456,6 +459,7 @@ impl SyncEngine {
             schedule: Arc::new(Mutex::new(Schedule::default())),
             wake: Arc::new(Condvar::new()),
             stopping: AtomicBool::new(false),
+            prompt: AtomicBool::new(false),
             remote_edits: Mutex::new(()),
             folder_op: AtomicBool::new(false),
             drive_sign_in: AtomicBool::new(false),
@@ -2675,8 +2679,24 @@ impl SyncEngine {
 
     pub fn note_store_edit(&self) {
         if self.enabled() && !self.schedule.lock().running {
-            self.schedule(Duration::from_millis(AFTER_EDIT_MS));
+            let prompt = self.prompt.load(Ordering::Acquire);
+            let delay = if prompt {
+                PROMPT_EDIT_MS
+            } else {
+                AFTER_EDIT_MS
+            };
+            self.schedule(Duration::from_millis(delay));
         }
+    }
+
+    pub fn note_tab_edit(&self) {
+        if self.prompt.load(Ordering::Acquire) && self.enabled() && !self.schedule.lock().running {
+            self.schedule(Duration::from_millis(PROMPT_TAB_MS));
+        }
+    }
+
+    pub fn sync_promptly(&self, prompt: bool) {
+        self.prompt.store(prompt, Ordering::Release);
     }
 
     pub fn note_pin_choices(

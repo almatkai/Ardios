@@ -1,6 +1,9 @@
 mod address;
 mod client;
 mod error;
+#[cfg(feature = "host")]
+pub mod host;
+mod names;
 mod place;
 mod wire;
 

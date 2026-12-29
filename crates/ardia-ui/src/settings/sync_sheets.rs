@@ -97,6 +97,7 @@ pub enum SyncSheet {
         words: Option<Vec<String>>,
         feedback: Option<RecoveryFeedback>,
     },
+    Link(link::LinkSheet),
     Stop,
     DeleteData {
         understood: bool,
@@ -119,6 +120,7 @@ impl SyncSheet {
             SyncSheet::Phrase { .. } => "phrase",
             SyncSheet::Joined => "joined",
             SyncSheet::Connect { .. } => "connect",
+            SyncSheet::Link(_) => "link",
             SyncSheet::Stop => "stop",
             SyncSheet::DeleteData { .. } => "deleteData",
         }
@@ -139,6 +141,8 @@ pub struct SyncUi {
     seen: Option<(bool, SyncState, Option<String>)>,
     tick: Option<gpui::Task<()>>,
     phrase_watch: Option<gpui::Subscription>,
+    pub link: crate::sync_api::LinkView,
+    link_watch: Option<gpui::Task<()>>,
 }
 
 impl SyncUi {
@@ -204,6 +208,7 @@ pub fn refresh(view: &mut SettingsWindowView, cx: &mut Context<SettingsWindowVie
     }
     view.sync.seen = Some(key);
     reload_folder(view, cx);
+    link::look(view, cx);
     true
 }
 
@@ -301,8 +306,11 @@ pub fn close(
         finish_stop(view, false, cx);
         return;
     }
-    view.sync.sheet = None;
+    let left = view.sync.sheet.take();
     window.focus(&view.focus, cx);
+    if let Some(SyncSheet::Link(sheet)) = left {
+        link::closed(view, &sheet, window, cx);
+    }
     cx.notify();
 }
 
@@ -355,6 +363,7 @@ fn show_menu(
 }
 
 mod in_window_menus;
+pub mod link;
 mod menus;
 
 pub use in_window_menus::close_menu;
@@ -791,7 +800,9 @@ pub fn run(
             }
         }
         other => {
-            if let Some(sync_id) = other.strip_prefix("add:") {
+            if let Some(id) = other.strip_prefix("link:") {
+                link::run(view, id, window, cx);
+            } else if let Some(sync_id) = other.strip_prefix("add:") {
                 ask(
                     view,
                     SyncAction::AddRemoteProfile(sync_id.to_owned()),
@@ -1758,6 +1769,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
             words,
             feedback,
         } => connect_sheet(view, qr, words, feedback),
+        SyncSheet::Link(sheet) => link::sheet(view, &sheet),
         SyncSheet::Stop => stop_sheet(view),
         SyncSheet::DeleteData { understood, busy } => delete_sheet(view, understood, busy),
     })
@@ -2091,6 +2103,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
                 )],
             ));
         }
+        rows.extend(link::rows(view));
         out = out.child(crate::primitives::list::group(&p, lit(view, rows)));
         if let Some(failure) = view.sync.failure.clone() {
             out = out.child(caption(&p, failure, true));
@@ -2240,6 +2253,7 @@ pub fn section(view: &SettingsWindowView) -> AnyElement {
             remove.into_iter().collect(),
         ));
     }
+    rows.extend(link::rows(view));
     out = out.child(crate::primitives::list::group(&p, lit(view, rows)));
     if let Some(failure) = view.sync.failure.clone() {
         out = out.child(caption(&p, failure, true));

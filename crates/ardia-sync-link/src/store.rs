@@ -14,6 +14,7 @@ pub const MOST_ENTRIES: usize = 100_000;
 pub struct Store {
     root: PathBuf,
     quota: Option<u64>,
+    only: Option<String>,
     used: Mutex<u64>,
 }
 
@@ -37,6 +38,7 @@ impl Store {
         let store = Store {
             root: root.to_path_buf(),
             quota,
+            only: None,
             used: Mutex::new(0),
         };
         let root = store.root()?;
@@ -44,6 +46,23 @@ impl Store {
             *store.used.lock() = store.weigh(&root)?;
         }
         Ok(store)
+    }
+
+    pub fn only(mut self, chain: Option<String>) -> Store {
+        self.only = chain;
+        self
+    }
+
+    fn place(&self, path: &str) -> Result<Place, LinkError> {
+        let place = Place::parse(path)?;
+        let chain = match &place {
+            Place::Root => return Ok(place),
+            Place::Chain(chain) | Place::Scope { chain, .. } | Place::File { chain, .. } => chain,
+        };
+        if self.only.as_ref().is_some_and(|only| only != chain) {
+            return Err(LinkError::Forbidden);
+        }
+        Ok(place)
     }
 
     fn root(&self) -> Result<Folder, LinkError> {
@@ -73,7 +92,9 @@ impl Store {
 
     pub fn list(&self, path: &str) -> Result<Vec<Entry>, LinkError> {
         let root = self.root()?;
-        let folder = match Place::parse(path)? {
+        let place = self.place(path)?;
+        let at_root = place == Place::Root;
+        let folder = match place {
             Place::Root => root,
             Place::Chain(chain) => root.folder_at(&chain).map_err(|e| told(&e))?,
             Place::Scope { chain, scope } => return self.files(&self.scope(&chain, &scope)?),
@@ -81,6 +102,7 @@ impl Store {
         };
         Ok(folders(&folder)?
             .into_iter()
+            .filter(|name| !at_root || self.only.as_ref().is_none_or(|only| only == name))
             .map(|name| Entry {
                 name,
                 directory: true,
@@ -114,7 +136,7 @@ impl Store {
     }
 
     pub fn size(&self, path: &str) -> Result<u64, LinkError> {
-        let Place::File { chain, scope, id } = Place::parse(path)? else {
+        let Place::File { chain, scope, id } = self.place(path)? else {
             return Err(LinkError::Forbidden);
         };
         self.scope(&chain, &scope)?
@@ -124,7 +146,7 @@ impl Store {
     }
 
     pub fn read(&self, path: &str, max: u64) -> Result<Vec<u8>, LinkError> {
-        let Place::File { chain, scope, id } = Place::parse(path)? else {
+        let Place::File { chain, scope, id } = self.place(path)? else {
             return Err(LinkError::Forbidden);
         };
         let limit = usize::try_from(max.min(LARGEST_FILE)).map_err(|_| LinkError::TooLarge)?;
@@ -135,7 +157,7 @@ impl Store {
     }
 
     pub fn write(&self, path: &str, bytes: &[u8]) -> Result<(), LinkError> {
-        let Place::File { chain, scope, id } = Place::parse(path)? else {
+        let Place::File { chain, scope, id } = self.place(path)? else {
             return Err(LinkError::Forbidden);
         };
         let size = bytes.len() as u64;
@@ -162,7 +184,7 @@ impl Store {
     pub fn make_folder(&self, path: &str) -> Result<(), LinkError> {
         let _held = self.used.lock();
         let root = self.root()?;
-        let (parent, name) = match Place::parse(path)? {
+        let (parent, name) = match self.place(path)? {
             Place::Chain(chain) => (root, chain),
             Place::Scope { chain, scope } => (root.folder_at(&chain).map_err(|e| told(&e))?, scope),
             Place::Root | Place::File { .. } => return Err(LinkError::Forbidden),
@@ -178,7 +200,7 @@ impl Store {
     }
 
     pub fn remove(&self, path: &str) -> Result<(), LinkError> {
-        let Place::File { chain, scope, id } = Place::parse(path)? else {
+        let Place::File { chain, scope, id } = self.place(path)? else {
             return Err(LinkError::Forbidden);
         };
         let mut used = self.used.lock();
@@ -253,6 +275,27 @@ mod tests {
         assert_eq!(store.read("private.txt", 10), Err(LinkError::Forbidden));
         assert_eq!(store.list("").unwrap().len(), 1);
         assert_eq!(store.list(CHAIN).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_store_of_one_chain_hides_the_others() {
+        let (folder, store) = store(None);
+        store.write(&file('c'), b"first").unwrap();
+        let other = "d".repeat(26);
+        std::fs::create_dir_all(folder.path().join(&other).join(SCOPE)).unwrap();
+        let store = store.only(Some(other.clone()));
+        let seen = store.list("").unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen.first().map(|e| e.name.as_str()), Some(other.as_str()));
+        assert_eq!(store.list(CHAIN), Err(LinkError::Forbidden));
+        assert_eq!(store.read(&file('c'), 9), Err(LinkError::Forbidden));
+        assert_eq!(store.write(&file('e'), b"x"), Err(LinkError::Forbidden));
+        assert_eq!(store.remove(&file('c')), Err(LinkError::Forbidden));
+        assert_eq!(
+            store.make_folder(&"e".repeat(26)),
+            Err(LinkError::Forbidden)
+        );
+        assert_eq!(store.list(&format!("{other}/{SCOPE}")).unwrap().len(), 0);
     }
 
     #[cfg(unix)]

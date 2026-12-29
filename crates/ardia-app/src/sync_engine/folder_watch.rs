@@ -6,6 +6,7 @@ use parking_lot::{Condvar, Mutex};
 use crate::coordinator::AppCoordinator;
 use crate::folder_watch::FolderWatcher;
 use crate::sync_engine::SyncEngine;
+use crate::sync_engine::link_host::LinkHost;
 
 #[derive(Default)]
 struct RequestState {
@@ -66,12 +67,14 @@ impl Drop for CloseOnDrop {
 #[derive(Clone)]
 pub(crate) struct SyncFolderWatch {
     owner: Arc<CloseOnDrop>,
+    pub(crate) link: LinkHost,
 }
 
 impl Default for SyncFolderWatch {
     fn default() -> Self {
         Self {
             owner: Arc::new(CloseOnDrop(Arc::default())),
+            link: LinkHost::default(),
         }
     }
 }
@@ -163,7 +166,8 @@ fn serve(
 impl SyncFolderWatch {
     pub(crate) fn start(&self, engine: &Arc<SyncEngine>) {
         let watched = Arc::downgrade(engine);
-        self.start_with(engine, move || Self::watcher(&watched));
+        let link = self.link.clone();
+        self.start_with(engine, move || Self::watcher(&watched, &link));
     }
 
     fn start_with(
@@ -196,11 +200,12 @@ impl SyncFolderWatch {
         }
     }
 
-    fn watcher(engine: &std::sync::Weak<SyncEngine>) -> Arc<FolderWatcher> {
-        let weak = engine.clone();
+    fn watcher(engine: &std::sync::Weak<SyncEngine>, link: &LinkHost) -> Arc<FolderWatcher> {
+        let (weak, link) = (engine.clone(), link.clone());
         Arc::new(FolderWatcher::with_changed_paths(
             Duration::from_millis(50),
             Box::new(move |paths| {
+                link.changed();
                 if let Some(engine) = weak.upgrade() {
                     engine.note_folder_changed_paths(&paths);
                 }
@@ -320,7 +325,7 @@ mod tests {
         engine_a.run_cycle_now(false, false);
 
         let watch = SyncFolderWatch::default();
-        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine_b));
+        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine_b), &LinkHost::default());
         let built = watcher.clone();
         watch.start_with(&engine_b, move || built.clone());
         watch.settle();
@@ -457,7 +462,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (_store, engine) = enabled_engine(data.path(), folder.path());
         let watch = SyncFolderWatch::default();
-        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine));
+        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine), &LinkHost::default());
         let stuck = Arc::new(AtomicBool::new(false));
         let (entered, inside) = std::sync::mpsc::channel();
         let (release, held) = std::sync::mpsc::channel::<()>();
@@ -526,7 +531,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let (_store, engine) = test_engine(data.path(), "Disabled");
         let watch = SyncFolderWatch::default();
-        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine));
+        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine), &LinkHost::default());
         let (built, builds) = std::sync::mpsc::channel();
         let kept = watcher.clone();
         watch.start_with(&engine, move || {
@@ -545,7 +550,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (_store, engine) = enabled_engine(data.path(), folder.path());
         let watch = SyncFolderWatch::default();
-        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine));
+        let watcher = SyncFolderWatch::watcher(&Arc::downgrade(&engine), &LinkHost::default());
         let kept = watcher.clone();
         watch.start_with(&engine, move || kept.clone());
         watch.settle();

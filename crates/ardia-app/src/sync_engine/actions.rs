@@ -60,6 +60,17 @@ impl ActionContext {
         }
     }
 
+    pub fn engine(&self) -> &Arc<SyncEngine> {
+        &self.engine
+    }
+
+    fn link(&self) -> super::link_host::LinkHost {
+        self.app
+            .upgrade()
+            .map(|app| app.bridge.lock().sync_init.folder_watch.link.clone())
+            .unwrap_or_default()
+    }
+
     pub fn host(&self) -> &SyncHost {
         &self.host
     }
@@ -88,9 +99,13 @@ pub fn run(context: &ActionContext, action: SyncAction) -> SyncAnswer {
             SyncAnswer::Phrase(engine.enter_phrase(&folder, &zeroize::Zeroizing::new(phrase.0)))
         }
         SyncAction::Stop { delete_data } => match engine.stop_checked(delete_data) {
-            Ok(()) => SyncAnswer::Done,
+            Ok(()) => {
+                context.link().turn_off(context);
+                SyncAnswer::Done
+            }
             Err(problem) => SyncAnswer::Failed(problem),
         },
+        SyncAction::Link(action) => context.link().run(context, action),
         SyncAction::SyncNow => SyncAnswer::Flag(engine.sync_now()),
         SyncAction::RecreateFolder => SyncAnswer::Recreated(engine.recreate_folder()),
         SyncAction::ChooseFolder => {

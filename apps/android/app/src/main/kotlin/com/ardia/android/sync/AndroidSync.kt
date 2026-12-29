@@ -24,6 +24,9 @@ import com.ardia.mobile.Received
 import com.ardia.mobile.ReceivedTab
 import com.ardia.mobile.SyncCode
 import com.ardia.mobile.SyncCycle
+import com.ardia.mobile.SyncLink
+import com.ardia.mobile.SyncLinkException
+import com.ardia.mobile.SyncLinkPairing
 import com.ardia.mobile.SyncSession
 import com.ardia.mobile.SyncStart
 import com.ardia.mobile.SyncView
@@ -35,6 +38,8 @@ import com.ardia.mobile.cleanTitle
 import com.ardia.mobile.phraseCheck
 import com.ardia.mobile.syncCheckFolder
 import com.ardia.mobile.syncEntropyOf
+import com.ardia.mobile.syncLinkIsCode
+import com.ardia.mobile.syncLinkNewKey
 import com.ardia.mobile.syncNewDeviceId
 import com.ardia.mobile.syncPrepareFresh
 import com.ardia.mobile.syncStoreAt
@@ -59,6 +64,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -82,6 +92,8 @@ data class SyncState(
     val cycling: Boolean = false,
     val stopping: Boolean = false,
     val connecting: Boolean = false,
+    val linkCode: String? = null,
+    val linkWaitsForPhrase: Boolean = false,
     val phraseAdded: Boolean = false,
     val problem: String? = null,
     val legacySyncProblem: String? = null,
@@ -142,6 +154,9 @@ class AndroidSync(
     private var driveBeganPaired = false
     private var retiring: Job? = null
     private var foregroundTimer: Job? = null
+    private var following: Job? = null
+    private var waitingLink: LinkPlace? = null
+    private var linking: Job? = null
     private var fetchedDue: List<String> = emptyList()
 
     val deviceName: String get() = stateFlow.value.pairing?.deviceName ?: defaultName
@@ -180,6 +195,7 @@ class AndroidSync(
             if (session == null) start()
             if (session != null) cycleNow()
         }
+        follow()
         foregroundTimer?.cancel()
         foregroundTimer = scope.launch {
             while (isActive) {
@@ -192,10 +208,130 @@ class AndroidSync(
     fun backgrounded() {
         foregroundTimer?.cancel()
         foregroundTimer = null
+        following?.cancel()
+        following = null
         scope.launch {
             if (session != null) cycleNow()
             SyncJobs.update(app, wanted = io { wantsBackground() }, flush = stateFlow.value.pending > 0u)
         }
+    }
+
+    private fun follow() {
+        following?.cancel()
+        following = scope.launch {
+            launch {
+                merge(
+                    store.snapshot.map { it.revision }.distinctUntilChanged().drop(1),
+                    store.bookmarkRevision.drop(1),
+                    store.spaces.drop(1),
+                ).collectLatest {
+                    if (folder !is LinkSyncFolder) return@collectLatest
+                    delay(LINK_EDIT_PAUSE_MS)
+                    scope.launch { cycleNow() }
+                }
+            }
+            var pause = LINK_RETRY_FIRST_MS
+            while (isActive) {
+                val link = folder as? LinkSyncFolder
+                if (link != null) {
+                    val began = System.nanoTime()
+                    link.follow {
+                        scope.launch { if (folder === link) cycleNow() }
+                    }
+                    if (System.nanoTime() - began > LINK_STEADY_NS) pause = LINK_RETRY_FIRST_MS
+                }
+                delay(pause)
+                pause = minOf(pause * 2, LINK_RETRY_LAST_MS)
+            }
+        }
+    }
+
+    fun isLinkCode(text: String): Boolean = text.length <= LONGEST_LINK_CODE && syncLinkIsCode(text)
+
+    fun useLink(code: String) {
+        if (linking?.isActive == true) return
+        linking = scope.launch { link(code) }
+    }
+
+    fun cancelLink() {
+        linking?.cancel()
+        waitingLink?.let { place -> scope.launch { io { vault.delete(place.keyName) } } }
+        waitingLink = null
+        stateFlow.update { it.copy(linkWaitsForPhrase = false) }
+    }
+
+    private suspend fun link(code: String) {
+        val beganPaired = stateFlow.value.isEnabled
+        if (!beganPaired) previousAppRefusal()?.let {
+            fail(it)
+            return
+        }
+        stateFlow.update { it.copy(connecting = true, problem = null) }
+        try {
+            val key = syncLinkNewKey()
+            val paired = try {
+                val pairing = SyncLinkPairing.begin(code.trim(), key, deviceName)
+                try {
+                    stateFlow.update { it.copy(linkCode = pairing.code()) }
+                    pairing.approved()
+                } finally {
+                    pairing.close()
+                }
+            } catch (error: SyncLinkException) {
+                Arrays.fill(key, 0)
+                fail(linkProblem(error))
+                return
+            }
+            stateFlow.update { it.copy(linkCode = null) }
+            val place = LinkPlace.of(paired.address, isComputer = paired.secret != null)
+            val kept = place != null && io { vault.write(place.keyName, key) }
+            Arrays.fill(key, 0)
+            if (place == null || !kept) {
+                paired.secret?.let { Arrays.fill(it, 0) }
+                fail("Ardia couldn’t finish connecting. Try again.")
+                return
+            }
+            paired.secret?.let { secret ->
+                if (beganPaired) {
+                    Arrays.fill(secret, 0)
+                } else {
+                    forgetPhrase()
+                    pendingEntropy = secret
+                }
+            }
+            if (!beganPaired && pendingEntropy == null) {
+                waitingLink = place
+                stateFlow.update { it.copy(linkWaitsForPhrase = true) }
+                return
+            }
+            connect(SyncLocation.Link(place), beganPaired)
+        } finally {
+            stateFlow.update { it.copy(connecting = false, linkCode = null) }
+        }
+    }
+
+    suspend fun finishWaitingLink(): Boolean {
+        val place = waitingLink ?: return false
+        stateFlow.update { it.copy(connecting = true, problem = null) }
+        try {
+            val connected = connect(SyncLocation.Link(place), beganPaired = false)
+            if (connected) {
+                waitingLink = null
+                stateFlow.update { it.copy(linkWaitsForPhrase = false) }
+            }
+            return connected
+        } finally {
+            stateFlow.update { it.copy(connecting = false) }
+        }
+    }
+
+    private suspend fun keepFreshAddress(current: LinkSyncFolder) {
+        val pairing = stateFlow.value.pairing ?: return
+        val known = pairing.link ?: return
+        val fresh = current.freshAddress()?.let { LinkPlace.of(it, known.isComputer) } ?: return
+        if (fresh == known || fresh.server != known.server || folder !== current) return
+        val updated = pairing.copy(link = fresh)
+        if (io { pairingStore.save(updated) }) stateFlow.update { if (it.pairing == pairing) it.copy(pairing = updated) else it }
     }
 
     fun cancelCycle() {
@@ -443,6 +579,7 @@ class AndroidSync(
             pairingStore.remove()
             if (!pendingKept) release(pairing.treeUri)
             pairing.driveAccount?.let(drive::disconnect)
+            if (!pendingKept) pairing.link?.let { vault.delete(it.keyName) }
         }
         closeSession()
         starting = null
@@ -486,6 +623,7 @@ class AndroidSync(
                 if (!io { hasAccessTo(pairing.location) }) {
                     Arrays.fill(key.entropy, 0)
                     val problem = when {
+                        pairing.usesLink -> LINK_LOST
                         !pairing.usesDrive -> "Ardia lost access to the sync folder. Choose it again."
                         DriveAuthorization.configured -> DRIVE_RECONNECT
                         else -> DRIVE_NOT_BUILT
@@ -564,7 +702,13 @@ class AndroidSync(
 
     private suspend fun begin(pairing: SyncPairing, entropy: ByteArray) {
         pairingUnread = false
-        val opened = transport(pairing.location, keysFor(pairing.location, entropy))
+        val opened = try {
+            io { transport(pairing.location, keysFor(pairing.location, entropy)) }
+        } catch (error: SyncLinkException) {
+            Arrays.fill(entropy, 0)
+            stateFlow.update { it.copy(health = SyncHealth.FolderProblem, problem = LINK_LOST) }
+            return
+        }
         var began: SyncSession? = null
         var cachedView: SyncView? = null
         try {
@@ -601,6 +745,10 @@ class AndroidSync(
         }
         began?.let { connectLogins(pairing.deviceId, it, cachedView) }
         cycleNow()
+        (opened as? LinkSyncFolder)?.let { link ->
+            if (foregroundTimer != null) follow()
+            scope.launch { keepFreshAddress(link) }
+        }
     }
 
     private suspend fun connectLogins(deviceId: String, opened: SyncSession, cachedView: SyncView?) {
@@ -697,7 +845,9 @@ class AndroidSync(
                     lastCycleSucceeded = true
                 }
                 ChainStatus.MISSING -> stateFlow.update { it.copy(health = SyncHealth.ChainMissing) }
-                ChainStatus.UNAVAILABLE -> stateFlow.update { it.copy(health = SyncHealth.Offline) }
+                ChainStatus.UNAVAILABLE -> stateFlow.update {
+                    it.copy(health = if (currentFolder is LinkSyncFolder && currentFolder.accessLost) SyncHealth.FolderProblem else SyncHealth.Offline)
+                }
             }
             mirrorLogins(current, cycle)
             val notices = openReceived(cycle.received, current)
@@ -859,7 +1009,7 @@ class AndroidSync(
                 subfolder = null,
                 folderName = "",
                 folderIdentity = "",
-                chainSeen = location is SyncLocation.Drive,
+                chainSeen = location is SyncLocation.Drive || (location is SyncLocation.Link && location.place.isComputer),
                 ghosts = ghosts,
             ).at(location)
             val prepared = try {
@@ -987,7 +1137,17 @@ class AndroidSync(
 
     private fun transport(location: SyncLocation, keys: SyncKeys?): SyncTransport = when (location) {
         is SyncLocation.Folder -> DocumentSyncFolder(resolver, location.place)
+        is SyncLocation.Link -> openLink(location.place)
         is SyncLocation.Drive -> DriveSyncFolder(drive.client(location.account), keys) { drive.hasAccess(location.account) }
+    }
+
+    private fun openLink(place: LinkPlace): LinkSyncFolder {
+        val key = (vault.read(place.keyName) as? SyncKeyRead.Found)?.entropy ?: throw SyncLinkException.Removed()
+        try {
+            return LinkSyncFolder(SyncLink(place.address, key))
+        } finally {
+            Arrays.fill(key, 0)
+        }
     }
 
     private fun keysFor(location: SyncLocation, entropy: ByteArray): SyncKeys? =
@@ -995,6 +1155,10 @@ class AndroidSync(
 
     private fun hasAccessTo(location: SyncLocation): Boolean = when (location) {
         is SyncLocation.Folder -> DocumentSyncFolder.hasPersistedAccess(resolver, location.place.treeUri)
+        is SyncLocation.Link -> vault.read(location.place.keyName).let { read ->
+            if (read is SyncKeyRead.Found) Arrays.fill(read.entropy, 0)
+            read is SyncKeyRead.Found || read == SyncKeyRead.Unavailable
+        }
         is SyncLocation.Drive -> drive.hasAccess(location.account)
     }
 
@@ -1002,8 +1166,24 @@ class AndroidSync(
         pairing.at(location).let { if (location is SyncLocation.Drive) it.copy(chainSeen = true) else it }
 
     private suspend fun refusal(location: SyncLocation, entropy: ByteArray, fresh: Boolean): String? {
-        val probe = transport(location, null)
-        val check = io { syncCheckFolder(entropy, probe) }
+        val probe = try {
+            io { transport(location, null) }
+        } catch (error: SyncLinkException) {
+            return linkProblem(error)
+        }
+        val check = try {
+            io { syncCheckFolder(entropy, probe) }
+        } finally {
+            (probe as? LinkSyncFolder)?.leave()
+        }
+        if (location is SyncLocation.Link) {
+            return when (check) {
+                FolderCheck.MATCHES -> null
+                FolderCheck.NO_SYNC_DATA -> if (location.place.isComputer) "Turn on sync on your computer first, then make a new code." else null
+                FolderCheck.MISMATCH -> "This belongs to a different recovery phrase. Stop syncing first, then connect again."
+                FolderCheck.UNAVAILABLE -> linkProblem(if (probe.accessLost) SyncLinkException.Removed() else SyncLinkException.Unreachable())
+            }
+        }
         if (location is SyncLocation.Drive) {
             return when (check) {
                 FolderCheck.MATCHES -> null
@@ -1023,6 +1203,7 @@ class AndroidSync(
     private suspend fun discard(location: SyncLocation) {
         when (location) {
             is SyncLocation.Folder -> releaseUnless(location.place.treeUri)
+            is SyncLocation.Link -> if (stateFlow.value.pairing?.link?.server != location.place.server && waitingLink != location.place) io { vault.delete(location.place.keyName) }
             is SyncLocation.Drive -> if (stateFlow.value.pairing?.driveAccount != location.account) io { drive.disconnect(location.account) }
         }
     }
@@ -1031,6 +1212,8 @@ class AndroidSync(
         if (previous.treeUri.isNotEmpty() && previous.treeUri != next.treeUri) release(previous.treeUri)
         val account = previous.driveAccount
         if (account != null && account != next.driveAccount) drive.disconnect(account)
+        val link = previous.link
+        if (link != null && link.server != next.link?.server) vault.delete(link.keyName)
     }
 
     private fun wantsBackground(): Boolean =
@@ -1039,8 +1222,10 @@ class AndroidSync(
     private fun closeSession() {
         suspendLogins()
         val closing = session
+        val left = folder as? LinkSyncFolder
         session = null
         folder = null
+        left?.let { link -> scope.launch { link.leave() } }
         closing?.let { runCatching { it.close() } }
     }
 
@@ -1091,7 +1276,13 @@ class AndroidSync(
         private const val DRIVE_RECONNECT = "Reconnect Google Drive to keep syncing."
         private const val DRIVE_WRONG_ACCOUNT = "Choose the Google account you originally used for sync."
         private const val DRIVE_UNREACHABLE = "Google Drive couldn’t be reached. Check your connection and try again."
+        private const val LINK_LOST = "This phone lost its connection to your computer or server. Scan a new code."
         const val FOREGROUND_INTERVAL_MS = 60_000L
+        private const val LINK_EDIT_PAUSE_MS = 400L
+        private const val LINK_RETRY_FIRST_MS = 1_000L
+        private const val LINK_RETRY_LAST_MS = 30_000L
+        private const val LINK_STEADY_NS = 5_000_000_000L
+        private const val LONGEST_LINK_CODE = 8 * 1024
         private const val MOST_RECEIVED = 64
         private const val MOST_PHRASE_CHARS = 1024
         private const val MOST_WORDS = 64

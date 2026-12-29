@@ -10,6 +10,7 @@ use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream, VarInt
 use iroh::{Endpoint, RelayMode, SecretKey};
 use parking_lot::Mutex;
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::{Mutex as Turn, watch};
 use tokio::time::timeout;
@@ -43,6 +44,7 @@ async fn endpoint(key: &SecretKey, address: &Address) -> Result<Endpoint, LinkEr
     Endpoint::builder(presets::Minimal)
         .secret_key(key.clone())
         .relay_mode(relays)
+        .dns_resolver(crate::names::system())
         .transport_config(wire::transport(0)?)
         .bind()
         .await
@@ -136,6 +138,7 @@ pub struct Client {
     address: Mutex<Address>,
     open: Turn<Option<(Endpoint, Connection)>>,
     cancelled: watch::Sender<bool>,
+    removed: AtomicBool,
 }
 
 impl Client {
@@ -146,11 +149,16 @@ impl Client {
             address: Mutex::new(address),
             open: Turn::new(None),
             cancelled: watch::Sender::new(false),
+            removed: AtomicBool::new(false),
         })
     }
 
     pub fn address(&self) -> Address {
         self.address.lock().clone()
+    }
+
+    pub fn is_removed(&self) -> bool {
+        self.removed.load(Ordering::Acquire)
     }
 
     pub fn cancel(&self) {
@@ -212,9 +220,12 @@ impl Client {
             let connection = Box::pin(self.connection()).await?;
             match Box::pin(exchange(&connection, request, body)).await {
                 Ok((Reply::Failed(problem), _)) => return Err(problem),
-                Ok(answer) => return Ok(answer),
+                Ok(answer) => {
+                    self.removed.store(false, Ordering::Release);
+                    return Ok(answer);
+                }
                 Err(LinkError::Unreachable) => {
-                    last = why(&connection);
+                    last = self.why(&connection);
                     if last == LinkError::Removed {
                         break;
                     }
@@ -321,22 +332,23 @@ impl Client {
         .await
     }
 
-    async fn lost(&self) -> LinkError {
-        match self.open.lock().await.as_ref() {
-            Some((_, connection)) => why(connection),
-            None => LinkError::Unreachable,
+    fn why(&self, connection: &Connection) -> LinkError {
+        match connection.close_reason() {
+            Some(ConnectionError::ApplicationClosed(closed))
+                if closed.error_code == VarInt::from_u32(wire::REMOVED) =>
+            {
+                self.removed.store(true, Ordering::Release);
+                LinkError::Removed
+            }
+            _ => LinkError::Unreachable,
         }
     }
-}
 
-fn why(connection: &Connection) -> LinkError {
-    match connection.close_reason() {
-        Some(ConnectionError::ApplicationClosed(closed))
-            if closed.error_code == VarInt::from_u32(wire::REMOVED) =>
-        {
-            LinkError::Removed
+    async fn lost(&self) -> LinkError {
+        match self.open.lock().await.as_ref() {
+            Some((_, connection)) => self.why(connection),
+            None => LinkError::Unreachable,
         }
-        _ => LinkError::Unreachable,
     }
 }
 

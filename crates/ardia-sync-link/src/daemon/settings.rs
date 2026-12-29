@@ -58,6 +58,7 @@ impl Settings {
             private_folder(path).map_err(|e| format!("Can't use {}: {e}", path.display()))?;
         }
         Ok(ServerOptions {
+            chain: None,
             key: key(&self.data.join("server.key"))?,
             folder,
             devices: self.data.join("devices.json"),

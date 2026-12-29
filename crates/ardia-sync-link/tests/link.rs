@@ -31,6 +31,7 @@ fn options(folder: &Path, key: SecretKey) -> ServerOptions {
     ServerOptions {
         key,
         folder: folder.join("data"),
+        chain: None,
         devices: folder.join("devices.json"),
         port: 0,
         quota: None,
@@ -204,4 +205,34 @@ async fn cancelling_stops_a_wait_at_once() {
 #[test]
 fn a_code_that_isnt_an_invitation_is_refused() {
     assert!(Invitation::decode("abandon abandon").is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "talks to the public relays"]
+async fn a_relay_alone_is_enough() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut wide = options(folder.path(), SecretKey::generate());
+    wide.reach = Reach::Anywhere;
+    let (server, requests) = Server::start(wide).await.unwrap();
+    let mut home = Home {
+        folder,
+        server,
+        requests,
+    };
+    let mut invitation = home.server.invite();
+    assert!(!invitation.address.relays.is_empty());
+    invitation.address.direct.clear();
+    let key = SecretKey::generate();
+    let pairing = Pairing::begin(&invitation, &key, "Phone").await.unwrap();
+    let request = home.requests.recv().await.unwrap();
+    assert!(request.approve(Zeroizing::new(vec![5; 32])));
+    let mut address = pairing.approved().await.unwrap().address;
+    address.direct.clear();
+    let client = Client::new(key, address).unwrap();
+    client.make_folder(CHAIN).await.unwrap();
+    for _ in 0..5 {
+        let asked = Instant::now();
+        client.list("").await.unwrap();
+        println!("round trip {:?}", asked.elapsed());
+    }
 }

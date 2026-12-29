@@ -2735,6 +2735,14 @@ impl UiHost for MockUiHost {
             {
                 crate::sync_api::SyncAnswer::Folder(None)
             }
+            crate::sync_api::SyncAction::Link(crate::sync_api::LinkAction::Look)
+                if !matches!(
+                    recorded.sync_answers.front(),
+                    Some(crate::sync_api::SyncAnswer::Link(_))
+                ) =>
+            {
+                crate::sync_api::SyncAnswer::Done
+            }
             _ => recorded
                 .sync_answers
                 .pop_front()

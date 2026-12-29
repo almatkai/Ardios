@@ -23,6 +23,7 @@ pub struct Address {
 }
 
 impl Address {
+    #[cfg(feature = "server")]
     pub(crate) fn of(endpoint: &EndpointAddr) -> Address {
         let mut address = Address {
             server: endpoint.id.to_string(),
