@@ -91,7 +91,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Ardia finds Cast devices on your network so you can cast tabs to them.</string>
+	<string>Ardia finds Cast devices on your network, and connects directly to your other devices when you sync through this computer.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Websites may ask to use your location.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
