@@ -554,7 +554,7 @@ fun BrowsingBar(
     val glassBar = LocalGlassBar.current
     var touched by remember { mutableStateOf(false) }
     val lastFold = remember { booleanArrayOf(false) }
-    val dockedFold = rememberDockedFold(tab.id, docked, lastFold[0]) { touched || glassBar.panel != null || moving() }
+    val dockedFold = rememberDockedFold(tab.id, docked, lastFold[0], DockedFold.calmMs(settings)) { touched || glassBar.panel != null || moving() }
     val waiting = docked && !dockedFold.ready
     val scrollDirection = when {
         waiting && !dragged -> MobileScrollDirection.UP

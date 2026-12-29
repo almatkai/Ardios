@@ -204,6 +204,7 @@ pub enum SettingKey {
     SearchEngine,
     CustomSiteSearches,
     CollapseBottomBar,
+    CollapseDelay,
     AutoOpenKeyboard,
     FinishedOnboarding,
     OnboardingStep,

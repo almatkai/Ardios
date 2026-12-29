@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -459,7 +460,7 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
     val swipe = settingText(browser, SettingKey.SWIPE_NAVIGATION, "screenEdges")
     val collapses = settingFlag(browser, SettingKey.COLLAPSE_BOTTOM_BAR, true)
     ContentBlockingGroups(browser.blocking) { open(SettingsPane.FilterLists) }
-    SettingsGroup(header = "Browsing") {
+    SettingsGroup(header = "Browsing", footer = "Sites with their own bottom menu open with the full bar. It collapses after this long. On other sites it collapses as you scroll.") {
         item {
             SettingsPickerRow(
                 "Swipe to Navigate",
@@ -475,8 +476,25 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
                 leading = { SettingsIconBadge(ArdiaSymbols.platterFilledBottomAndArrowDownIphone, SettingsBadgeTints.teal) },
             ) { browser.store.setFlag(SettingKey.COLLAPSE_BOTTOM_BAR, it) }
         }
+        custom { CollapseDelayRow(browser, enabled = collapses) }
     }
     SitePermissionsGroup(browser.sitePermissions)
+}
+
+@Composable
+private fun CollapseDelayRow(browser: Browser, enabled: Boolean) {
+    val values by browser.store.settingValues.collectAsState()
+    val saved = DockedFold.seconds(values)
+    var shown by remember(saved) { mutableFloatStateOf(saved) }
+    ThemeSliderRow(
+        "Collapse After",
+        shown,
+        DockedFold.label(shown),
+        enabled = enabled,
+        valueRange = 0f..DockedFold.MOST_SECONDS,
+        steps = DockedFold.STOPS,
+        onChange = { shown = DockedFold.snapped(it) },
+    ) { browser.store.setNumber(SettingKey.COLLAPSE_DELAY, shown.toDouble()) }
 }
 
 @Composable

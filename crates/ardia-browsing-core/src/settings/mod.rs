@@ -189,6 +189,7 @@ settings! {
     SearchEngine = "browsing.searchEngine", Kind::Pattern(engine_id), SettingValue::Text("google".into());
     CustomSiteSearches = "search.customSiteSearches", Kind::Pattern(custom_site_searches), SettingValue::Text("[]".into());
     CollapseBottomBar = "settings.collapseBottomBar", Kind::OptionalFlag, SettingValue::Bool(true);
+    CollapseDelay = "settings.collapseDelay", Kind::Number { min: 0.0, max: 5.0, step: 0.5 }, SettingValue::Number(1.0);
     AutoOpenKeyboard = "settings.autoOpenKeyboard", Kind::Flag, SettingValue::Bool(false);
     FinishedOnboarding = "settings.finishedOnboarding", Kind::Flag, SettingValue::Bool(false);
     OnboardingStep = "onboarding.step", Kind::OptionalChoice(ONBOARDING_STEPS), SettingValue::Unset;

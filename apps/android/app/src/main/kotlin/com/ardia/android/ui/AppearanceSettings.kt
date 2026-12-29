@@ -475,12 +475,14 @@ internal fun SchemeGroup(browser: Browser, choice: ThemeChoice, offersSync: Bool
 }
 
 @Composable
-private fun ThemeSliderRow(
+internal fun ThemeSliderRow(
     title: String,
     value: Float,
     valueText: String,
     enabled: Boolean = true,
     ends: Pair<String, String>? = null,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
     onChange: (Float) -> Unit,
     onSettle: () -> Unit,
 ) {
@@ -495,6 +497,8 @@ private fun ThemeSliderRow(
             onValueChange = onChange,
             onValueChangeFinished = onSettle,
             enabled = enabled,
+            valueRange = valueRange,
+            steps = steps,
             modifier = Modifier.semantics { contentDescription = title; stateDescription = valueText },
         )
         if (ends != null) {
