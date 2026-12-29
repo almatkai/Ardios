@@ -1,0 +1,55 @@
+[package]
+name = "ardia-sync-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "ardios-sync-server"
+required-features = ["daemon"]
+
+[features]
+server = ["dep:ardia-fs"]
+daemon = ["server", "dep:qrcodegen", "tokio/signal", "tokio/io-std"]
+
+[dependencies]
+ardia-fs = { workspace = true, optional = true }
+ardia-sync-core = { workspace = true, features = ["rustcrypto"] }
+base64 = { workspace = true, features = ["std"] }
+iroh = { version = "1.7", default-features = false, features = ["tls-ring-ml-kem"] }
+log.workspace = true
+parking_lot.workspace = true
+qrcodegen = { version = "1.8", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1.54", default-features = false, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+url.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+n0-dns-resolver = "0.1"
+
+[dev-dependencies]
+proptest = "1"
+tempfile = "3"
+tokio = { version = "1.54", default-features = false, features = ["process"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+await_holding_lock = "deny"
+large_futures = "deny"
+perf = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
