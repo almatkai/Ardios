@@ -477,7 +477,10 @@ fn a_container_pages_link_in_little_ardia_keeps_the_container() {
         .expect("opener")
         .profile_id
         .clone();
-    let work = state.profiles[&profile].containers[1].id.clone();
+    f.app.store().give_default_containers(&profile);
+    let work = f.app.store().snapshot().profiles[&profile].containers[1]
+        .id
+        .clone();
     f.app
         .dispatch_action(Action::MoveTabToContainer {
             tab: opener.clone(),

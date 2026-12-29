@@ -939,6 +939,7 @@ fn a_page_that_stays_cancels_a_container_change_instead_of_closing_its_siblings(
     let (app, _) = plain_app();
     let window = app.focused_window().unwrap();
     let home = app.store().snapshot().profile_order[0].clone();
+    app.store().give_default_containers(&home);
     let work = app.store().snapshot().profiles[&home].containers[1]
         .id
         .clone();

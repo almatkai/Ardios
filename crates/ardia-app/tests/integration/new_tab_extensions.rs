@@ -1519,7 +1519,10 @@ fn a_moved_replacement_cannot_receive_a_delayed_extension_home() {
         listed.live.new_tab_home,
         Some(NewTabHome::WaitingForExtension)
     );
-    let container = state.profiles[&listed.profile_id].containers[0].id.clone();
+    h.app.store().give_default_containers(&listed.profile_id);
+    let container = h.app.store().snapshot().profiles[&listed.profile_id].containers[0]
+        .id
+        .clone();
     h.app
         .dispatch_action(Action::MoveTabToContainer {
             tab: tab.clone(),

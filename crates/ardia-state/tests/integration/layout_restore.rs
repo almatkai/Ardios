@@ -815,7 +815,7 @@ fn a_tab_s_container_and_custom_title_come_back() {
     let first = w.open();
     let tab = w.open_tab(&first, "a.example");
     let profile = w.default_profile();
-    let container = w.state.profiles[&profile].containers[0].id.clone();
+    let container = w.container(&profile, "Work");
     w.act(Action::MoveTabToContainer {
         tab,
         container: Some(container.clone()),
@@ -935,7 +935,7 @@ fn a_loaded_pin_in_another_container_is_refused() {
     w.act(Action::ActivateTab { tab: tile.clone() });
     assert!(w.state.tabs[&tile].page.has_page());
     let profile = w.default_profile();
-    let work = w.state.profiles[&profile].containers[0].id.clone();
+    let work = w.container(&profile, "Work");
     let before = w.state.session_json();
     let key = w.state.tabs[&tile].pin_key().to_owned();
     let refused = w.try_act(Action::RestoreLayout {

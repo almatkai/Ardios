@@ -99,9 +99,15 @@ impl StoredIcons {
     }
 
     fn container(&self) -> ardia_state::ContainerId {
-        self.app.store.snapshot().profiles[&self.profile].containers[1]
-            .id
-            .clone()
+        let first = || {
+            let state = self.app.store.snapshot();
+            let owned = &state.profiles[&self.profile].containers;
+            owned.first().map(|container| container.id.clone())
+        };
+        first().unwrap_or_else(|| {
+            self.app.store.give_default_containers(&self.profile);
+            first().expect("a container")
+        })
     }
 
     fn clear_site_in_container(&self) -> Option<Value> {

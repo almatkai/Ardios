@@ -302,13 +302,13 @@ pub(super) fn shoot_the_question_before_deleting_a_profile() {
                 icon: None,
             });
             let state = shot.host.store().snapshot();
-            for container in &state.profiles[&work].containers {
-                if !has_containers {
-                    shot.host.dispatch(Action::DeleteContainer {
-                        profile: work.clone(),
-                        container: container.id.clone(),
-                    });
-                }
+            if has_containers {
+                shot.host.dispatch(Action::CreateContainer {
+                    profile: work.clone(),
+                    name: "Banking".into(),
+                    color: Default::default(),
+                    icon: None,
+                });
             }
             if shared {
                 shot.host.dispatch(Action::ShareProfileData {

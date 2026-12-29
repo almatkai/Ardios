@@ -1066,8 +1066,8 @@ fn navigating_pinning_or_splitting_permanently_turns_a_home_into_a_regular_tab()
                 });
             }
             "container" => {
-                let profile = &w.state.tabs[&tab].profile_id;
-                let container = w.state.profiles[profile].containers[0].id.clone();
+                let profile = w.state.tabs[&tab].profile_id.clone();
+                let container = w.container(&profile, "Work");
                 w.act(Action::MoveTabToContainer {
                     tab: tab.clone(),
                     container: Some(container),
@@ -1116,7 +1116,7 @@ fn a_close_started_before_the_other_tab_left_still_keeps_the_window_when_the_eng
 fn deleting_a_container_clears_new_tab_home() {
     let (mut w, _, tab) = replacement_home();
     let profile = w.state.tabs[&tab].profile_id.clone();
-    let container = w.state.profiles[&profile].containers[0].id.clone();
+    let container = w.container(&profile, "Work");
     w.act(Action::MoveTabToContainer {
         tab: tab.clone(),
         container: Some(container.clone()),

@@ -180,11 +180,11 @@ fn a_session_without_an_inferred_list_saves_back_with_every_retired_default_mark
 }
 
 #[test]
-fn a_version_eleven_session_gains_the_default_containers_on_load() {
+fn a_version_eleven_session_loads_without_containers() {
     let doc: Value = serde_json::from_str(FIXTURE_V11).expect("the fixture is JSON");
     let (state, report, _dir) = load(&doc);
     assert_eq!(report.from_version, Some(11));
-    assert!(state.profiles.values().all(|p| p.containers.len() == 4));
+    assert!(state.profiles.values().all(|p| p.containers.is_empty()));
     check_invariants(&state);
 }
 

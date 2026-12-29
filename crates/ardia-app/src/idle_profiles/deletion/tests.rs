@@ -79,6 +79,7 @@ impl Computer {
                 })
                 .unwrap();
         }
+        store.give_default_containers(&side());
         let ready_made = store.snapshot().profiles[&side()].containers.clone();
         for (at, container) in ready_made.into_iter().enumerate() {
             if at < 2 {
@@ -545,6 +546,7 @@ fn a_new_profile_with_a_noted_folder_keeps_its_data_and_containers_at_the_next_l
 
         let mut new = Profile::new(id.clone(), "New", ProfileColor::Blue, 0);
         new.data_id = Some(side().as_str().to_owned());
+        new.containers = ardia_state::profiles::default_containers(&id);
         let own: Vec<_> = new.containers.iter().map(|own| own.id.clone()).collect();
         for container in &own {
             std::fs::create_dir_all(computer.container(container.as_str())).unwrap();
@@ -650,6 +652,7 @@ fn with_two_spellings(disk: Disk) -> (Computer, bool) {
                 icon: None,
             })
             .unwrap();
+        store.give_default_containers(&ProfileId::new(id));
     }
     assert!(store.flush(WAIT));
     let one_folder = disk.hold_two_spellings(&computer);

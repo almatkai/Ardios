@@ -538,6 +538,8 @@ fn a_container_window_keeps_the_tab_opening_gate_on_its_first_page() {
     let _scope = ControlScope::isolated();
     let _quiet = crate::telemetry::test_client::quiet_unless_counting();
     let f = Fixture::new("container-gate");
+    let profile = f.app.store().snapshot().profile_order[0].clone();
+    f.app.store().give_default_containers(&profile);
     f.subscribe(json!([]));
     f.settings(SettingsPatch::new().set("newTabUrl", "https://blocked.test/home"));
     let home = ardia_state::new_tab_home::home_url(&f.app.store().snapshot().settings)
@@ -573,6 +575,8 @@ fn a_container_window_asks_tab_opening_as_a_new_window_s_home_page_does() {
     let _scope = ControlScope::isolated();
     let _quiet = crate::telemetry::test_client::quiet_unless_counting();
     let f = Fixture::new("container-ask");
+    let profile = f.app.store().snapshot().profile_order[0].clone();
+    f.app.store().give_default_containers(&profile);
     f.hold_clock();
     f.subscribe(json!([]));
     f.settings(SettingsPatch::new().set("newTabUrl", "https://ask.test/home"));

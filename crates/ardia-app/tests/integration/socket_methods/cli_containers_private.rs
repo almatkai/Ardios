@@ -4,6 +4,16 @@ fn default_profile(r: &Running) -> String {
     r.app.store().snapshot().settings.default_profile_id.clone()
 }
 
+fn running_with_containers() -> (Running, String) {
+    let r = running();
+    let profile = default_profile(&r);
+    r.app
+        .store()
+        .give_default_containers(&ardia_state::ProfileId::new(&profile));
+    pump(&r.app);
+    (r, profile)
+}
+
 fn allow_private_windows(r: &Running) {
     r.app
         .dispatch_action(Action::UpdateSettings {
@@ -44,8 +54,7 @@ fn containers_of_window(r: &Running, window: &str) -> Vec<Option<String>> {
 
 #[test]
 fn profiles_containers_lists_only_the_named_profile_s_containers() {
-    let r = running();
-    let profile = default_profile(&r);
+    let (r, profile) = running_with_containers();
     let (listed, missing) = r.talk(|c| {
         (
             c.call("profiles.containers", json!({})),
@@ -69,8 +78,7 @@ fn profiles_containers_lists_only_the_named_profile_s_containers() {
 
 #[test]
 fn windows_create_opens_its_first_tab_in_a_container_named_by_id_or_name() {
-    let r = running();
-    let profile = default_profile(&r);
+    let (r, profile) = running_with_containers();
     let work = format!("{profile}-work");
     let banking_id = format!("{profile}-banking");
     let windows_before = r.app.store().snapshot().window_order.len();
@@ -119,8 +127,7 @@ fn windows_create_opens_its_first_tab_in_a_container_named_by_id_or_name() {
 
 #[test]
 fn apply_open_puts_tabs_in_a_container_named_by_id_or_name() {
-    let r = running();
-    let profile = default_profile(&r);
+    let (r, profile) = running_with_containers();
     let window = r.main_window().to_string();
     let shopping = format!("{profile}-shopping");
     let asked_window = window;
