@@ -37,6 +37,8 @@ pub struct ChromeUi {
     pub overlay_closed_epoch: u64,
     pub edge: bool,
     pub peek_hover: bool,
+    pub menu_bar_hover: bool,
+    pub menu_bar_title_pad: Option<f32>,
     pub sidebar_drag: Option<f32>,
     pub toast_hold: crate::popovers::toast::ToastHold,
     pub new_tab_bar_unasked: bool,
@@ -69,6 +71,8 @@ impl ChromeUi {
             overlay_closed_epoch,
             edge,
             peek_hover,
+            menu_bar_hover,
+            menu_bar_title_pad,
             sidebar_drag,
             toast_hold,
             new_tab_bar_unasked,
@@ -92,6 +96,8 @@ impl ChromeUi {
             && *overlay_closed_epoch == other.overlay_closed_epoch
             && *edge == other.edge
             && *peek_hover == other.peek_hover
+            && *menu_bar_hover == other.menu_bar_hover
+            && *menu_bar_title_pad == other.menu_bar_title_pad
             && *sidebar_drag == other.sidebar_drag
             && *toast_hold == other.toast_hold
             && *new_tab_bar_unasked == other.new_tab_bar_unasked

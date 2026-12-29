@@ -180,6 +180,7 @@ pub struct BrowserWindowView {
     pub(super) dock_slide: Option<super::dock_motion::DockSlide>,
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
+    pub(crate) menu_bar: crate::window::menu_bar_peek::MenuBarPeek,
     pub(crate) float_morph: Motion,
     pub(crate) float_peek: Motion,
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
@@ -633,6 +634,7 @@ impl BrowserWindowView {
             dock_slide: None,
             slide_frames: None,
             peek: Motion::rest(0.0),
+            menu_bar: Default::default(),
             float_morph: Motion::rest(0.0),
             float_peek: Motion::rest(0.0),
             peek_motion: Default::default(),
@@ -1927,6 +1929,7 @@ impl BrowserWindowView {
                 }
             }
             Msg::PeekHover(hovered) => self.sidebar_peek_hover(hovered, window, cx),
+            Msg::MenuBarHover(hovered) => self.menu_bar_hover(hovered, window, cx),
             Msg::PeekPressAway(press) => self.sidebar_peek_press_away(press, window),
             Msg::PeekPressAwayEnded(release) => {
                 self.sidebar_peek_press_away_ended(release, window, cx)
@@ -5554,6 +5557,7 @@ impl BrowserWindowView {
         let menu_bar_shown = self.menu_bar_shown(window, page_full);
         let mut layout = self.compute_layout(window, now, menu_bar_shown);
         layout.collapse_empty_header(self, private);
+        self.lay_out_menu_bar(&mut layout, now, window, cx);
         let (removed, kept_by_menu_bar) =
             self.remove_in_full_screen(window, page_full, menu_bar_shown);
         if kept_by_menu_bar && self.frame_removed_in_full_screen {
