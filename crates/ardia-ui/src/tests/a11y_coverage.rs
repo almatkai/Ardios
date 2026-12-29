@@ -253,21 +253,21 @@ const OLD: &[Old] = &[
     old(
         "settings/ThemeControls.tsx",
         "\"Direction\"",
-        S::Profiles,
+        S::NtpPersonalize,
         Role::Slider,
         Exactly("Direction"),
     ),
     old(
         "settings/ThemeEditor.tsx",
         "\"Theme color\"",
-        S::Profiles,
+        S::NtpPersonalize,
         Role::RadioGroup,
         Exactly("Theme color"),
     ),
     old(
         "settings/ThemeEditor.tsx",
         "{name}",
-        S::Profiles,
+        S::NtpPersonalize,
         Role::RadioButton,
         Exactly("Plum"),
     ),
@@ -877,12 +877,7 @@ fn render(scene: Scene, cx: &mut TestAppContext) -> Vec<Node> {
             gpui::VisualTestContext::from_window(window, cx)
                 .simulate_resize(gpui::size(gpui::px(900.), gpui::px(1000.)));
             scenes::click(cx, window, "settings-pane:Profiles");
-            let mut nodes = scenes::tree(cx, window);
-            let mut visual = gpui::VisualTestContext::from_window(window, cx);
-            super::settings_profiles::open_color_controls(&mut visual);
-            scenes::click(cx, window, "theme-finish");
-            nodes.extend(scenes::tree(cx, window));
-            nodes
+            scenes::tree(cx, window)
         }
         S::Shortcuts => scenes::pane(cx, Pane::Shortcuts, |_| {}),
         S::Advanced => scenes::pane(cx, Pane::Advanced, |_| {}),

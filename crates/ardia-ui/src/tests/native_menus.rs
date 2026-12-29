@@ -1,7 +1,7 @@
 use ardia_state::{Action, TabId};
 use gpui::{TestAppContext, point, px};
 
-use super::support::{Browser, remove_default_containers, window_of};
+use super::support::{Browser, window_of};
 use crate::host::NativeMenuItem;
 use crate::mock::HostCall;
 use crate::msg::{MenuTarget, Msg};
@@ -279,7 +279,6 @@ fn render(items: &[NativeMenuItem], depth: usize, out: &mut Vec<String>) {
 #[cfg(target_os = "macos")]
 fn the_shown_tabs_native_menu_matches_the_old_reference_dump(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
-    remove_default_containers(&browser, cx);
     browser.new_tab(cx, "https://b.com/");
     let shown = browser.new_tab(cx, "https://c.com/");
     let state = browser.state();
@@ -548,7 +547,6 @@ fn clear_recently_closed_is_offered_and_empties_the_list(cx: &mut TestAppContext
 fn a_top_apps_tile_matches_the_old_reference_dump(cx: &mut TestAppContext) {
     use ardia_state::model::TabPin;
     let browser = Browser::open(cx);
-    remove_default_containers(&browser, cx);
     let a = browser.new_tab(cx, "https://a.com/");
     browser.new_tab(cx, "https://b.com/");
     browser.act(

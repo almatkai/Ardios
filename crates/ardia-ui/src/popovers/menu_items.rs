@@ -18,9 +18,7 @@ use crate::keybindings::hint;
 use crate::msg::{Msg, RenameTarget};
 use crate::popovers::context_menu::{MenuEntry, MenuItem, sections};
 pub use crate::popovers::menu_symbols::with_symbols;
-use crate::popovers::tab_menu_extras::{
-    TabExtras, container_entries, new_tab_container_entries, pip_entries, unread_entries,
-};
+use crate::popovers::tab_menu_extras::{TabExtras, container_entries, pip_entries, unread_entries};
 use crate::primitives::icons::Icon;
 use crate::primitives::pop_up_menu::profile_rows;
 use crate::primitives::theme_bridge::hsla;
@@ -337,7 +335,7 @@ pub const TAB_SYMBOLS: &[(&str, &str)] = &[
     ("moveToGroup", "folder"),
     ("moveToProfile", "person"),
     ("moveToWindow", "macwindow"),
-    ("moveToContainer", "square.stack.3d.up"),
+    ("leaveContainer", "square.stack.3d.up"),
     ("exitPip", "pip.exit"),
     ("unbookmark", "minus.circle"),
     ("customize", "slider.horizontal.3"),
@@ -400,7 +398,6 @@ pub const GROUP_SYMBOLS: &[(&str, &str)] = &[
 pub const SIDEBAR_SYMBOLS: &[(&str, &str)] = &[
     ("newTab", "plus.app"),
     ("newTabInSplit", "rectangle.split.2x1"),
-    ("newTabInContainer", "square.stack.3d.up"),
     ("reopen", "clock.arrow.circlepath"),
     ("newGroup", "folder.badge.plus"),
     ("addShared", "person.2"),
@@ -1030,7 +1027,7 @@ pub fn tab_menu_full(
     quick.extend(pip_entries(tab, extras.pip_open));
     let mut places = pin_items(state, tab, &f);
     places.push(move_to(state, window, tab, &f));
-    places.extend(container_entries(state, tab));
+    places.extend(container_entries(tab));
     places.extend(bookmark_items(state, tab, &f));
     if !f.incognito {
         places.extend(send_tab_entry(tab, targets));
@@ -1572,6 +1569,21 @@ pub fn group_menu_with(
         false,
     ));
     placing.extend(shared_folder_items(group, shared));
+    if window.kind == WindowKind::Main
+        && state
+            .groups
+            .get(group)
+            .is_some_and(|group| group.pinned && !group.tab_ids.is_empty())
+    {
+        placing.push(
+            MenuItem::new("shareFile", "Share as File…")
+                .icon(Icon::Share)
+                .msg(Msg::Command(
+                    crate::share_sheet::ShareMsg::Folder(group.clone()).command(),
+                ))
+                .entry(),
+        );
+    }
     let sleepers: Vec<TabId> = members
         .iter()
         .filter(|t| can_sleep(state, window, t))
@@ -1845,7 +1857,6 @@ pub fn sidebar_menu_with(
                 }))
                 .entry(),
         ],
-        new_tab_container_entries(state, &window.id, &window.profile_id),
         vec![
             MenuItem::new("newGroup", "New Group")
                 .icon(Icon::Folder)

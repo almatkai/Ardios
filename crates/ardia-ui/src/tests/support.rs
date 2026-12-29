@@ -1088,25 +1088,6 @@ pub fn profile_of(browser: &Browser) -> ProfileId {
         .clone()
 }
 
-pub fn remove_default_containers(browser: &Browser, cx: &mut TestAppContext) {
-    let profile = browser.state().profile_order[0].clone();
-    let containers = browser
-        .state()
-        .profile(profile.as_str())
-        .expect("profile")
-        .containers
-        .clone();
-    for container in containers {
-        browser.act(
-            cx,
-            Action::DeleteContainer {
-                profile: profile.clone(),
-                container: container.id,
-            },
-        );
-    }
-}
-
 pub fn retry_frames() -> usize {
     (PAGE_FOCUS_RETRY.as_micros() / FRAME.as_micros()) as usize + 3
 }

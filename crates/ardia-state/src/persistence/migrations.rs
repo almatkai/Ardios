@@ -1,4 +1,3 @@
-use crate::ids::ProfileId;
 use crate::omnibox::url::host_of;
 use serde_json::{Map, Value, json};
 
@@ -375,15 +374,12 @@ fn profile_containers(doc: &mut Map<String, Value>) {
     let Some(profiles) = doc.get_mut("profiles").and_then(Value::as_object_mut) else {
         return;
     };
-    for (id, profile) in profiles.iter_mut() {
+    for profile in profiles.values_mut() {
         let Some(profile) = profile.as_object_mut() else {
             continue;
         };
         if !profile.contains_key("containers") {
-            profile.insert(
-                "containers".into(),
-                json!(crate::profiles::default_containers(&ProfileId::new(id))),
-            );
+            profile.insert("containers".into(), json!([]));
         }
     }
 }
@@ -530,27 +526,18 @@ mod tests {
     }
 
     #[test]
-    fn version_eleven_profiles_gain_the_four_default_containers() {
+    fn version_eleven_profiles_migrate_without_containers() {
+        let kept = json!([{"id": "p-2-bank", "name": "Bank", "color": "green", "icon": null}]);
         let doc = migrated(
             json!({"version": 11, "settings": {}, "profiles": {
                 "p-1": {"id": "p-1", "name": "Work"},
-                "p-2": {"id": "p-2", "name": "Home", "containers": []}
+                "p-2": {"id": "p-2", "name": "Home", "containers": kept}
             }}),
             11,
         );
         assert_eq!(doc["version"], json!(12));
-        let names: Vec<&str> = doc["profiles"]["p-1"]["containers"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|c| c["name"].as_str())
-            .collect();
-        assert_eq!(names, ["Personal", "Work", "Banking", "Shopping"]);
-        assert_eq!(
-            doc["profiles"]["p-1"]["containers"][1],
-            json!({"id": "p-1-work", "name": "Work", "color": "purple", "icon": "symbol:briefcase.fill"})
-        );
-        assert_eq!(doc["profiles"]["p-2"]["containers"], json!([]));
+        assert_eq!(doc["profiles"]["p-1"]["containers"], json!([]));
+        assert_eq!(doc["profiles"]["p-2"]["containers"], kept);
         assert_eq!(doc["settings"]["containerIndicator"], json!("tint"));
     }
 

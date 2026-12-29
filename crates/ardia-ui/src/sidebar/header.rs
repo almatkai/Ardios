@@ -123,7 +123,7 @@ pub fn downloads_button_shown(c: &Chrome) -> bool {
 
 fn caption_row(c: &Chrome) -> f32 {
     if c.layout.layout == ardia_state::model::EffectiveLayout::ArcSidebar {
-        (c.layout.header - sidebar::HEADER).max(0.0)
+        (c.layout.header - c.layout.menu_row - sidebar::HEADER).max(0.0)
     } else {
         crate::window::layout::caption_row_height(true, c.layout.window_frame)
     }
@@ -867,7 +867,10 @@ pub fn header(c: &Chrome) -> AnyElement {
                 )
             }
         });
-    if c.layout.header <= sidebar::INSET {
+    let base = base
+        .children(crate::sidebar::menu_bar::watch(c))
+        .children(crate::sidebar::menu_bar::row(c));
+    if c.layout.header - c.layout.menu_row <= sidebar::INSET {
         return base.into_any_element();
     }
     if arc {

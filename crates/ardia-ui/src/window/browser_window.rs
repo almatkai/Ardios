@@ -164,6 +164,7 @@ pub struct BrowserWindowView {
     pub(crate) replace_input: Entity<TextInput>,
     pub(crate) rename_input: Entity<TextInput>,
     pub(crate) people: Entity<crate::profiles::layer::PeopleLayer>,
+    pub(crate) share: Entity<crate::share_sheet::ShareLayer>,
     pub(crate) report_sheet: Option<Entity<crate::report::sheet::ReportSheetView>>,
     pub(crate) site: crate::site::SiteUi,
     pub(crate) downloads_motion: crate::popovers::downloads::Motion,
@@ -179,6 +180,7 @@ pub struct BrowserWindowView {
     pub(super) dock_slide: Option<super::dock_motion::DockSlide>,
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
+    pub(crate) menu_bar: crate::window::menu_bar_peek::MenuBarPeek,
     pub(crate) float_morph: Motion,
     pub(crate) float_peek: Motion,
     pub(crate) peek_motion: crate::content::peek_motion::PeekDriver,
@@ -417,6 +419,9 @@ impl BrowserWindowView {
         let people = cx.new(|_| {
             crate::profiles::layer::PeopleLayer::new(Arc::clone(&host), window_id.clone())
         });
+        let share = cx.new(|cx| {
+            crate::share_sheet::ShareLayer::new(Arc::clone(&host), window_id.clone(), cx)
+        });
         let rename_focus = rename_input.focus_handle(cx);
         let sidebar_edge = crate::window::sidebar_peek::SidebarEdge::new(window, cx);
         let toast_focus = [cx.focus_handle(), cx.focus_handle()];
@@ -613,6 +618,7 @@ impl BrowserWindowView {
             replace_input,
             rename_input,
             people,
+            share,
             report_sheet: None,
             site: crate::site::SiteUi::new(),
             downloads_motion: crate::popovers::downloads::Motion::default(),
@@ -628,6 +634,7 @@ impl BrowserWindowView {
             dock_slide: None,
             slide_frames: None,
             peek: Motion::rest(0.0),
+            menu_bar: Default::default(),
             float_morph: Motion::rest(0.0),
             float_peek: Motion::rest(0.0),
             peek_motion: Default::default(),
@@ -1686,14 +1693,15 @@ impl BrowserWindowView {
         {
             return;
         }
-        if let Msg::Store(Action::OpenSplitPane { window: target, .. }) = &msg
-            && crate::content::split_view::split_maxed_out(&self.state, target.as_str())
+        if let Msg::Store(Action::OpenSplitPane {
+            window: target,
+            side,
+            ..
+        }) = &msg
+            && let Some(toast) =
+                crate::content::split_view::no_room_toast(&self.state, target, *side)
         {
-            self.dispatch(
-                crate::content::split_view::maxed_out_toast(target),
-                window,
-                cx,
-            );
+            self.dispatch(toast, window, cx);
             return;
         }
         if let Msg::Store(action) = &msg {
@@ -1921,6 +1929,7 @@ impl BrowserWindowView {
                 }
             }
             Msg::PeekHover(hovered) => self.sidebar_peek_hover(hovered, window, cx),
+            Msg::MenuBarHover(hovered) => self.menu_bar_hover(hovered, window, cx),
             Msg::PeekPressAway(press) => self.sidebar_peek_press_away(press, window),
             Msg::PeekPressAwayEnded(release) => {
                 self.sidebar_peek_press_away_ended(release, window, cx)
@@ -5548,6 +5557,7 @@ impl BrowserWindowView {
         let menu_bar_shown = self.menu_bar_shown(window, page_full);
         let mut layout = self.compute_layout(window, now, menu_bar_shown);
         layout.collapse_empty_header(self, private);
+        self.lay_out_menu_bar(&mut layout, now, window, cx);
         let (removed, kept_by_menu_bar) =
             self.remove_in_full_screen(window, page_full, menu_bar_shown);
         if kept_by_menu_bar && self.frame_removed_in_full_screen {
@@ -6839,6 +6849,7 @@ impl BrowserWindowView {
                     .shift(&crate::window::overlay_stage::StageKey::MeetingAlert),
             ))
             .child(self.people.clone())
+            .child(self.share.clone())
             .children(report_sheet)
             .when_some(
                 crate::onboarding::tour::overlay(&chrome, &self.emit, window, cx),

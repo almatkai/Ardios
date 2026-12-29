@@ -5,33 +5,19 @@ use ardia_state::{Action, ProfileId};
 use ardia_theme::profile_theme::{pad_position, stop_lightness};
 use ardia_theme::{ProfileColor, RgbaColor, ThemeColor, ThemeLook};
 use gpui::accesskit::{Action as A11yAction, NodeId, Role};
-use gpui::{
-    Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
-};
+use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
 
-use super::support::{Browser, settings_window};
-use crate::UiHost;
+use super::support::Browser;
 use crate::theme_editor::preset_starting_theme;
 
-fn open_settings_pad(browser: &Browser, cx: &mut TestAppContext) -> VisualTestContext {
-    let shared: Arc<dyn UiHost> = browser.host.clone();
-    let handle = settings_window(cx, shared);
-    cx.run_until_parked();
-    let mut visual = VisualTestContext::from_window(handle.into(), cx);
-    visual.update(|window, _| window.activate_window());
-    let pane = visual
-        .debug_bounds("settings-pane:Profiles")
-        .expect("the Profiles pane is listed");
-    visual.simulate_click(pane.center(), Modifiers::none());
-    visual.run_until_parked();
-    let content = visual
-        .debug_bounds("settings-card")
-        .expect("the settings card");
-    visual.simulate_event(ScrollEvent {
-        position: content.center(),
-        delta: ScrollDelta::Pixels(point(px(0.), px(-450.))),
-        ..ScrollEvent::default()
-    });
+fn open_pad(browser: &Browser, cx: &mut TestAppContext) -> VisualTestContext {
+    browser.keys(cx, "cmd-t");
+    browser.redraw(cx);
+    let mut visual = browser.visual(cx);
+    let button = visual
+        .debug_bounds("ntp-customize")
+        .expect("Personalize button");
+    visual.simulate_click(button.center(), Modifiers::none());
     visual.run_until_parked();
     visual
 }
@@ -83,7 +69,7 @@ fn hue(look: &ThemeLook, index: usize) -> f64 {
 fn intensity_steps_delivered_inside_one_frame_all_land(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let profile = browser.state().profile_order[0].clone();
-    let mut visual = open_settings_pad(&browser, cx);
+    let mut visual = open_pad(&browser, cx);
     let before = live_look(&browser, &profile).intensity;
     let intensity = node(&mut visual, Role::Slider, "Intensity");
 
@@ -107,7 +93,7 @@ fn intensity_steps_delivered_inside_one_frame_all_land(cx: &mut TestAppContext) 
 fn a_hue_step_right_after_adding_a_color_keeps_the_new_color(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let profile = browser.state().profile_order[0].clone();
-    let mut visual = open_settings_pad(&browser, cx);
+    let mut visual = open_pad(&browser, cx);
     let before = live_look(&browser, &profile);
     assert_eq!(before.stops.len(), 1);
     let add = node(&mut visual, Role::Button, "Add Color");
@@ -139,7 +125,7 @@ fn a_hue_step_right_after_adding_a_color_keeps_the_new_color(cx: &mut TestAppCon
 fn lightness_and_grain_steps_inside_one_frame_compose(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let profile = browser.state().profile_order[0].clone();
-    let mut visual = open_settings_pad(&browser, cx);
+    let mut visual = open_pad(&browser, cx);
     let before = live_look(&browser, &profile);
     let first = node(&mut visual, Role::Slider, "Color 1");
     let grain = node(&mut visual, Role::Slider, "Grain");
@@ -182,7 +168,7 @@ fn snapping_to_a_preset_keeps_the_lightness_of_the_dragged_color(cx: &mut TestAp
             },
         },
     );
-    let mut visual = open_settings_pad(&browser, cx);
+    let mut visual = open_pad(&browser, cx);
     let before = live_look(&browser, &profile).stops[0];
     let blue = pad_position(ThemeColor::from_rgba(ProfileColor::Blue.spec().swatch));
     let pad = visual.debug_bounds("theme-pad").expect("the color pad");

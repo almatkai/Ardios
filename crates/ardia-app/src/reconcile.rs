@@ -4681,6 +4681,7 @@ mod little_frame_tests {
     }
 
     fn first_container_of(app: &AppCoordinator, profile: &ProfileId) -> ardia_state::ContainerId {
+        app.store().give_default_containers(profile);
         app.store().snapshot().profiles[profile].containers[1]
             .id
             .clone()

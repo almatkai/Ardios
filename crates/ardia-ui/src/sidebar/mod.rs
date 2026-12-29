@@ -24,6 +24,7 @@ mod library;
 pub mod list_motion;
 pub mod live_folders;
 pub mod member_icon;
+pub mod menu_bar;
 pub mod model;
 pub mod motion_clock;
 pub mod mouse_buttons;

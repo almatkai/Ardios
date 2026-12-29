@@ -88,14 +88,6 @@ mod tests {
     use crate::persistence::session::{LoadOptions, session_from_doc};
     use crate::{BrowserState, BrowserStore, ContainerId, ProfileId, actions::Action};
     use serde_json::{Value, json};
-    use std::sync::Arc;
-
-    fn drop_containers(store: &BrowserStore, profile: &ProfileId) {
-        let mut state = (*store.snapshot()).clone();
-        let owner = Arc::make_mut(&mut state.profiles).get_mut(profile);
-        Arc::make_mut(owner.unwrap()).containers.clear();
-        store.replace(state);
-    }
 
     fn reloaded(store: &BrowserStore) -> BrowserState {
         let state = store.snapshot();
@@ -141,7 +133,8 @@ mod tests {
             let own = state.profiles[profile].containers.iter();
             own.map(|container| container.id.clone()).collect()
         };
-        drop_containers(&store, &side);
+        store.give_default_containers(&bank);
+        store.give_default_containers(&work);
         share(&side);
         delete(&side);
         assert!(reloaded(&store).persisted.data_to_delete.is_empty());
@@ -252,8 +245,8 @@ mod tests {
                             })
                             .unwrap();
                     }
-                    if !with_containers {
-                        drop_containers(&store, &side);
+                    if with_containers {
+                        store.give_default_containers(&side);
                     }
                     store
                         .dispatch(Action::DeleteProfile { profile: side })
@@ -291,6 +284,7 @@ mod tests {
         let side = ProfileId::new("side");
         for (whole, with_containers) in [(true, true), (false, true), (false, false)] {
             let store = with_notes(json!([]));
+            store.give_default_containers(&side);
             let mut note = store.snapshot().data_to_delete_with(&side).unwrap();
             assert!(note.whole_folder && !note.containers.is_empty());
             note.whole_folder = whole;
@@ -321,7 +315,6 @@ mod tests {
         ] {
             let store = with_notes(json!([old(left)]));
             let side = ProfileId::new("side");
-            drop_containers(&store, &side);
             store
                 .dispatch(Action::ShareProfileData {
                     profile: side.clone(),
@@ -393,6 +386,7 @@ mod tests {
                 icon: None,
             })
             .unwrap();
+        store.give_default_containers(&id);
         store
             .dispatch(Action::ShareProfileData {
                 profile: id.clone(),

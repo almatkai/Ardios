@@ -1,5 +1,12 @@
 use super::*;
 
+const CONTAINERS: [(&str, ardia_theme::ProfileColor); 4] = [
+    ("Personal", ardia_theme::ProfileColor::Blue),
+    ("Work", ardia_theme::ProfileColor::Purple),
+    ("Banking", ardia_theme::ProfileColor::Green),
+    ("Shopping", ardia_theme::ProfileColor::Pink),
+];
+
 const CONTAINER_PAGES: [(&str, &str, Option<usize>); 5] = [
     ("https://mail.example.com/", "Work Inbox", Some(1)),
     ("https://bank.example.com/", "Checking Account", Some(2)),
@@ -14,6 +21,15 @@ fn container_tabs(host: &MockUiHost, window: &WindowId) {
         .window(window.as_str())
         .map(|w| w.profile_id.clone())
         .expect("the window's profile");
+    for (name, color) in CONTAINERS {
+        host.dispatch(Action::CreateContainer {
+            profile: profile.clone(),
+            name: name.into(),
+            color: ardia_state::profiles::ColorChoice::Preset(color),
+            icon: None,
+        });
+    }
+    let snapshot = host.store().snapshot();
     let containers: Vec<ardia_state::ContainerId> = snapshot
         .profile(profile.as_str())
         .map(|p| p.containers.iter().map(|c| c.id.clone()).collect())
@@ -74,12 +90,5 @@ pub(super) fn shoot_tab_containers() {
                 );
             }
         }
-        let mut shot = settings_shot("en", Pane::Profiles);
-        shot.act(Action::UpdateSettings {
-            patch: SettingsPatch::new().set("appearance", appearance),
-            from_sync: false,
-        });
-        let (top, height) = reveal(&mut shot, "setting:profiles.containers");
-        shot.save(&format!("settings-containers-{appearance}"), top, height);
     }
 }

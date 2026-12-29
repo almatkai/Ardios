@@ -154,7 +154,7 @@ fn the_gpui_app_reopens_its_own_session_whole_without_a_migration_backup() {
         second.state.tabs[opened.as_str()].container_id.as_ref(),
         Some(&travel)
     );
-    assert_eq!(second.state.profiles[&home].containers.len(), 5);
+    assert_eq!(second.state.profiles[&home].containers.len(), 1);
     quit(&second, &mut files);
     assert_eq!(
         data.list(MIGRATION_BACKUP),
@@ -208,8 +208,8 @@ fn going_back_to_the_gpui_app_after_the_react_native_app_keeps_everything() {
             .state
             .profiles
             .values()
-            .all(|p| p.containers.len() == 4),
-        "profiles the React Native app saved without containers get the defaults back"
+            .all(|p| p.containers.is_empty()),
+        "profiles the React Native app saved without containers stay without them"
     );
     assert_eq!(
         pinned(&again.state.to_session_value()),
