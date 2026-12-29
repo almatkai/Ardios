@@ -597,10 +597,6 @@ fn settings_panes_controls_popups_and_history_work_end_to_end(cx: &mut TestAppCo
     s.reveal("appearance.theme");
     s.click("card:appearance.theme:dark");
     assert_eq!(s.cfg().appearance, Appearance::Dark);
-    s.click("settings-pane:Profiles");
-    s.reveal("profiles.themeColor");
-    s.click("preset:green");
-    assert_eq!(s.first_profile().color.preset(), ProfileColor::Green);
 
     let mut s = Win::settings(cx);
     assert!(!s.read(SettingsWindowView::can_go_back));
@@ -2418,45 +2414,4 @@ fn onboarding_texture_pick_uses_the_live_theme(cx: &mut TestAppContext) {
             .as_deref(),
         Some(&changed)
     );
-}
-
-#[gpui::test]
-fn fitted_popup_arc_space_names_are_verbatim(cx: &mut TestAppContext) {
-    crate::i18n::with_locale(crate::i18n::active(), || {
-        let mut s = Win::settings_on(cx, "settings-pane:Profiles");
-        s.host.set_arc_themes(vec![crate::host::ArcThemeChoice {
-            id: "space".into(),
-            title: "Settings".into(),
-            swatch: ProfileColor::Green.spec().swatch.to_u32() >> 8,
-            theme: crate::theme_editor::preset_starting_theme(ProfileColor::Green.spec().swatch),
-        }]);
-        s.dispatch(Action::UpdateSettings {
-            patch: ardia_state::settings::SettingsPatch::new().set("language", "zh-Hans"),
-            from_sync: false,
-        });
-        s.update(|_, w, _| w.activate_a11y_for_tests());
-        s.reveal("profiles.themeColor");
-        super::settings_profiles::open_color_controls(&mut VisualTestContext::from_window(
-            s.handle.into(),
-            s.cx,
-        ));
-        s.click("theme-profile");
-        s.click("theme-import-arc");
-        assert!(s.has("menu-item:space"));
-        let menu_label = |s: &mut Win<'_, SettingsWindowView>| {
-            let tree = s.update(|_, w, _| w.a11y_tree_for_tests().unwrap());
-            tree.nodes
-                .iter()
-                .find(|(_, node)| node.role() == gpui::accesskit::Role::MenuItem)
-                .and_then(|(_, node)| node.label())
-                .unwrap()
-                .to_owned()
-        };
-        assert_eq!(crate::i18n::t("Settings"), "设置");
-        assert_eq!(menu_label(&mut s), "Settings");
-        s.keys("escape");
-        s.host.set_arc_themes(Vec::new());
-        s.click("theme-import-arc");
-        assert_eq!(menu_label(&mut s), "未找到带有主题的 Arc 空间");
-    });
 }

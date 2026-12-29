@@ -794,7 +794,7 @@ pub const ROWS: &[Row] = &[
     row("profiles.siteSettings", Profiles, "This profile", "Site settings", Link(Act::Command(crate::settings::subpages::OPEN_SITES)))
         .says("Permissions, autoplay, notifications and zoom.")
         .keys("camera microphone location popups cookies javascript clear site data website settings site permissions autoplay notifications zoom levels permissions"),
-    row("profiles.themeColor", Profiles, "This profile", "Color", Control::Custom(C::ProfileColour))
+    row("profiles.themeColor", Profiles, "This profile", "Color", Control::Custom(C::ProfileColour)).when(When::Unavailable, "")
         .says("Pick a theme color and edit it: colors, intensity, blur, noise and direction.")
         .keys("theme theme colour theme color color gradient custom theme custom colour edit theme reset theme intensity pass-through blur noise grain direction tint"),
     row("profiles.containers", Profiles, "Containers", "Containers", Control::Custom(C::Containers)).when(When::Unavailable, "")

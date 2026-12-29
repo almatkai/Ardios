@@ -209,8 +209,15 @@ pub fn new_tab_page(cx: &mut TestAppContext, personalize: bool) -> Vec<Node> {
     browser.keys(cx, "cmd-t");
     browser.redraw(cx);
     if personalize {
-        click(cx, browser.handle.into(), "ntp-customize");
+        let window = browser.handle.into();
+        click(cx, window, "ntp-customize");
         browser.redraw(cx);
+        let mut nodes = tree(cx, window);
+        super::settings_profiles::open_color_controls(&mut browser.visual(cx));
+        click(cx, window, "theme-finish");
+        browser.redraw(cx);
+        nodes.extend(tree(cx, window));
+        return nodes;
     }
     tree(cx, browser.handle.into())
 }

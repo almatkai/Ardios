@@ -193,37 +193,11 @@ fn mouse_event(kind: u8, position: Point<Pixels>) -> PlatformInput {
 }
 
 #[gpui::test]
-fn keeping_the_readable_theme_does_not_widen_the_profile_editor(cx: &mut TestAppContext) {
-    let (host, _h, mut v) = settings(cx, |h| set_appearance(h, "dark", false));
-    let profile = first_profile(&host);
-    let apply = |mode| {
-        let t: ProfileTheme = serde_json::from_value(serde_json::json!({
-            "intensity": 1, "grain": 0, "translucency": 0, "mode": mode,
-            "stops": [{"color": {"r": 0.357, "g": 0.851, "b": 0.510, "a": 1}, "x": 0.28, "y": 0.6}]
-        }))
-        .expect("bright green");
-        set_theme(&host, &profile, Some(Arc::new(t)));
-    };
-    apply("light");
-    v.run_until_parked();
-    scroll_card(&mut v, -415.);
-    open_color_controls(&mut v);
-    click(&mut v, "theme-profile");
-    let light = bounds(&mut v, "theme-preview");
-    assert!(v.debug_bounds("theme-mode-note").is_none());
-
-    apply("dark");
-    v.run_until_parked();
-    let (fb, ed, note, page) = (
-        bounds(&mut v, "theme-preview"),
-        bounds(&mut v, "theme-editor"),
-        bounds(&mut v, "theme-mode-note"),
-        bounds(&mut v, "theme-preview-page"),
-    );
-    assert!(
-        light.size.width == fb.size.width && fb.right() <= ed.right() && note.right() <= ed.right()
-    );
-    assert!(page.left() > fb.left() && page.right() < fb.right() && note.top() > fb.bottom());
+fn the_profiles_page_has_no_theme_editor(cx: &mut TestAppContext) {
+    let (_host, _h, mut v) = settings(cx, |_| {});
+    for hidden in ["setting:profiles.themeColor", "theme-editor", "theme-pad"] {
+        assert!(v.debug_bounds(hidden).is_none(), "{hidden}");
+    }
 }
 
 #[gpui::test]
@@ -916,9 +890,7 @@ fn profile_icon_picker_shared_top_apps_and_new_tab_url(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn dragging_the_settings_noise_slider_keeps_full_grain_on_the_inactive_browser_sidebar(
-    cx: &mut TestAppContext,
-) {
+fn the_profiles_pane_keeps_full_grain_on_the_inactive_browser_sidebar(cx: &mut TestAppContext) {
     use crate::window::browser_window::BrowserWindowView;
     let browser = Browser::open(cx);
     let second_id = browser
@@ -943,17 +915,12 @@ fn dragging_the_settings_noise_slider_keeps_full_grain_on_the_inactive_browser_s
     cx.run_until_parked();
     v.update(|w, _| w.activate_window());
     click(&mut v, "settings-pane:Profiles");
-    scroll_card(&mut v, -450.);
-
-    let s = bounds(&mut v, "settings-theme-noise");
-    let (a, b) = (
-        point(s.left() + px(8.), s.center().y),
-        point(s.right() - px(2.), s.center().y),
+    set_theme(
+        &browser.host,
+        &profile,
+        Some(plum_theme(1.0, ThemeTexture::Grain)),
     );
-    v.simulate_mouse_down(a, MouseButton::Left, Modifiers::none());
-    v.simulate_mouse_move(b, MouseButton::Left, Modifiers::none());
-    v.simulate_mouse_up(b, MouseButton::Left, Modifiers::none());
-    v.run_until_parked();
+    cx.run_until_parked();
 
     let grain = |view: &BrowserWindowView| view.backdrop.shown().map_or(0.0, |s| s.grain_intensity);
     let intensities = |cx: &mut TestAppContext| {
@@ -1080,40 +1047,23 @@ fn texture_menus_merge_live_store_and_follow_appearance_switch(cx: &mut TestAppC
         set_theme(h, &p, Some(theme));
     });
     let profile = first_profile(&browser.host);
-    for (use_settings, pick, want) in [
-        (false, "tweed", ThemeTexture::Tweed),
-        (true, "denim", ThemeTexture::Denim),
-    ] {
-        let (_h, mut v, btn) = if use_settings {
-            let (h, mut v) = open_settings(&browser.host, cx, false, None);
-            v.simulate_appearance_change(WindowAppearance::Light);
-            click(&mut v, "settings-pane:Profiles");
-            scroll_card(&mut v, -450.);
-            open_color_controls(&mut v);
-            click(&mut v, "theme-finish");
-            let b = bounds(&mut v, "settings-theme-texture");
-            (Some(h), v, b)
-        } else {
-            browser.keys(cx, "cmd-t");
-            browser.redraw(cx);
-            let mut v = browser.visual(cx);
-            v.simulate_appearance_change(WindowAppearance::Light);
-            click(&mut v, "ntp-customize");
-            open_color_controls(&mut v);
-            click(&mut v, "theme-finish");
-            let b = personalize_bounds(&mut v, &browser, "texture");
-            (None, v, b)
-        };
-        click_at(&mut v, btn.center());
-        v.simulate_appearance_change(WindowAppearance::Dark);
-        assert!(browser.host.resolve_menu(Some(pick.to_owned())));
-        v.run_until_parked();
-        let after = theme_of(&browser.host, &profile).expect("dual");
-        assert_eq!(
-            (after.dark.as_ref().map(|d| d.texture), after.look.texture),
-            (Some(want), ThemeTexture::Grain)
-        );
-    }
+    browser.keys(cx, "cmd-t");
+    browser.redraw(cx);
+    let mut v = browser.visual(cx);
+    v.simulate_appearance_change(WindowAppearance::Light);
+    click(&mut v, "ntp-customize");
+    open_color_controls(&mut v);
+    click(&mut v, "theme-finish");
+    let btn = personalize_bounds(&mut v, &browser, "texture");
+    click_at(&mut v, btn.center());
+    v.simulate_appearance_change(WindowAppearance::Dark);
+    assert!(browser.host.resolve_menu(Some("tweed".to_owned())));
+    v.run_until_parked();
+    let after = theme_of(&browser.host, &profile).expect("dual");
+    assert_eq!(
+        (after.dark.as_ref().map(|d| d.texture), after.look.texture),
+        (Some(ThemeTexture::Tweed), ThemeTexture::Grain)
+    );
 }
 
 #[gpui::test]
@@ -1175,73 +1125,53 @@ fn noise_slider_at_zero_preserves_untouched_clears_unsaved_and_keeps_synced_them
     cx: &mut TestAppContext,
 ) {
     let synced = plum_theme(0.65, ThemeTexture::Tweed);
-    for use_settings in [false, true] {
-        let browser = Browser::open(cx);
-        let profile = first_profile(&browser.host);
-        let untouched = || {
-            browser
-                .state()
-                .profile(profile.as_str())
-                .is_some_and(|p| p.theme.is_none() && !p.theme_cleared)
-        };
+    let browser = Browser::open(cx);
+    let profile = first_profile(&browser.host);
+    let untouched = || {
+        browser
+            .state()
+            .profile(profile.as_str())
+            .is_some_and(|p| p.theme.is_none() && !p.theme_cleared)
+    };
+    assert!(untouched());
+
+    let mut v = open_personalize(&browser, cx);
+    let slider = personalize_bounds(&mut v, &browser, "noise");
+    let zero = point(slider.left() + px(1.), slider.center().y);
+    let high = point(slider.right() - px(2.), slider.center().y);
+
+    click_at(&mut v, zero);
+    assert!(untouched());
+
+    v.update(|w, cx| {
+        w.dispatch_event(mouse_event(0, high), cx);
         assert!(untouched());
+        w.dispatch_event(mouse_event(1, zero), cx);
+        w.dispatch_event(mouse_event(2, zero), cx);
+    });
+    v.run_until_parked();
+    assert!(theme_of(&browser.host, &profile).is_none());
 
-        let (_h, mut v, slider) = if use_settings {
-            let (h, mut v) = open_settings(&browser.host, cx, true, Some(-450.));
-            let s = bounds(&mut v, "settings-theme-noise");
-            (Some(h), v, s)
-        } else {
-            let mut v = open_personalize(&browser, cx);
-            let s = personalize_bounds(&mut v, &browser, "noise");
-            (None, v, s)
-        };
-        let zero = point(slider.left() + px(1.), slider.center().y);
-        let high = point(slider.right() - px(2.), slider.center().y);
+    click_at(&mut v, high);
+    assert!(
+        theme_of(&browser.host, &profile).is_some_and(|theme| theme.look.grain > 0.9),
+        "releasing on the grain track saves the grain"
+    );
+    set_theme(&browser.host, &profile, None);
+    v.run_until_parked();
 
-        click_at(&mut v, zero);
-        assert!(untouched());
-
+    let sync_zero = |v: &mut VisualTestContext, rect: Bounds<Pixels>, want: &Arc<ProfileTheme>| {
+        let z = point(rect.left() + px(1.), rect.center().y);
         v.update(|w, cx| {
-            w.dispatch_event(mouse_event(0, high), cx);
-            assert!(untouched());
-            w.dispatch_event(mouse_event(1, zero), cx);
-            w.dispatch_event(mouse_event(2, zero), cx);
+            set_theme(&browser.host, &profile, Some(Arc::clone(want)));
+            w.dispatch_event(mouse_event(0, z), cx);
+            w.dispatch_event(mouse_event(2, z), cx);
         });
         v.run_until_parked();
-        assert!(theme_of(&browser.host, &profile).is_none());
-
-        click_at(&mut v, high);
-        assert!(
-            theme_of(&browser.host, &profile).is_some_and(|theme| theme.look.grain > 0.9),
-            "releasing on the grain track saves the grain"
-        );
-        set_theme(&browser.host, &profile, None);
-        v.run_until_parked();
-
-        let sync_zero =
-            |v: &mut VisualTestContext, rect: Bounds<Pixels>, want: &Arc<ProfileTheme>| {
-                let z = point(rect.left() + px(1.), rect.center().y);
-                v.update(|w, cx| {
-                    set_theme(&browser.host, &profile, Some(Arc::clone(want)));
-                    w.dispatch_event(mouse_event(0, z), cx);
-                    w.dispatch_event(mouse_event(2, z), cx);
-                });
-                v.run_until_parked();
-                let after = browser.state().profile(profile.as_str()).cloned().unwrap();
-                assert!(after.theme.as_deref() == Some(want.as_ref()) && !after.theme_cleared);
-            };
-        sync_zero(&mut v, slider, &synced);
-        if use_settings {
-            set_theme(
-                &browser.host,
-                &profile,
-                Some(plum_theme(0.0, ThemeTexture::Tweed)),
-            );
-            v.run_until_parked();
-            let rect = bounds(&mut v, "settings-theme-noise");
-            sync_zero(&mut v, rect, &plum_theme(0.55, ThemeTexture::Denim));
-        }
-    }
+        let after = browser.state().profile(profile.as_str()).cloned().unwrap();
+        assert!(after.theme.as_deref() == Some(want.as_ref()) && !after.theme_cleared);
+    };
+    sync_zero(&mut v, slider, &synced);
 }
 
 fn open_profile_menu(v: &mut VisualTestContext, profile: &ProfileId) {
@@ -1287,36 +1217,6 @@ fn fitted_popup_profile_choices_keep_the_clicked_profile(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn fitted_popup_settings_texture(cx: &mut TestAppContext) {
-    let (host, _, mut v) = settings(cx, |_| {});
-    assert!(!host.native_menus());
-    scroll_card(&mut v, -450.);
-    open_color_controls(&mut v);
-    click(&mut v, "theme-finish");
-    click(&mut v, "settings-theme-texture");
-    click(&mut v, "menu-item:denim");
-    assert_eq!(
-        theme_of(&host, &first_profile(&host)).unwrap().look.texture,
-        ThemeTexture::Denim
-    );
-}
-
-#[gpui::test]
-fn fitted_popup_empty_arc_menu_ignores_enter_and_closes_on_escape(cx: &mut TestAppContext) {
-    let (_, _, mut v) = settings(cx, |_| {});
-    scroll_card(&mut v, -450.);
-    open_color_controls(&mut v);
-    click(&mut v, "theme-profile");
-    click(&mut v, "theme-import-arc");
-    v.simulate_keystrokes("enter");
-    v.run_until_parked();
-    bounds(&mut v, "menu-item:none");
-    v.simulate_keystrokes("escape");
-    v.run_until_parked();
-    assert!(v.update(|w, _| w.debug_bounds("menu-item:none")).is_none());
-}
-
-#[gpui::test]
 fn fitted_popup_personalize_texture(cx: &mut TestAppContext) {
     let browser = Browser::open_with(cx, |_| {});
     let mut v = open_personalize(&browser, cx);
@@ -1335,7 +1235,7 @@ fn fitted_popup_personalize_texture(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn native_popup_profile_and_texture_keep_host_choices(cx: &mut TestAppContext) {
+fn native_popup_profile_menu_keeps_host_choices(cx: &mut TestAppContext) {
     let (host, handle, mut v) = settings(cx, |h| h.hold_menus());
     assert!(host.native_menus());
     draw_requested_frames(handle, &mut v);
@@ -1352,12 +1252,6 @@ fn native_popup_profile_and_texture_keep_host_choices(cx: &mut TestAppContext) {
             .preset(),
         ProfileColor::Green
     );
-    scroll_card(&mut v, -450.);
-    open_color_controls(&mut v);
-    click(&mut v, "theme-finish");
-    click(&mut v, "settings-theme-texture");
-    assert!(host.resolve_menu(None));
-    v.run_until_parked();
     assert!(v.update(|w, _| w.debug_bounds("fitted-popup")).is_none());
 }
 
