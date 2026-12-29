@@ -5,6 +5,7 @@ use gpui::{Pixels, Point};
 pub enum MenuTarget {
     Page(TabId),
     App,
+    Bar(crate::sidebar::menu_bar::BarMenu),
     SidebarOverflow,
     StripOverflow,
     Tab(TabId),

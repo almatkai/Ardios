@@ -22,6 +22,7 @@ enum Subject<'a> {
 fn subject(target: &MenuTarget) -> Subject<'_> {
     match target {
         MenuTarget::App
+        | MenuTarget::Bar(_)
         | MenuTarget::SidebarOverflow
         | MenuTarget::StripOverflow
         | MenuTarget::Profile

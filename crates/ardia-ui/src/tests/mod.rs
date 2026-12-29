@@ -84,6 +84,7 @@ mod media;
 mod media_sessions;
 mod media_visualizer;
 mod meeting_alert_view;
+mod menu_bar;
 mod menu_target_gone;
 mod menus;
 mod mini_player_controls;

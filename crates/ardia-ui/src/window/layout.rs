@@ -79,6 +79,7 @@ pub struct ChromeLayout {
     pub trailing: bool,
     pub sidebar_field: bool,
     pub header: f32,
+    pub menu_row: f32,
     pub first_row_top: f32,
     pub card: Rect,
     pub unreserved_card: Rect,
@@ -104,6 +105,12 @@ pub struct ChromeLayout {
 pub const DOCK_ROOM_SHARE: f32 = 0.6;
 
 impl ChromeLayout {
+    pub(crate) fn open_menu_row(&mut self, height: f32) {
+        self.menu_row = height;
+        self.header += height;
+        self.first_row_top += height;
+    }
+
     pub fn page(&self) -> Rect {
         Rect::new(
             self.card.x,
@@ -444,6 +451,7 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
             trailing: false,
             sidebar_field,
             header,
+            menu_row: 0.0,
             first_row_top,
             card,
             unreserved_card: card,
@@ -554,6 +562,7 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
         trailing: input.trailing,
         sidebar_field,
         header,
+        menu_row: 0.0,
         first_row_top,
         card,
         unreserved_card: card,
