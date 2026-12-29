@@ -16,7 +16,7 @@ import Testing
     ViewProfile(
       syncId: id, name: id, color: nil, icon: nil, isDefault: isDefault, theme: nil, sendTargets: [],
       deviceTabs: [ViewDeviceTabs(deviceId: "mac", deviceName: "Mac", kind: .mac, tabs: [ViewTab(url: "https://open.example/", title: "Open")], lastSeen: 1_700_000_000_000)],
-      pinned: pinned, bookmarks: bookmarks, history: [], loginsOwner: id)
+      pinned: pinned, bookmarks: bookmarks, history: [], loginsOwner: id, space: nil, isFront: false, person: nil)
   }
 
   @Test("Every Space shows its tiles, pinned groups and bookmark folders from the Mac")
@@ -35,7 +35,7 @@ import Testing
       bookmarks: [bookmark("bar"), bookmark("folder", children: [bookmark("inner"), bookmark("sub", children: [bookmark("leaf")])])],
       isDefault: true)
     let work = profile("work", pinned: ViewPinned(tiles: [], sections: []), bookmarks: [bookmark("work")], isDefault: false)
-    let view = SyncView(devices: [], profiles: [home, work], logins: [], loginsTruncated: false, search: nil, look: nil)
+    let view = SyncView(devices: [], profiles: [home, work], logins: [], loginsTruncated: false, search: nil, look: nil, spaceRules: nil)
 
     let state = ViewMapping.spaces(view: view, health: .ok(syncedAtMs: nil), currentSpace: nil)
     #expect(state.currentId == "home")

@@ -71,10 +71,13 @@ public final class WebTab: NSObject {
   private(set) var mediaFrame: WKFrameInfo?
   private var automaticPiPFrame: WKFrameInfo?
 
-  init(id: String, isPrivate: Bool, url: URL?, title: String, session: WebSession, isPeek: Bool = false) {
+  let profile: String?
+
+  init(id: String, isPrivate: Bool, url: URL?, title: String, session: WebSession, isPeek: Bool = false, profile: String? = nil) {
     state = PageState(tabID: id, isPrivate: isPrivate, url: url, title: title)
     pendingURL = url
     self.isPeek = isPeek
+    self.profile = profile
     self.session = session
     super.init()
     mediaProxy.receive = { [weak self] message in self?.receiveMedia(message) }
@@ -622,8 +625,8 @@ public final class WebTab: NSObject {
   private func ensureWebView() -> WKWebView? {
     if let webView { return webView }
     guard let session else { return nil }
-    let warm = session.takeWarmView(isPrivate: isPrivate)
-    let configuration = warm?.configuration ?? session.configuration(isPrivate: isPrivate)
+    let warm = session.takeWarmView(isPrivate: isPrivate, profile: profile)
+    let configuration = warm?.configuration ?? session.configuration(isPrivate: isPrivate, profile: profile)
     let controller = configuration.userContentController
     let world = WKContentWorld.world(name: PageScripts.mediaWorldName)
     controller.addUserScript(WKUserScript(source: PageScripts.mediaReporter, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: world))
@@ -1297,11 +1300,10 @@ extension WebTab: WKUIDelegate {
 
   public func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
     guard webView === self.webView, let url = elementInfo.linkURL, NavigationPolicy.isWebPage(url) else { return nil }
-    let isPrivate = isPrivate
     let dataStore = webView.configuration.websiteDataStore
     return UIContextMenuConfiguration(
       identifier: url as NSURL,
-      previewProvider: { LinkPreviewController(url: url, dataStore: dataStore, isPrivate: isPrivate) },
+      previewProvider: { LinkPreviewController(url: url, dataStore: dataStore) },
       actionProvider: { [weak self] suggested in self?.linkMenu(for: url, suggested: suggested) }
     )
   }

@@ -39,6 +39,50 @@ class BarFoldUxTest {
     }
 
     @Test
+    fun aPageWithItsOwnBottomBarStartsFoldedUntilThePillIsTapped() {
+        fun docked(collapses: Boolean = true, pillTapped: Boolean = false, failed: Boolean = false) =
+            browsingBarPresentation(collapses, MobileScrollDirection.UP, false, false, failed, pillTapped, atTop = true, docked = true)
+        assertEquals(BarPresentation.FOLDED, docked())
+        assertEquals(BarPresentation.EXPANDED, docked(pillTapped = true))
+        assertEquals(BarPresentation.EXPANDED, docked(collapses = false))
+        assertEquals(BarPresentation.EXPANDED, docked(failed = true))
+    }
+
+    @Test
+    fun pullingTheBarDownFoldsItAnywhereAndTheTapStillOpensIt() {
+        fun pulled(collapses: Boolean, pillTapped: Boolean = false) =
+            browsingBarPresentation(collapses, MobileScrollDirection.UP, false, false, false, pillTapped, atTop = true, pulledDown = true)
+        assertEquals(BarPresentation.FOLDED, pulled(collapses = true))
+        assertEquals(BarPresentation.FOLDED, pulled(collapses = false))
+        assertEquals(BarPresentation.EXPANDED, pulled(collapses = true, pillTapped = true))
+    }
+
+    @Test
+    fun aPullCountsOnlyInItsOwnDirectionAndLeavesSidewaysSwipesToTheTabs() {
+        fun pull(dx: Float, dy: Float, down: Boolean) = BarFoldMath.pull(dx, dy, down, slop = 8f, density = 1f)
+        assertEquals(BarPull.Undecided, pull(1f, 6f, down = true))
+        assertEquals(BarPull.Pulled, pull(4f, 20f, down = true))
+        assertEquals(BarPull.NotOurs, pull(4f, -20f, down = true))
+        assertEquals(BarPull.Pulled, pull(4f, -20f, down = false))
+        assertEquals(BarPull.NotOurs, pull(20f, 12f, down = true))
+        assertEquals(BarPull.Pulled, pull(16f, 14f, down = true))
+        assertEquals(true, BarFoldMath.held(1f, 2f, heldMs = 400L, slop = 8f))
+        assertEquals(false, BarFoldMath.held(1f, 12f, heldMs = 400L, slop = 8f))
+    }
+
+    @Test
+    fun scrollingABoxInAPageThatDoesNotScrollFoldsTheBar() {
+        assertEquals(false, pageEnded(0, canScrollDown = false))
+        assertEquals(true, pageEnded(900, canScrollDown = false))
+        val tracker = ScrollFoldTracker()
+        fun box(engine: MobileScrollDirection, nowMs: Long) =
+            tracker.sample(offsetDp = 0.0, atEnd = pageEnded(0, canScrollDown = false), engineDirection = engine, nowMs = nowMs)
+        box(MobileScrollDirection.UP, 100L)
+        assertEquals(MobileScrollDirection.DOWN, box(MobileScrollDirection.DOWN, 200L))
+        assertEquals(MobileScrollDirection.UP, box(MobileScrollDirection.UP, 300L))
+    }
+
+    @Test
     fun scrollFoldTrackerProjectsVelocityAndUnfoldsAtBottomAndReset() {
         val tracker = ScrollFoldTracker()
         assertEquals(MobileScrollDirection.UP, tracker.offer(offsetDp = 5.0, atEnd = false, nowMs = 100L))

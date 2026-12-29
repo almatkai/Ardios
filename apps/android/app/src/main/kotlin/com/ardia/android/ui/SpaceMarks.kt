@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.ardia.android.browse.Browser
 import com.ardia.android.spaces.BarProfile
 import com.ardia.android.spaces.BarSpace
+import com.ardia.android.spaces.SpaceRules
 import com.ardia.android.spaces.shownSpaces
 import com.ardia.android.theme.GlassInk
 import com.ardia.design.ArdiaSymbols
@@ -102,7 +103,7 @@ fun SpaceMark(space: BarSpace, dark: Boolean, size: Dp = 36.dp) {
         val icon = SpaceIcons.named(space.icon)
         if (icon != null) {
             Symbol(icon, size = size * 0.56f, tint = ink)
-        } else {
+        } else PickedIcon(space.icon, size * 0.72f, ink) {
             Text(initialOf(space.name), color = ink, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.44f).sp, lineHeight = (size.value * 0.5f).sp)
         }
     }
@@ -124,10 +125,12 @@ fun NoteSyncedSpaces(browser: Browser) {
     val loaded by sync.loaded.collectAsState()
     val state = syncStateOf(sync) ?: return
     val profiles = state.view?.profiles
-    LaunchedEffect(browser, loaded, state.isEnabled, profiles) {
+    val rules = state.view?.spaceRules
+    LaunchedEffect(browser, sync) { browser.spaces.tellProfile = sync::showPerson }
+    LaunchedEffect(browser, loaded, state.isEnabled, profiles, rules) {
         when {
-            state.isEnabled && profiles != null -> browser.spaces.noteSynced(profiles)
-            loaded && !state.isEnabled -> browser.spaces.noteSynced(emptyList())
+            state.isEnabled && profiles != null -> browser.noteSynced(profiles, rules?.let { SpaceRules(it.tabsFollow, it.lookFollows) } ?: SpaceRules())
+            loaded && !state.isEnabled -> browser.noteSynced(emptyList(), browser.spaces.book.value.rules)
         }
     }
 }

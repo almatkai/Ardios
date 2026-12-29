@@ -88,10 +88,16 @@ data class GlassPower(val lens: Boolean, val chroma: Boolean)
 @Composable
 fun rememberGlassPower(): GlassPower {
     val context = LocalContext.current
-    return remember(context) {
+    return remember(context) { DevicePower.of(context.applicationContext) }
+}
+
+private object DevicePower {
+    private var known: GlassPower? = null
+
+    fun of(context: Context): GlassPower = known ?: run {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
-        GlassPower(GlassSpec.lensOn(Build.VERSION.SDK_INT, manager.isLowRamDevice, memory.totalMem), GlassSpec.chromaOn(memory.totalMem))
+        GlassPower(GlassSpec.lensOn(Build.VERSION.SDK_INT, manager.isLowRamDevice, memory.totalMem), GlassSpec.chromaOn(memory.totalMem)).also { known = it }
     }
 }
 
@@ -272,8 +278,10 @@ private class GlassLens(private val shader: RuntimeShader, private val chroma: F
     }
 
     companion object {
+        private var shared: RuntimeShader? = null
+
         fun build(chroma: Boolean): GlassLens? =
-            runCatching { GlassLens(RuntimeShader(GLASS_AGSL), if (chroma) GlassSpec.CHROMA else 0f) }
+            runCatching { GlassLens(shared ?: RuntimeShader(GLASS_AGSL).also { shared = it }, if (chroma) GlassSpec.CHROMA else 0f) }
                 .onFailure { Log.w("ArdiaGlass", "glass shader unavailable", it) }
                 .getOrNull()
     }

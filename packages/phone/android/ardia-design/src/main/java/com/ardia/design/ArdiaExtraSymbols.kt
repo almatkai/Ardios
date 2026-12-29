@@ -2,6 +2,15 @@ package com.ardia.design
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
+val ArdiaSymbols.sidebarLeft: ImageVector get() = extraSidebarLeft
+val ArdiaSymbols.bookmark: ImageVector get() = extraBookmark
+
+private val extraBookmark by lazy {
+    symbol("bookmark") { stroke { svg("M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5V20l-6.5-4.5L5.5 20V6A1.5 1.5 0 0 1 7 4.5Z") } }
+}
+private val extraSidebarLeft by lazy {
+    symbol("sidebar.left") { stroke { roundRect(3f, 4.5f, 18f, 15f, 4f); line(9.5f, 4.5f, 9.5f, 19.5f) } }
+}
 internal val extraAirplane by lazy {
     symbol("airplane") {
         fill { svg("M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z") }
@@ -72,6 +81,7 @@ internal val extraEye by lazy {
 
 internal val extraSymbolsByName: Map<String, () -> ImageVector> = mapOf(
     "airplane" to { extraAirplane },
+    "sidebar.left" to { extraSidebarLeft },
     "key.fill" to { extraKeyFill },
     "gearshape.fill" to { extraGearshapeFill },
     "circle.lefthalf.filled" to { extraCircleLefthalfFilled },

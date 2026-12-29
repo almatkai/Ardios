@@ -9,6 +9,7 @@ public struct ShellFeatures {
   public var cover: (CoverRoute) -> AnyView
   public var onboarding: () -> AnyView
   public var miniPlayer: () -> AnyView
+  public var sidebar: () -> AnyView
 
   public init(
     start: @escaping () -> AnyView = { AnyView(PlaceholderStart()) },
@@ -18,7 +19,8 @@ public struct ShellFeatures {
     sheet: @escaping (SheetRoute) -> AnyView = { AnyView(PlaceholderSheet(route: $0)) },
     cover: @escaping (CoverRoute) -> AnyView = { AnyView(PlaceholderCover(route: $0)) },
     onboarding: @escaping () -> AnyView = { AnyView(PlaceholderOnboarding()) },
-    miniPlayer: @escaping () -> AnyView = { AnyView(EmptyView()) }
+    miniPlayer: @escaping () -> AnyView = { AnyView(EmptyView()) },
+    sidebar: @escaping () -> AnyView = { AnyView(EmptyView()) }
   ) {
     self.start = start
     self.browsing = browsing
@@ -28,6 +30,7 @@ public struct ShellFeatures {
     self.cover = cover
     self.onboarding = onboarding
     self.miniPlayer = miniPlayer
+    self.sidebar = sidebar
   }
 
   public static let placeholders = ShellFeatures()

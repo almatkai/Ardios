@@ -248,6 +248,7 @@ public final class DeckModel {
     let searching = isSearching
     return TabGroupLayout.arranged(shown.map(\.id), groups: snapshot.groups, atLastMember: layout == .stack).compactMap { slot in
       guard var tab = byID[slot.tabID] else { return nil }
+      if let name = app.tabNames.name(of: tab.id) { tab.title = name }
       tab.groupID = slot.group?.id
       tab.groupName = slot.group?.name
       if !searching, slot.group?.isCollapsed == true { return nil }

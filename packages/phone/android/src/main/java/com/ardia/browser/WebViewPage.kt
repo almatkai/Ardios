@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
@@ -202,6 +203,8 @@ internal class WebViewPage(
     private var footerClearanceDp = 0f
     private val mutableScrollRevision = MutableStateFlow(0L)
     override val scrollRevision: StateFlow<Long> = mutableScrollRevision
+    private val mutableDragRevision = MutableStateFlow(0L)
+    override val dragRevision: StateFlow<Long> = mutableDragRevision
     private var toneCopies = 0
     private var lastTouchY = 0f
     internal val answeredSignIns = HashSet<String>()
@@ -571,12 +574,24 @@ internal class WebViewPage(
             val (width, height) = snapshotSize(region, maxWidth)
             val nativeScale = (windowCopy || attempt > 0) && PageCapture.isVisible(web) &&
                 region.width().toLong() * region.height() <= MAX_VISIBLE_CAPTURE_PIXELS
+            val onGpu = nativeScale && attempt == 0 && PageCapture.gpuDraws && web.isHardwareAccelerated
+            if (onGpu) {
+                val fast = PageCapture.drawOnGpu(web, region, width, height)
+                if (fast != null) {
+                    if (!isSuspect(web, fast)) return@withContext Capture(fast, CaptureRoute.ViewDraw)
+                    fast.recycle()
+                }
+                if (webView !== web || !PageCapture.isDrawable(web)) return@withContext null
+            }
             val drawn = if (nativeScale) {
                 PageCapture.drawAtNativeScale(web, region, width, height)
             } else {
                 PageCapture.drawView(web, region, width, height)
             }
-            if (!isSuspect(web, drawn)) return@withContext Capture(drawn, CaptureRoute.ViewDraw)
+            if (!isSuspect(web, drawn)) {
+                if (onGpu) PageCapture.gpuDraws = false
+                return@withContext Capture(drawn, CaptureRoute.ViewDraw)
+            }
             drawn.recycle()
             if (attempt < DRAW_ATTEMPTS - 1) awaitPaintedFrame(web)
         }
@@ -782,12 +797,14 @@ internal class WebViewPage(
         web.setFindListener { ordinal, count, isDone ->
             if (findQuery.isNotEmpty()) mutableFind.value = FindResult(findQuery, if (count == 0) -1 else ordinal, count, isDone)
         }
+        val drags = DragCounter(ViewConfiguration.get(web.context).scaledTouchSlop.toFloat())
         web.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 lastTouchX = event.x
                 lastTouchY = event.y
                 pageTouched.value = true
                 scrollTracker.touched(event.rawY.toDouble())
+                drags.touched(event.rawY)
                 if (isNavigatingHistory) {
                     isNavigatingHistory = false
                     mainHandler.removeCallbacks(clearHistoryNavigationRunnable)
@@ -795,13 +812,17 @@ internal class WebViewPage(
                     scrollSource = ROOT_SCROLLER
                 }
             }
-            if (event.actionMasked == MotionEvent.ACTION_MOVE) scrollTracker.dragged(event.rawY.toDouble())
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                scrollTracker.dragged(event.rawY.toDouble())
+                if (drags.starts(event.rawY)) mutableDragRevision.value += 1
+            }
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                 if (pageTouched.value) {
                     touchReleasedAt = SystemClock.uptimeMillis()
                     pageTouched.value = false
                 }
                 scrollTracker.released()
+                drags.released()
             }
             false
         }
@@ -1000,7 +1021,7 @@ internal class WebViewPage(
         progressThrottle.reset()
         scrollTracker.reset()
         scrollSource = ROOT_SCROLLER
-        update { it.nextNavigation().copy(isLive = false, isLoading = false, progress = 0f, hasBottomBar = false, bottomBarColor = null) }
+        update { it.nextNavigation().copy(isLive = false, isLoading = false, progress = 0f, hasBottomBar = false, bottomBarColor = null, bottomBarSpan = 0f) }
     }
 
     private fun prepareAppNavigation(web: WebView, url: String) {
@@ -1144,6 +1165,7 @@ internal class WebViewPage(
                 backgroundColor = null,
                 hasBottomBar = false,
                 bottomBarColor = null,
+                bottomBarSpan = 0f,
                 scrollDirection = ScrollDirection.Up,
                 isScrolledToTop = true,
                 blockedRequests = blockedCount.get(),
@@ -1316,6 +1338,7 @@ internal class WebViewPage(
                 backgroundColor = null,
                 hasBottomBar = false,
                 bottomBarColor = null,
+                bottomBarSpan = 0f,
             )
         }
     }
@@ -1593,15 +1616,21 @@ internal class WebViewPage(
             fun text(key: String): String? = if (look.isNull(key)) null else look.optString(key).ifEmpty { null }
             val hasBottomBar = look.optBoolean("bottomBar", false)
             val bottomBarColor = PageColors.parseCss(text("bottomBarColor"))
+            val measuredSpan = if (look.isNull("bottomBarSpan")) null else look.optDouble("bottomBarSpan", 0.0).toFloat()
+            fun PageState.withBottomBar() = copy(
+                hasBottomBar = hasBottomBar,
+                bottomBarColor = bottomBarColor,
+                bottomBarSpan = if (hasBottomBar) measuredSpan ?: bottomBarSpan else 0f,
+            )
             if (!pageFinished) {
-                update { it.copy(hasBottomBar = hasBottomBar, bottomBarColor = bottomBarColor) }
+                update { it.withBottomBar() }
                 return@evaluateJavascript
             }
             val favicon = text("icon") ?: Uri.parse(url).buildUpon().encodedPath("/favicon.ico").encodedQuery(null).fragment(null).build().toString()
             val theme = PageColors.parseCss(text("theme"))
             val background = PageColors.parseCss(text("background"))
             reportsContent = look.optBoolean("content", false)
-            update { it.copy(faviconUrl = favicon, themeColor = theme, backgroundColor = background, hasBottomBar = hasBottomBar, bottomBarColor = bottomBarColor) }
+            update { it.copy(faviconUrl = favicon, themeColor = theme, backgroundColor = background).withBottomBar() }
         }
     }
 

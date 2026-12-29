@@ -50,6 +50,10 @@ errors, iOS 26 minimum, iPhone only.
     The occlusion probe ignores the safe area on purpose: inside it, an open Duo reports no status area (#14743).
     `BarStrip` lives there too: on the closed Duo the page, start and deck bars put their side buttons in the status
     strip, and only the deck goes back to one row while its keyboard is up, so no button rides up under the clock (#14744).
+  - `ArdiaSidebar`: the phone sidebar behind the page. Opening it shrinks the page into a card beside the pane.
+    `SidebarStage` (`ArdiaDesign/Screen`) is the only place that knows the frames, and `SidebarState`
+    (`ArdiaShell/Model`) holds the open share, the side and the width. It never shows on the Duo layouts, which have
+    their own sidebar. The sidebar button is in the page, start and deck bars; swiping the bar up still opens the deck.
   - `ArdiaSearch`: the search stage, field, rows and voice.
   - `ArdiaStart`, `ArdiaDeck`, `ArdiaLibrary`, `ArdiaPageMenu`, `ArdiaSettings`, `ArdiaOnboarding`: one screen each.
   - Feature modules depend only on `ArdiaDesign` and `ArdiaShell`. Only three more edges exist: `ArdiaBrowsing` and
@@ -200,8 +204,16 @@ Sync
 - A session keeps the folder it opened. When a cycle can't list it, `SyncCoordinator.reopenFolder` resolves the saved
   bookmark again and starts a new session only if that folder has the sync data. It never uses `change_folder`, which
   is for a different folder and resets what the phone knows about it (#15347).
-- Spaces belong to the Mac and are read-only on the phone. Bookmarks are add-only: the phone queues a SaveBookmark
+- Spaces belong to the Mac and are read-only on the phone, except for their favorites and pinned tabs, which the
+  sidebar adds, moves and removes through the sync session (`LiveSidePins`). With sync off they stay on the phone in
+  `PhonePins`. Tab names given in the sidebar stay on the phone, and the names of private tabs stay in memory. Bookmarks are add-only: the phone queues a SaveBookmark
   outbox item and never edits, moves or deletes.
+- A space holds one member per profile, as on the computer. `SpaceBook` and `SpaceLineup` keep the members, and
+  `LiveProfiles` switches them: the space stays, and only the member shown changes. Tabs and pinned tabs belong to a member, favorites to the
+  profile. Every profile except the default one has its own `WKWebsiteDataStore` (`WebProfiles`). The phone tells the
+  computer which profile a synced space shows with `showPerson`; members it made itself (`phone-space-`) stay on the
+  phone until the computer sends its own member for the same space and profile. A choice made on the computer waits
+  until the person leaves the page. Until there is a second profile or a synced space, `LiveDeckSource` reads the core's spaces.
 - Not in this pass: Google Drive transport and compaction on the phone.
 
 UI
@@ -407,6 +419,8 @@ always the replacement identity.
 - `TabGrouping` (`ArdiaShell/Contracts`): local tab groups and Tidy Tabs for the deck and the Duo sidebar, injected as
   `tabGrouping` and implemented by `DeckModel`. Groups live in the core (`tab_groups`, `tab_group_members`); private
   groups stay in memory, nothing syncs, and Tidy only files loose tabs into new groups or groups Tidy made earlier.
+- `SidePinStore` and `SidebarActions` (`ArdiaShell/Contracts`): the favorites and pinned tabs of a space, and closing a
+  tab with Undo. Injected as `sidePins` and `sidebarActions`, implemented by `LiveSidePins` and `DeckController`.
 - `PageMenuSource` (`ArdiaShell/Contracts`): the page menu's data, implemented by `LivePageMenuSource`. `refresh()`
   runs when the sheet opens and loads what facts can't read synchronously (Reading List membership).
 
@@ -423,6 +437,7 @@ These are read only when `ArdiaTestBuild` is YES (the Debug configuration). Rele
 - `-ArdiaDeck <steps>` (comma list: `many[:n]`, `one`, `two`, `empty`, `incognito[:n]`, `grid`, `spaces`, ...) and
   `-ArdiaLibrary <steps>` script the demo deck and library. Read `DeckDemoPlan.swift` and `LibraryDemo.swift` for the
   full list.
+- `-ArdiaSidebar YES` opens the sidebar. `-ArdiaPins` fills the demo's favorites and pinned tabs.
 - `-ArdiaPageURL <url>`, `-ArdiaFind <query>`, `-ArdiaPageOverlay <name>`, `-ArdiaBrowseDelay <0-60 s>` stage the
   browsing screen (`BrowsingLaunch.swift`).
 - `-ArdiaTracePageFrames` logs timing only for ordinary foreground pages. For chart stalls, launch with

@@ -15,6 +15,8 @@ use super::growth_invariants::{Node, bookmark_tree, enable_all_types, install_fa
 
 const PHONE: &str = "iphoneaaaaaaaaaaaaaaaaaaaa";
 const OTHER_PHONE: &str = "iphonebbbbbbbbbbbbbbbbbbbb";
+const PLACES_PHONE: &str = "iphoneccccccccccccccccccc1";
+const PICKING_PHONE: &str = "iphoneccccccccccccccccccc2";
 const MAC_TAB: &str = "https://mac-tab.example/";
 const MAC_SENT: &str = "https://mac-sent.example/";
 const MAC_HISTORY: &str = "https://mac-history.example/";
@@ -322,4 +324,104 @@ fn the_macs_rust_sync_applies_what_the_phone_wrote() {
         "pws: {:?}",
         logins.iter().map(|(o, u, _)| (o, u)).collect::<Vec<_>>()
     );
+}
+
+fn main_window(mac: &Node) -> ardia_state::WindowId {
+    mac.store
+        .snapshot()
+        .main_window_for(Some(&ProfileId::default_profile()))
+        .cloned()
+        .unwrap()
+}
+
+fn add_person(mac: &Node, name: &str) -> (ProfileId, String) {
+    let space = mac
+        .store
+        .dispatch(Action::CreatePerson { name: name.into() })
+        .unwrap()
+        .profile
+        .unwrap();
+    let state = mac.store.snapshot();
+    let person = ardia_state::people::person_of(&state, &space).unwrap().key;
+    (space, person)
+}
+
+fn link_of(mac: &Node, profile: &ProfileId) -> String {
+    mac.engine.doc.lock().profiles[profile.as_str()]
+        .sync_id
+        .clone()
+}
+
+#[test]
+fn the_phone_sees_which_profiles_a_space_holds_and_switches_it_on_the_mac() {
+    let (folder, mac) = paired_mac();
+    let home = ProfileId::default_profile();
+    let window = main_window(&mac);
+    let (max_space, max) = add_person(&mac, "Max");
+    let twin = mac
+        .store
+        .dispatch(Action::SetSpacePerson {
+            window: window.clone(),
+            space: home.clone(),
+            person: max,
+        })
+        .unwrap()
+        .profile
+        .unwrap();
+    mac_cycles(&mac, 3);
+    let mut phone = Phone::pair(&mac, folder.path(), PLACES_PHONE);
+    phone.cycle();
+    let view = phone.view();
+    let (home_id, twin_id, max_id) = (
+        link_of(&mac, &home),
+        link_of(&mac, &twin),
+        link_of(&mac, &max_space),
+    );
+    let seen = |id: &str| view.profiles.iter().find(|p| p.sync_id == id).unwrap();
+    assert_eq!(seen(&twin_id).space.as_deref(), Some(home_id.as_str()));
+    assert_eq!(seen(&twin_id).logins_owner, max_id);
+    assert_eq!(seen(&twin_id).person.as_ref().unwrap().name, "Max");
+    assert!(seen(&twin_id).is_front && !seen(&home_id).is_front);
+    assert_eq!(seen(&max_id).space, None);
+
+    phone.engine.show_person(&home_id, &home_id).unwrap();
+    phone.cycle();
+    mac_cycles(&mac, 2);
+    let state = mac.store.snapshot();
+    assert_eq!(ardia_state::people::front_of(&state, &twin), home);
+    assert_eq!(state.windows[&window].profile_id, home);
+    assert_eq!(state.profiles.len(), 3);
+    let view = phone.view();
+    assert!(
+        view.profiles
+            .iter()
+            .any(|p| p.sync_id == home_id && p.is_front)
+    );
+}
+
+#[test]
+fn a_profile_the_phone_picks_for_a_space_joins_that_space_on_the_mac() {
+    let (folder, mac) = paired_mac();
+    let home = ProfileId::default_profile();
+    let (max_space, max) = add_person(&mac, "Max");
+    mac_cycles(&mac, 2);
+    let mut phone = Phone::pair(&mac, folder.path(), PICKING_PHONE);
+    phone.cycle();
+    let (home_id, max_id) = (link_of(&mac, &home), link_of(&mac, &max_space));
+    phone.engine.show_person(&home_id, &max_id).unwrap();
+    phone.cycle();
+    mac_cycles(&mac, 3);
+    let state = mac.store.snapshot();
+    let front = ardia_state::people::front_of(&state, &home);
+    assert_ne!(front, home);
+    assert_eq!(state.profiles[&front].engine_profile(), max);
+    assert_eq!(ardia_state::people::members(&state, &home).len(), 2);
+    let view = phone.view();
+    let made = view
+        .profiles
+        .iter()
+        .find(|p| p.sync_id == link_of(&mac, &front))
+        .unwrap();
+    assert_eq!(made.space.as_deref(), Some(home_id.as_str()));
+    assert!(made.is_front);
 }

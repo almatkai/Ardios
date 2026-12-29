@@ -103,6 +103,32 @@ nonisolated public enum SkipLength: Int, CaseIterable, Hashable, Sendable, Ident
   }
 }
 
+nonisolated public enum SidebarSide: String, CaseIterable, Hashable, Sendable, Identifiable {
+  case left, right
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .left: String(localized: "Left")
+    case .right: String(localized: "Right")
+    }
+  }
+}
+
+nonisolated public enum SidebarLayout: String, CaseIterable, Hashable, Sendable, Identifiable {
+  case bottom, top
+
+  public var id: String { rawValue }
+
+  public var title: String {
+    switch self {
+    case .bottom: String(localized: "Near Your Thumb")
+    case .top: String(localized: "From the Top")
+    }
+  }
+}
+
 nonisolated public enum TabViewStyle: String, CaseIterable, Hashable, Sendable, Identifiable {
   case stack, grid
 

@@ -251,7 +251,6 @@ internal fun InterfaceStyleGroup(browser: Browser, choice: ThemeChoice, interfac
 
 @Composable
 private fun InterfaceSpecimen(id: String, label: String, choice: ThemeChoice, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val uiScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val dark = LocalAppDark.current
     val requested = choice.copy(material = id == "material")
@@ -260,6 +259,12 @@ private fun InterfaceSpecimen(id: String, label: String, choice: ThemeChoice, se
     val look = remember(requested, own, synced) { lookOf(requested, own, synced) }
     val scheme = if (requested.material) schemeFor(context, requested, dark) else classicScheme(accentOf(own, look, dark), look, dark)
     val accent = if (requested.material) scheme.primary else look.swatchColor
+    Specimen(label, selected, modifier, onClick) { StyleThumb(requested, scheme, swatch = accent) }
+}
+
+@Composable
+internal fun Specimen(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    val uiScheme = MaterialTheme.colorScheme
     Column(
         modifier.selectable(selected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -271,7 +276,7 @@ private fun InterfaceSpecimen(id: String, label: String, choice: ThemeChoice, se
                 .border(2.dp, if (selected) uiScheme.primary else Color.Transparent, Corners.field)
                 .padding(3.dp),
         ) {
-            StyleThumb(requested, scheme, swatch = accent)
+            picture()
         }
         Text(
             label,
@@ -470,12 +475,14 @@ internal fun SchemeGroup(browser: Browser, choice: ThemeChoice, offersSync: Bool
 }
 
 @Composable
-private fun ThemeSliderRow(
+internal fun ThemeSliderRow(
     title: String,
     value: Float,
     valueText: String,
     enabled: Boolean = true,
     ends: Pair<String, String>? = null,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
     onChange: (Float) -> Unit,
     onSettle: () -> Unit,
 ) {
@@ -490,6 +497,8 @@ private fun ThemeSliderRow(
             onValueChange = onChange,
             onValueChangeFinished = onSettle,
             enabled = enabled,
+            valueRange = valueRange,
+            steps = steps,
             modifier = Modifier.semantics { contentDescription = title; stateDescription = valueText },
         )
         if (ends != null) {

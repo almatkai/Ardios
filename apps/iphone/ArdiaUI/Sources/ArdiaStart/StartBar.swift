@@ -3,6 +3,7 @@ import ArdiaShell
 import SwiftUI
 
 struct StartBarActions {
+  var sidebar: () -> Void
   var leading: () -> Void
   var plus: () -> Void
   var menu: (StartPlusMenuItem) -> Void
@@ -12,6 +13,7 @@ struct StartBarActions {
 
 struct StartBar: View {
   let leading: StartLeading
+  let sidebarSymbol: String
   let plusWidth: CGFloat
   let gap: CGFloat
   let strip: BarStrip?
@@ -35,7 +37,7 @@ struct StartBar: View {
     let layout = AnyLayout.bar(strip: strip, gap: gap)
     GlassEffectContainer(spacing: GlassTokens.barMergeSpacing) {
       layout {
-        Button(leading.title, systemImage: leading.symbol, action: actions.leading)
+        Button("Sidebar", systemImage: sidebarSymbol, action: actions.sidebar)
           .fixedFont(.init(size: 16, weight: .medium))
           .dynamicTypeSize(.large)
           .frame(width: BarInsets.control, height: BarInsets.control)
@@ -44,7 +46,9 @@ struct StartBar: View {
           .accessibilityShowsLargeContentViewer()
           .materializedGlass(!searching, clarity.glass.interactive(), in: .circle, clarity: clarity)
           .contextMenu {
+            Button(leading.title, systemImage: leading.symbol, action: actions.leading)
             if spaces.count > 1 {
+              Divider()
               ForEach(spaces) { space in
                 let selected = space.id == currentSpaceID
                 Button {

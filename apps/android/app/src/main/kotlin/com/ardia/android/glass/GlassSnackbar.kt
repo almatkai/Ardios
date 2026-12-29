@@ -14,15 +14,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ardia.android.theme.MaterialType
 import com.ardia.design.Radius
 
 @Composable
-fun GlassNotices(state: SnackbarHostState, modifier: Modifier = Modifier) {
+fun GlassNotices(state: SnackbarHostState, modifier: Modifier = Modifier, inset: Dp = 16.dp) {
     SnackbarHost(state, modifier) { notice ->
         GlassTheme {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = inset), contentAlignment = Alignment.Center) {
                 Row(
                     Modifier.widthIn(max = 480.dp).glassPanel(Radius.panel, blur = 10.dp).heightIn(min = 48.dp).padding(start = 20.dp, end = if (notice.visuals.actionLabel == null) 20.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,

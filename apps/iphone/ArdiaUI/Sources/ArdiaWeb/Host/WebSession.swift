@@ -39,6 +39,7 @@ public final class WebSession {
   @ObservationIgnored public var hiddenElements: any HiddenElementStore = UnconnectedHiddenElementStore()
   @ObservationIgnored public var summarizer: (any PageSummarizing)?
   @ObservationIgnored public var sites: SiteStore?
+  @ObservationIgnored public var profileOf: (CoreTab) -> String? = { _ in nil }
   @ObservationIgnored public var configureWebView: ((WKWebView, Bool) -> Void)?
   @ObservationIgnored public var prepareNavigation: ((WKWebView, String?, Bool) -> Void)?
   @ObservationIgnored public var opensAppLinks: () -> Bool = { false }
@@ -148,14 +149,34 @@ public final class WebSession {
   }
 
   public func tab(for core: CoreTab) -> WebTab {
-    if let existing = tabs[core.id] { return existing }
+    let profile = core.isPrivate ? nil : profileOf(core)
+    if let existing = tabs[core.id] {
+      if existing.profile == profile || core.id == liveTabID { return existing }
+      existing.discard()
+    }
     let url = NavigationPolicy.pageLink(core.url)
-    let tab = WebTab(id: core.id, isPrivate: core.isPrivate, url: url, title: core.title, session: self)
+    let tab = WebTab(id: core.id, isPrivate: core.isPrivate, url: url, title: core.title, session: self, profile: profile)
     tabs[core.id] = tab
     return tab
   }
 
   public func existingTab(_ id: String) -> WebTab? { tabs[id] }
+
+  public func profilesChanged(in snapshot: CoreTabsSnapshot) {
+    var shown: CoreTab?
+    for core in snapshot.tabs where !core.isPrivate {
+      guard let tab = tabs[core.id], tab.profile != profileOf(core) else { continue }
+      if peek?.sourceID == core.id { closePeek() }
+      tab.discard()
+      tabs[core.id] = nil
+      if liveTabID == core.id {
+        liveTabID = nil
+        shown = core
+      }
+    }
+    guard let shown else { return }
+    if model?.shell.surface == .browsing { show(shown, owner: liveOwnerID) } else { revision &+= 1 }
+  }
 
   func adoptPeek(_ tab: WebTab, as id: String) {
     tab.becomeTab(id: id)
@@ -334,10 +355,10 @@ public final class WebSession {
     }
   }
 
-  func takeWarmView(isPrivate: Bool) -> WKWebView? {
+  func takeWarmView(isPrivate: Bool, profile: String?) -> WKWebView? {
     warming?.cancel()
     warming = nil
-    guard !isPrivate, let view = warmView else { return nil }
+    guard !isPrivate, profile == nil, let view = warmView else { return nil }
     warmView = nil
     return view
   }
@@ -350,9 +371,9 @@ public final class WebSession {
     for tab in tabs.values { tab.expandBar() }
   }
 
-  func configuration(isPrivate: Bool) -> WKWebViewConfiguration {
+  func configuration(isPrivate: Bool, profile: String? = nil) -> WKWebViewConfiguration {
     let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = isPrivate ? privateDataStore() : .default()
+    configuration.websiteDataStore = isPrivate ? privateDataStore() : WebProfiles.store(for: profile)
     configuration.userContentController = WKUserContentController()
     configuration.applicationNameForUserAgent = Self.applicationName
     configuration.defaultWebpagePreferences.preferredContentMode = .mobile

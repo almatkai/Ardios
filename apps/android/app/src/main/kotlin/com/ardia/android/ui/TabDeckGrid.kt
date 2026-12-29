@@ -158,13 +158,13 @@ internal fun TabGrid(
     groups: List<TabGroup>,
     groupNames: Map<String, String>,
     onNewGroup: (Tab) -> Unit,
+    selectedFrameRef: Array<DeckRect?>,
 ) {
     val canClose by rememberUpdatedState(!exiting)
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val focus = tabs.indexOfFirst { it.id == selectedId }.takeIf { it >= 0 } ?: tabs.lastIndex
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = g.rowStart(focus))
-    val selectedFrameRef = remember(selectedId, g) { arrayOfNulls<DeckRect>(1) }
     BackHandler(enabled = backEnabled) {
         browser.back { tab ->
             val frame = selectedFrameRef[0]
@@ -261,7 +261,7 @@ private fun GridTile(
     LaunchedEffect(tab.snapshotFile, pictureRevision) {
         picture = browser.pictures.load(tab.id, tab.snapshotFile) ?: picture
     }
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     val tone = parseTone(tab.themeColor)?.let { Color(it) }
     val floor = pageFloor(browser, tab) ?: scheme.surfaceContainerLow
     val corner = Corners.of(g.corner.dp)

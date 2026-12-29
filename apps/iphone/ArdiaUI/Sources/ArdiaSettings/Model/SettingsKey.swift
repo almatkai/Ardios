@@ -10,6 +10,9 @@ nonisolated public enum SettingsValue: Hashable, Sendable {
 nonisolated public enum SettingsKey: String, CaseIterable, Sendable {
   case autoArchiveInterval = "tabs.autoArchiveInterval"
   case deckGrid = "tabs.deckGrid"
+  case sidebarOnRight = "sidebar.onRight"
+  case sidebarAtBottom = "sidebar.atBottom"
+  case sidebarShare = "sidebar.share"
   case nightShade = "browsing.nightShade"
   case swipeNavigation = "browsing.swipeNavigation"
   case appLinks = "browsing.appLinks"
@@ -46,6 +49,9 @@ nonisolated public enum SettingsKey: String, CaseIterable, Sendable {
     switch self {
     case .autoArchiveInterval: .text(TabArchiveInterval.never.rawValue)
     case .deckGrid: .bool(false)
+    case .sidebarOnRight: .bool(false)
+    case .sidebarAtBottom: .bool(true)
+    case .sidebarShare: .number(52)
     case .nightShade: .text(NightShadeMode.disabled.rawValue)
     case .swipeNavigation: .text(SwipeNavigation.screenEdges.rawValue)
     case .appLinks: .text(AppLinks.app.rawValue)

@@ -108,6 +108,8 @@ enum class Counted(val wire: String) {
     SpacesCreated("spaces_created"),
     ProfilesCreated("profiles_created"),
     BarPanelsOpened("bar_panels_opened"),
+    PinsChanged("pins_changed"),
+    PinChangesFailed("pin_changes_failed"),
     AppIconsChanged("app_icons_changed"),
     AppIconChangesFailed("app_icon_changes_failed"),
     AppUpdateChecks("app_update_checks"),

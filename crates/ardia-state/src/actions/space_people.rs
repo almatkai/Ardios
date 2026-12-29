@@ -40,6 +40,71 @@ impl Tx<'_> {
         self.bring_member_front(&current, &target, Some(window))
     }
 
+    pub(super) fn show_space_person(
+        &mut self,
+        space: &ProfileId,
+        person: &str,
+    ) -> Result<(), ActionError> {
+        let key = people::space_key(self.s, space);
+        let main = |id: &&WindowId| {
+            self.s
+                .windows
+                .get(*id)
+                .is_some_and(|w| w.kind == WindowKind::Main)
+        };
+        let shows = |id: &&WindowId| {
+            self.s
+                .windows
+                .get(*id)
+                .is_some_and(|w| people::space_key(self.s, &w.profile_id) == key)
+        };
+        let window = self
+            .s
+            .focus_order
+            .iter()
+            .chain(self.s.window_order.iter())
+            .filter(main)
+            .find(shows)
+            .or_else(|| {
+                self.s
+                    .focus_order
+                    .iter()
+                    .chain(self.s.window_order.iter())
+                    .find(main)
+            })
+            .cloned()
+            .unwrap_or_else(|| WindowId::new(""));
+        self.set_space_person(&window, space, person)
+    }
+
+    pub(super) fn join_space(
+        &mut self,
+        profile: &ProfileId,
+        space: &ProfileId,
+    ) -> Result<(), ActionError> {
+        for id in [profile, space] {
+            if !self.s.profiles.contains_key(id) || id.is_incognito() {
+                return Err(ActionError::NoProfile(id.to_string()));
+            }
+        }
+        let key = people::space_key(self.s, space);
+        if people::space_key(self.s, profile) == key {
+            return Ok(());
+        }
+        let shown_elsewhere = people::members(self.s, space)
+            .iter()
+            .any(|member| self.s.profiles.get(member).is_some_and(|m| !m.space_hidden));
+        self.preserve_space_person(profile)?;
+        let profiles = Arc::make_mut(&mut self.s.profiles);
+        if let Some(joined) = profiles.get_mut(profile).map(Arc::make_mut) {
+            joined.space = (key != *profile).then_some(key);
+            joined.space_hidden = shown_elsewhere;
+        }
+        self.out.changes.note(Topics::PROFILES, false);
+        push_unique(&mut self.out.changes.profiles, profile);
+        Ok(())
+    }
+
     pub(super) fn create_person_in_space(
         &mut self,
         window: &WindowId,

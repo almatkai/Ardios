@@ -3,7 +3,6 @@ package com.ardia.android.ui
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,10 +39,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ardia.android.browse.Browser
 import com.ardia.android.browse.parseTone
@@ -55,6 +54,7 @@ import com.ardia.mobile.Tab
 import com.ardia.mobile.barGestureIntent
 import com.ardia.design.ArdiaSpring
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -252,6 +252,7 @@ class TabSwipeController(private val scope: CoroutineScope) {
     var settlingTab by mutableStateOf<Tab?>(null)
         private set
     var width by mutableFloatStateOf(0f)
+    var height by mutableFloatStateOf(0f)
     var currentTabId by mutableStateOf<String?>(null)
     var left by mutableStateOf<Tab?>(null)
     var right by mutableStateOf<Tab?>(null)
@@ -289,7 +290,7 @@ class TabSwipeController(private val scope: CoroutineScope) {
             val neighbour = if (side < 0) left else right
             neighbour?.let { onWarm?.invoke(it.id) }
         }
-        scope.launch { offset.snapTo(resolved) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(resolved) }
     }
 
     fun endDrag(
@@ -480,7 +481,7 @@ fun Modifier.tabSwipeGesture(
                                 BarGestureKind.DECK_PULL -> {
                                     change.consume()
                                     tracker.addPosition(change.uptimeMillis, change.position)
-                                    lifted = currentLift?.takeIf { it.begin() }
+                                    lifted = currentLift?.takeIf { it.begin() }?.also { it.drag(totalX, totalY) }
                                 }
                                 BarGestureKind.NONE -> active = false
                             }
@@ -504,6 +505,8 @@ fun TabSwipeCard(
     browser: Browser,
     tab: Tab,
     pictureRevision: Long,
+    window: () -> Float,
+    playerRoom: Dp,
     modifier: Modifier = Modifier,
     edgeShadowSide: Int = 0,
     edgeShadowAlpha: () -> Float = { 0f },
@@ -514,7 +517,7 @@ fun TabSwipeCard(
     LaunchedEffect(tab.id, tab.snapshotFile, pictureRevision) {
         picture = browser.pictures.load(tab.id, tab.snapshotFile) ?: picture
     }
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     val liveState = browser.pageOf(tab.id)?.state?.collectAsState()?.value
     val tone = (liveState?.themeColor ?: liveState?.backgroundColor ?: parseTone(tab.themeColor))?.let { Color(it) }
     Box(modifier.fillMaxSize()) {
@@ -536,12 +539,12 @@ fun TabSwipeCard(
                     .background(Brush.horizontalGradient(colors)),
             )
         }
-        Column(Modifier.fillMaxSize().background(scheme.surface)) {
+        Column(Modifier.fillMaxSize().background(pageFloor(browser, tab) ?: scheme.surface)) {
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tone ?: scheme.surface))
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val shown = picture
                 if (shown != null) {
-                    Image(bitmap = shown, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                    GlidingPagePicture(browser, tab, shown, window, playerRoom, { 1f }, Modifier.fillMaxSize())
                 } else {
                     TabFace(tab, title, tone)
                 }

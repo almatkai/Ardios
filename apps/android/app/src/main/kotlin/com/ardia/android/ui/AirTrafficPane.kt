@@ -102,7 +102,10 @@ fun AirTrafficPane(browser: Browser, onClose: () -> Unit) {
     val store = browser.airTraffic
     val rules by store.rules.collectAsState()
     val lineup by browser.spaces.lineup.collectAsState()
-    val spaceNames = remember(lineup) { lineup.spaces.associate { it.id to it.name.ifBlank { "Untitled Space" } } }
+    val spaceNames = remember(lineup, rules) {
+        val chosen = rules.mapNotNull { it.spaceId }
+        (lineup.line + lineup.spaces.filter { it.id in chosen }).distinctBy { it.id }.associate { it.id to it.name.ifBlank { "Untitled Space" } }
+    }
     var draft by remember { mutableStateOf<RuleDraft?>(null) }
     BackHandler { if (draft != null) draft = null else onClose() }
     val scheme = MaterialTheme.colorScheme

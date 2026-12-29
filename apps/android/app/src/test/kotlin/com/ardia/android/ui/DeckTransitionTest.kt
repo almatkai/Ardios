@@ -85,6 +85,8 @@ class DeckTransitionTest {
         controller.beginPull(DeckStage(tab("t1"), pose, 10f))
         val serial = requireNotNull(controller.active).serial
         assertTrue(controller.lifting)
+        assertFalse(controller.keepDeckVisible)
+        controller.showUnder()
         assertTrue(controller.keepDeckVisible)
         assertEquals("t1", controller.hiddenTabId)
         assertFalse(controller.land(serial + 1))
@@ -117,6 +119,7 @@ class DeckTransitionTest {
         val controller = DeckTransitionController()
         controller.beginPull(DeckStage(tab("t1"), pose, 10f))
         controller.finish(requireNotNull(controller.active).serial)
+        controller.showUnder()
         assertFalse(controller.isActive)
         assertFalse(controller.lifting)
         assertFalse(controller.keepDeckVisible)

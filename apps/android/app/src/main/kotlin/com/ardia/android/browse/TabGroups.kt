@@ -57,7 +57,7 @@ object TabGroupLayout {
             if (needle.isEmpty()) {
                 slot.group?.collapsed != true
             } else {
-                slot.tab.title.lowercase().contains(needle) || slot.tab.url.lowercase().contains(needle) ||
+                slot.tab.title.lowercase().contains(needle) || TabNames.nameOf(slot.tab)?.lowercase()?.contains(needle) == true || slot.tab.url.lowercase().contains(needle) ||
                     slot.group?.name?.lowercase()?.contains(needle) == true
             }
         }

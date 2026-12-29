@@ -247,4 +247,19 @@ class PageMotionTest {
         assertEquals(3.0, PageZoom.clamp(9.0), 0.0)
         assertEquals(0.5, PageZoom.clamp(0.1), 0.0)
     }
+
+    @Test
+    fun aDragIsCountedOnceAndOnlyWhenTheFingerReallyMoves() {
+        val drags = DragCounter(slop = 8f)
+        assertFalse(drags.starts(400f))
+        drags.touched(400f)
+        assertFalse(drags.starts(405f))
+        assertTrue(drags.starts(380f))
+        assertFalse(drags.starts(300f))
+        drags.released()
+        assertFalse(drags.starts(100f))
+        drags.touched(100f)
+        drags.released()
+        assertFalse(drags.starts(400f))
+    }
 }

@@ -2,6 +2,7 @@ import ArdiaCoreKit
 import ArdiaDesign
 import ArdiaSettings
 import ArdiaShell
+import ArdiaWeb
 import Foundation
 import Observation
 import UIKit
@@ -443,7 +444,7 @@ public final class LiveSettings: SettingsServices {
     if choice.cache { types.formUnion([WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache]) }
     if choice.cookies { types.formUnion(WKWebsiteDataStore.allWebsiteDataTypes().subtracting([WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache])) }
     if !types.isEmpty {
-      await WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: since ?? .distantPast)
+      await WebProfiles.removeData(ofTypes: types, modifiedSince: since ?? .distantPast)
     }
     if choice.cache { ok = await FaviconLoader.shared.forget() && ok }
     return ok

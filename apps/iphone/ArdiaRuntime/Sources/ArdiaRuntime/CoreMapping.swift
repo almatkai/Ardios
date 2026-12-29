@@ -97,7 +97,7 @@ nonisolated enum CoreMapping {
   }
 
   static func tab(_ tab: MobileTab) -> CoreTab {
-    CoreTab(id: tab.id, url: tab.url, title: tab.title, isPrivate: tab.isPrivate, spaceId: tab.spaceId, lastActiveMs: tab.lastActiveMs)
+    CoreTab(id: tab.id, url: tab.url, title: tab.title, isPrivate: tab.isPrivate, spaceId: tab.spaceId, lastActiveMs: tab.lastActiveMs, pinnedKey: tab.pinnedKey)
   }
 
   static func snapshot(_ snapshot: TabsSnapshot) -> CoreTabsSnapshot {

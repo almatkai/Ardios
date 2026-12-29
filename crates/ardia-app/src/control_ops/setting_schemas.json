@@ -1467,7 +1467,7 @@
   },
   "default": {},
   "writable": true,
-  "synced": true
+  "synced": false
  },
  {
   "key": "peopleFavoritesShared",

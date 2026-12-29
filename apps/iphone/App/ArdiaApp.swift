@@ -10,6 +10,7 @@ import ArdiaRuntime
 import ArdiaSearch
 import ArdiaSettings
 import ArdiaShell
+import ArdiaSidebar
 import ArdiaStart
 import ArdiaSystem
 import ArdiaWeb
@@ -23,6 +24,7 @@ struct ArdiaApp: App {
   @State private var deck: DeckController
   @State private var library: LibraryStore
   @State private var spaces: DeckSpaceDirectory
+  @State private var demoPins: any SidePinStore
   @Environment(\.scenePhase) private var scenePhase
   private let launch: LaunchOptions
   private let systemScreen: AnyView?
@@ -63,6 +65,7 @@ struct ArdiaApp: App {
     if let live {
       settings = live.settings
       model.isSyncEnabled = { [weak sync = live.sync] in sync?.isEnabled ?? false }
+      model.saveBookmark = { [weak source = live.pageMenu] url, title in await source?.saveBookmark(url: url, title: title) ?? .failed }
       model.fetchArchivedTab = { [weak source = live.deckSource] id in await source?.fetchClosed(id: id) }
       model.restoreArchivedTab = { [weak source = live.deckSource] id, selecting in source?.restoreClosed(id: id, selecting: selecting) ?? false }
     } else {
@@ -118,6 +121,10 @@ struct ArdiaApp: App {
     _deck = State(initialValue: deck)
     _library = State(initialValue: library)
     _spaces = State(initialValue: DeckSpaceDirectory(deck: deck))
+    _demoPins = State(initialValue: SidebarDemo.pins(shown: launch.demo && arguments.contains("-ArdiaPins")))
+    let settings = settings
+    model.sidebar.saveShare = { settings.set(.sidebarShare, to: .number((Double($0) * 100).rounded())) }
+    if launch.sidebar { model.sidebar.open() }
   }
 
   private var mediaPreferences: MediaPreferences {
@@ -169,6 +176,9 @@ struct ArdiaApp: App {
             .environment(\.spaceDirectory, spaces)
             .environment(\.tabCleanup, deck.deck)
             .environment(\.tabGrouping, deck.deck)
+            .environment(\.sidePins, live?.pins ?? demoPins)
+            .environment(\.profileDirectory, live?.profiles)
+            .environment(\.sidebarActions, deck)
             .environment(\.duoPageEdge, duoPageEdge)
             .readsScreenLayout(forced: BuildFlags.isTestBuild ? DuoCanvas.mode(defaults: .standard) : nil)
             .modifier(VisibleTabEntity(model: model))
@@ -195,6 +205,9 @@ struct ArdiaApp: App {
       }
       .onChange(of: scenePhase, initial: true) { _, phase in live?.scenePhaseChanged(phase) }
       .onChange(of: settings.bool(.deckGrid), initial: true) { _, grid in deck.deck.layout = grid ? .grid : .stack }
+      .onChange(of: settings.bool(.sidebarOnRight), initial: true) { _, right in model.sidebar.onRight = right }
+      .onChange(of: settings.bool(.sidebarAtBottom), initial: true) { _, bottom in model.sidebar.fromBottom = bottom }
+      .onChange(of: settings.number(.sidebarShare), initial: true) { _, share in model.sidebar.savedShare = share / 100 }
       .onChange(of: mediaPreferences, initial: true) { _, preferences in WebSession.shared.mediaPreferences = preferences }
       .onChange(of: swipeNavigation, initial: true) { _, mode in WebSession.shared.swipeNavigation = mode }
       .onChange(of: settings.bool(.collapseBottomBar)) { _, _ in WebSession.shared.expandBars() }
@@ -210,6 +223,18 @@ private struct LiveStart: View {
   var body: some View {
     let commands = BrowserKeyCommands(controller: deck)
     StartRoot(reopenClosedTab: commands.isEnabled(.reopenClosedTab) ? { commands.perform(.reopenClosedTab) } : nil)
+  }
+}
+
+private struct PhoneSidebar: View {
+  @Environment(\.screenLayout) private var layout
+  @Environment(AppModel.self) private var model
+
+  var body: some View {
+    if !layout.isDuo {
+      SidebarRoot()
+        .onDisappear { model.sidebar.closeAtOnce() }
+    }
   }
 }
 
@@ -236,6 +261,7 @@ extension ShellFeatures {
       }
     },
     onboarding: { AnyView(OnboardingRoot()) },
-    miniPlayer: { AnyView(MiniPlayerLayer()) }
+    miniPlayer: { AnyView(MiniPlayerLayer()) },
+    sidebar: { AnyView(PhoneSidebar()) }
   )
 }

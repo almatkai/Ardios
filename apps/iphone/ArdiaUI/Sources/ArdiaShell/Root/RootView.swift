@@ -33,11 +33,16 @@ public struct RootView: View {
   public var body: some View {
     ZStack {
       if !model.shell.isOnboarding {
+        features.sidebar()
+          .zIndex(-1)
         surface
+          .allowsHitTesting(!model.sidebar.isShown)
+          .accessibilityHidden(model.sidebar.isOpen)
           .zIndex(0)
       }
       if !model.shell.isOnboarding {
         features.miniPlayer()
+          .modifier(SidebarFade())
           .zIndex(0.5)
       }
       if model.shell.search != nil && !model.shell.isOnboarding {
@@ -148,6 +153,7 @@ public struct RootView: View {
       }
       if current == .deck || layered {
         features.deck()
+          .opacity(Double(1 - model.sidebar.share))
           .transition(.opacity)
       }
       if current == .browsing || layered {
@@ -160,14 +166,17 @@ public struct RootView: View {
 
   private var toastLayer: some View {
     GeometryReader { proxy in
+      let card = model.sidebar.isOpen ? model.sidebar.stage?.card : nil
       ToastHost(
         center: model.toasts,
-        anchor: model.toastAnchor,
-        miniPlayerShowing: model.isMiniPlayerShowing,
-        keyboardHeight: max(proxy.safeAreaInsets.bottom - container.insets.bottom, 0),
-        screen: container.screen,
-        safeArea: container.insets
+        anchor: card == nil ? model.toastAnchor : .none,
+        miniPlayerShowing: card == nil && model.isMiniPlayerShowing,
+        keyboardHeight: card == nil ? max(proxy.safeAreaInsets.bottom - container.insets.bottom, 0) : 0,
+        screen: card?.size ?? container.screen,
+        safeArea: card == nil ? container.insets : EdgeInsets()
       )
+      .frame(width: card?.width, height: card?.height)
+      .offset(x: card?.minX ?? 0, y: card?.minY ?? 0)
       .ignoresSafeArea()
     }
     .background {

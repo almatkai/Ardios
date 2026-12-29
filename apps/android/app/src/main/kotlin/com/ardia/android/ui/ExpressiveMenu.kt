@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -52,10 +53,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -88,6 +91,11 @@ internal class MenuItems {
         groups.last().add { MenuLine(text, onClick, leadingIcon, enabled, selected) }
     }
 
+    fun heading(name: String, note: String) {
+        if (groups.isEmpty()) nextGroup()
+        groups.last().add { MenuHeading(name, note) }
+    }
+
     @Composable
     fun Content() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(MenuSize.pad)) {
@@ -110,6 +118,15 @@ private object MenuSize {
     val edge = 8.dp
     val seed = 48.dp
     val smallAnchor = 120.dp
+}
+
+@Composable
+private fun MenuHeading(name: String, note: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialType.titleMedium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(note, style = MaterialType.bodyMedium, color = scheme.onSurfaceVariant)
+    }
 }
 
 @Composable

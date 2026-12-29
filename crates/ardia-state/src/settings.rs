@@ -504,7 +504,7 @@ settings! {
     adaptive_dark_mode: "adaptiveDarkMode" => bool = false, any, true;
     passkey_sign_in_browser: "passkeySignInBrowser" => String = "auto".to_owned(), any, false;
     adaptive_dark_mode_sites: "adaptiveDarkModeSites" => IndexMap<String, bool> = IndexMap::new(), any, true;
-    people: "people" => IndexMap<String, crate::people::PersonMeta> = IndexMap::new(), any, true;
+    people: "people" => IndexMap<String, crate::people::PersonMeta> = IndexMap::new(), any, false;
     people_favorites_shared: "peopleFavoritesShared" => bool = false, any, false;
     space_tabs_follow_profile: "spaceTabsFollowProfile" => bool = false, any, true;
     space_look_follows_profile: "spaceLookFollowsProfile" => bool = true, any, true;

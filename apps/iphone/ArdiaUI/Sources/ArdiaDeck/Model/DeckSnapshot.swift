@@ -5,6 +5,7 @@ nonisolated public struct DeckSnapshot: Hashable, Sendable {
   public var stack: [String]
   public var selectedId: String?
   public var spaces: [DeckSpace]
+  public var members: [String]
   public var currentSpaceId: String?
   public var defaultSpaceId: String?
   public var canReopen: Bool
@@ -18,6 +19,7 @@ nonisolated public struct DeckSnapshot: Hashable, Sendable {
     stack: [String] = [],
     selectedId: String? = nil,
     spaces: [DeckSpace] = [],
+    members: [String]? = nil,
     currentSpaceId: String? = nil,
     defaultSpaceId: String? = nil,
     canReopen: Bool = false,
@@ -30,6 +32,7 @@ nonisolated public struct DeckSnapshot: Hashable, Sendable {
     self.stack = stack
     self.selectedId = selectedId
     self.spaces = spaces
+    self.members = members ?? spaces.map(\.id)
     self.currentSpaceId = currentSpaceId
     self.defaultSpaceId = defaultSpaceId
     self.canReopen = canReopen
@@ -73,8 +76,8 @@ nonisolated public struct DeckSnapshot: Hashable, Sendable {
   public var privateCount: Int { tabs.count(where: \.isPrivate) }
 
   public func spaceScope(core: [CoreTab]) -> SpaceScope {
-    guard spaces.count > 1, let current = currentSpace?.id else { return .unsplit }
-    let known = spaces.map(\.id)
+    guard members.count > 1, let current = currentSpace?.id else { return .unsplit }
+    let known = members
     let byID = Dictionary(core.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let plain = SpaceScope(current: current, defaultId: defaultSpaceId ?? spaces.first?.id, known: known)
     var assigned: [String: String] = [:]
