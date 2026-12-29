@@ -3,11 +3,16 @@ package com.ardia.android.browse
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.os.SystemClock
 import android.util.Log
 import com.ardia.android.core.CoreStore
 import com.ardia.android.spaces.BarProfile
 import com.ardia.android.spaces.BarSpace
+import com.ardia.android.spaces.PagePin
+import com.ardia.android.spaces.PhonePins
 import com.ardia.android.spaces.SpaceKeeper
+import com.ardia.android.spaces.SpaceRules
+import com.ardia.android.spaces.SyncedSpace
 import com.ardia.android.filtering.AndroidBlocking
 import com.ardia.android.media.NowPlaying
 import com.ardia.android.media.carryEngineMediaSettings
@@ -17,6 +22,7 @@ import com.ardia.android.reading.Reading
 import com.ardia.android.telemetry.Counted
 import com.ardia.android.telemetry.CountedOutcomes
 import com.ardia.android.telemetry.NativeTelemetry
+import com.ardia.android.ui.Incognito
 import com.ardia.browser.DevelopmentWebViewEngine
 import com.ardia.browser.FullscreenVideo
 import com.ardia.browser.Page
@@ -42,6 +48,8 @@ import com.ardia.mobile.TabPatch
 import com.ardia.mobile.TabsSnapshot
 import com.ardia.mobile.Transition
 import com.ardia.mobile.UrlSource
+import com.ardia.mobile.ViewPinnedSection
+import com.ardia.mobile.ViewProfile
 import com.ardia.mobile.validateExternalUrl
 import com.ardia.phone.NativePictureInPicture
 import java.lang.ref.WeakReference
@@ -123,6 +131,9 @@ class Browser(
     private val noticeFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val notices = noticeFlow.asSharedFlow()
 
+    private val undoableFlow = MutableSharedFlow<ClosedTab>(extraBufferCapacity = 8)
+    val undoable = undoableFlow.asSharedFlow()
+
     private val externalFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val externalLinks = externalFlow.asSharedFlow()
 
@@ -137,6 +148,8 @@ class Browser(
     val airTraffic: AirTrafficStore = AirTrafficStore.live(context)
 
     val spaces: SpaceKeeper = SpaceKeeper.live(context, store)
+
+    val phonePins: PhonePins = PhonePins.live(context)
 
     private val barCollapsedState = MutableStateFlow(false)
     val barCollapsed: StateFlow<Boolean> = barCollapsedState.asStateFlow()
@@ -274,6 +287,10 @@ class Browser(
         }
         engine.keptProfiles = spaces::keptWebProfiles
         spaces.start()
+        scope.launch {
+            combine(spaces.awaited, surfaceState, incognito) { asked, surface, privately -> asked.takeIf { surface != Surface.Browsing && !privately } }.collect { it?.let(::followOtherDevice) }
+        }
+        TabNames.open(context, store.snapshot.value.open.mapTo(HashSet()) { it.id })
         store.apply(TabAction.RunAutoArchive(archiveInterval(), emptyList()))
         val selected = store.snapshot.value.selected()
         if (selected != null) {
@@ -524,7 +541,7 @@ class Browser(
 
     fun openFromApp(url: String) {
         val route = airTraffic.route(url)
-        val spaceId = (route as? AirTrafficRoute.Space)?.spaceId?.takeIf(spaces::enter)
+        val spaceId = (route as? AirTrafficRoute.Space)?.spaceId?.let(spaces::frontAt)?.takeIf(spaces::enter)
         val id = openTab(url, TabOrigin.SHARE, isPrivate = route == AirTrafficRoute.Incognito, spaceId = spaceId)
         openedFromApp = id
     }
@@ -539,7 +556,7 @@ class Browser(
         expandGroupOf(store.snapshot.value.selectedId)
     }
 
-    fun goToSpace(id: String): Tab? {
+    fun goToSpace(id: String, landing: String? = null): Tab? {
         if (onDeck) {
             turnDeckTo(id)
             return null
@@ -550,10 +567,83 @@ class Browser(
         setIncognito(false)
         frozenSwipeState.value = null
         val snapshot = store.snapshot.value
-        val next = snapshot.selected()?.takeUnless { it.isPrivate } ?: visibleTabs(false).lastOrNull()
+        val next = landing?.let(::tab) ?: snapshot.selected()?.takeUnless { it.isPrivate } ?: visibleTabs(false).lastOrNull()
         if (next != null) showTab(next.id) else showStart()
         if (leaving != null) scope.launch { saveState(leaving) }
         return next
+    }
+
+    fun showProfile(place: BarSpace, profileId: String): Tab? {
+        val target = spaces.memberFor(place, profileId)
+        val twin = swapTabs(place, target)
+        spaces.tell(target)
+        if (surfaceState.value == Surface.Start && !incognito.value) {
+            spaces.enter(target.id)
+            return null
+        }
+        return goToSpace(target.id, landing = twin)
+    }
+
+    private fun swapTabs(from: BarSpace, to: BarSpace): String? {
+        if (from.id == to.id) return null
+        val follows = spaces.book.value.rules.tabsFollow
+        if (follows || lineOf(to).isEmpty() && pinnedPages(to).isEmpty()) return followTabs(from, to)
+        return null
+    }
+
+    private fun pinnedPages(space: BarSpace): List<PagePin> {
+        val synced = syncedProfiles.firstOrNull { it.syncId == space.id }?.pinned?.sections.orEmpty()
+        return synced.flatMap(::pagesIn) + phonePins.pinnedIn(space.id).map { PagePin(it.title, it.url, it.icon) }
+    }
+
+    private fun pagesIn(section: ViewPinnedSection): List<PagePin> = when (section) {
+        is ViewPinnedSection.Tab -> listOf(PagePin(section.v1.title, section.v1.url, section.v1.icon))
+        is ViewPinnedSection.Group -> section.v1.items.flatMap(::pagesIn)
+    }
+
+    private fun followTabs(from: BarSpace, to: BarSpace): String? {
+        if (to.onPhone) phonePins.follow(to.id, pinnedPages(from).distinctBy { it.url })
+        val pinKeys = phonePins.pinnedIn(to.id).associate { it.url to it.key }
+        val source = lineOf(from)
+        val own = lineOf(to).toMutableList()
+        val twins = LinkedHashMap<String, String>()
+        source.forEach { tab ->
+            val match = own.firstOrNull { it.url == tab.url }?.also(own::remove)?.id
+            val request = newTabRequest(tab.url, tab.title, TabOrigin.LINK, isPrivate = false, select = false, after = twins.values.lastOrNull(), spaceId = to.id, store.snapshot.value)
+            val twin = match ?: store.apply(TabAction.Open(request.copy(pinnedKey = tab.pinnedKey?.let { pinKeys[tab.url] })))?.opened?.id ?: return@forEach
+            twins[tab.id] = twin
+            if (match == null) TabNames.nameOf(tab)?.let { name -> tab(twin)?.let { TabNames.rename(it, name) } }
+            if (match == null && tab.faviconUrl != null) {
+                store.apply(TabAction.Update(twin, TabPatch(url = null, title = null, faviconUrl = tab.faviconUrl, themeColor = null, snapshotFile = null, pinnedKey = null)))
+            }
+        }
+        own.forEach { closeTab(it.id) }
+        val grouped = store.groups.value.flatMapTo(HashSet()) { it.tabIds }
+        TabGroupLayout.scoped(store.groups.value, source.map { it.id }).forEach { group ->
+            val fresh = group.tabIds.mapNotNull(twins::get).filter { it !in grouped }
+            if (fresh.isNotEmpty()) createTabGroup(group.name, fresh)
+        }
+        return twins[store.snapshot.value.selectedId]
+    }
+
+    private var syncedProfiles: List<ViewProfile> = emptyList()
+
+    fun noteSynced(profiles: List<ViewProfile>, rules: SpaceRules) {
+        syncedProfiles = profiles
+        fun webProfiles() = store.snapshot.value.open.filter { !it.isPrivate }.associate { it.id to webProfile(it) }
+        val before = webProfiles()
+        phonePins.join(spaces.noteSynced(profiles.map(SyncedSpace::of), rules))
+        val moved = webProfiles().filter { (id, profile) -> profile != before[id] }.keys.filter { engine.existing(it) != null }
+        val shown = shownPageState.value?.id
+        moved.forEach(::forgetPage)
+        if (shown in moved && shown != null && surfaceState.value == Surface.Browsing) showTab(shown)
+    }
+
+    private fun followOtherDevice(id: String) {
+        val from = spaces.current
+        val target = spaces.lineup.value.space(id) ?: return
+        swapTabs(from, target)
+        spaces.enter(target.id)
     }
 
     fun goIncognito(): Tab? {
@@ -571,16 +661,23 @@ class Browser(
     }
 
     fun deleteProfile(profile: BarProfile) {
-        val leaving = !incognito.value && spaces.current.profileId == profile.id
-        val closed = spaces.deleteProfile(profile)
-        closed.forEach { forgetPage(it); pictures.forget(it) }
+        if (!spaces.canDelete(profile)) return
+        leaveSpaces(profile.spaces) { spaces.deleteProfile(profile) }
         engine.eraseProfile(profile.id)
-        if (leaving) goToSpace(spaces.current.id)
     }
 
     fun deleteSpace(space: BarSpace) {
-        val leaving = !incognito.value && spaces.current.id == space.id
-        spaces.deleteSpace(space)
+        if (!spaces.canDelete(space)) return
+        leaveSpaces(spaces.lineup.value.membersOf(space.place)) { spaces.deleteSpace(space) }
+    }
+
+    private fun leaveSpaces(going: List<BarSpace>, delete: () -> List<String>) {
+        val gone = going.mapTo(HashSet()) { it.id }
+        val leaving = !incognito.value && spaces.current.id in gone
+        val closed = delete()
+        val left = spaces.lineup.value.spaces
+        phonePins.dropSpaces(gone, going.mapNotNull { one -> left.firstOrNull { it.profileId == one.profileId }?.let { one.id to it.id } }.toMap())
+        closed.forEach { forgetPage(it); pictures.forget(it) }
         if (leaving) goToSpace(spaces.current.id)
     }
 
@@ -603,6 +700,13 @@ class Browser(
         }
     }
 
+    fun closeTabUndoably(id: String) {
+        val isPrivate = tab(id)?.isPrivate != false
+        val wasSelected = store.snapshot.value.selectedId == id
+        closeTab(id)
+        if (!isPrivate) undoableFlow.tryEmit(ClosedTab(id, wasSelected))
+    }
+
     fun closeAll() {
         val privately = incognito.value
         val ids = visibleTabs(privately).map { it.id }
@@ -615,6 +719,7 @@ class Browser(
     }
 
     private fun clearPrivateSession() {
+        TabNames.forgetPrivate()
         clearPrivateSessionState(downloads.prompts, NightShadeController.of(store))
         com.ardia.android.ui.FaviconCache.privateBrowsingEnded()
         reading.privateBrowsingEnded()
@@ -665,6 +770,13 @@ class Browser(
         return SwipeLine.frozen(live, frozenSwipeState.value) { it.id }
     }
 
+    fun lineOf(space: BarSpace): List<Tab> {
+        val lineup = spaces.lineup.value
+        val snapshot = store.snapshot.value
+        val own = if (space.id == Incognito.ID) snapshot.privates else snapshot.open.filter { !it.isPrivate && lineup.holding(it.spaceId).id == space.id }
+        return SwipeLine.inPlace(own, store.groups.value)
+    }
+
     fun warmTab(id: String) {
         if (engine.existing(id)?.state?.value?.isLive == true || !warming.add(id)) return
         val tab = tab(id) ?: run {
@@ -689,6 +801,17 @@ class Browser(
                 warming.remove(id)
             }
         }
+    }
+
+    fun readySpace(id: String, page: Boolean) {
+        val lineup = spaces.lineup.value
+        val next = store.snapshot.value.open.filter { !it.isPrivate && lineup.holding(it.spaceId).id == id }.maxByOrNull { it.lastActiveMs } ?: return
+        scope.launch { pictures.load(next.id, next.snapshotFile) }
+        if (page) warmTab(next.id)
+    }
+
+    fun readyProfile(place: BarSpace, profileId: String, page: Boolean) {
+        spaces.lineup.value.memberFor(place.place, profileId)?.let { readySpace(it.id, page) }
     }
 
     fun step(delta: Int) {
@@ -828,10 +951,16 @@ class Browser(
         noticeFlow.tryEmit(text)
     }
 
-    fun addBookmark(tab: Tab) {
+    fun changePins(change: suspend () -> Boolean) {
+        scope.launch { if (!change()) notice("Couldn’t change your pinned tabs") }
+    }
+
+    fun addBookmark(tab: Tab) = addBookmark(tab.url, tab.title, tab.spaceId)
+
+    fun addBookmark(url: String, title: String, spaceId: String?) {
         scope.launch {
             try {
-                val added = store.bookmarks.add(tab.url, tab.title.ifBlank { tab.url }, tab.spaceId)
+                val added = store.bookmarks.add(url, title.ifBlank { url }, spaceId)
                 val delivered = (added.report?.delivered ?: 0u) > 0u
                 notice(if (delivered) "Added to Bookmarks" else "Saved for your Mac’s Bookmarks. It’s added when Sync is on.")
             } catch (error: CoreException) {
@@ -881,6 +1010,7 @@ class Browser(
         reading.closeSummary()
         val ids = (store.snapshot.value.open + store.snapshot.value.privates).map { it.id }
         val tabsGone = store.apply(TabAction.ForgetAll) != null
+        TabNames.forgetAll()
         ids.forEach { forgetPage(it); pictures.forget(it) }
         surfaceState.value = Surface.Start
         searchState.value = null
@@ -905,14 +1035,37 @@ class Browser(
 
     fun pictureShownTab(): Job? = shownPageState.value?.takeUnless { onDeck }?.let(::capture)
 
+    private val capturing = mutableMapOf<String, Job>()
+    private var readied: ReadyPicture? = null
+
+    private class ReadyPicture(val id: String, val scroll: Long, val at: Long, val job: Job)
+
+    fun readyPicture() {
+        if (surfaceState.value != Surface.Browsing) return
+        val page = shownPageState.value ?: return
+        val job = pictureShownTab() ?: return
+        readied = ReadyPicture(page.id, page.scrollRevision.value, SystemClock.uptimeMillis(), job)
+    }
+
+    private fun readied(page: Page): Job? = readied?.takeIf {
+        it.id == page.id && it.scroll == page.scrollRevision.value && SystemClock.uptimeMillis() - it.at < READY_PICTURE_MS && !it.job.isCancelled
+    }?.job
+
     private fun capture(page: Page): Job {
         val id = page.id
+        capturing[id]?.takeIf { it.isActive }?.let { return it }
+        readied(page)?.let { return it }
         return scope.launch {
             val started = pictures.imageGeneration
             val width = TabPictures.captureWidth(page.view.value)
             val shot = runCatching { page.snapshot(width, true) }.getOrNull() ?: return@launch
             val file = pictures.save(id, shot.bitmap, started) ?: return@launch
             if (tab(id)?.snapshotFile != file) patch(id, TabPatch(url = null, title = null, faviconUrl = null, themeColor = null, snapshotFile = file, pinnedKey = null))
+        }.also { job ->
+            if (job.isActive) {
+                capturing[id] = job
+                job.invokeOnCompletion { scope.launch { capturing.remove(id, job) } }
+            }
         }
     }
 
@@ -978,6 +1131,10 @@ class Browser(
         if (icon == last?.faviconUrl && color == last?.themeColor) return
         val patch = TabPatch(url = null, title = null, faviconUrl = icon, themeColor = color, snapshotFile = null, pinnedKey = null)
         if ((icon == null && color == null) || patch(id, patch)) patched[id] = patch
+    }
+
+    fun tieToPin(id: String, key: String) {
+        patch(id, TabPatch(url = null, title = null, faviconUrl = null, themeColor = null, snapshotFile = null, pinnedKey = key))
     }
 
     private fun patch(id: String, patch: TabPatch): Boolean {
@@ -1155,6 +1312,7 @@ class Browser(
 
     companion object {
         private const val TAG = "ArdiaBrowser"
+        private const val READY_PICTURE_MS = 3_000L
     }
 }
 

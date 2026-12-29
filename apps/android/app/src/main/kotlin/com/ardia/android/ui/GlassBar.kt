@@ -83,10 +83,15 @@ import com.ardia.design.ArdiaSymbols
 import com.ardia.design.Corners
 import com.ardia.design.LocalReduceMotion
 import com.ardia.design.Radius
+import com.ardia.design.sidebarLeft
 import com.ardia.mobile.Tab
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val NEIGHBOURS_AFTER_MS = 400L
 
 object GlassBarSize {
     val gap = 7.dp
@@ -108,13 +113,13 @@ object GlassBarWords {
 
     fun tabCount(count: Int): String = if (count == 1) "1 tab" else "$count tabs"
 
-    fun spaceCount(count: Int): String = if (count == 1) "1 space" else "$count spaces"
+    const val SPACES = "Spaces"
 }
 
 @Composable
 fun glassDark(): Boolean = (LocalBarLook.current.scheme ?: MaterialTheme.colorScheme).surface.luminance() < 0.5f
 
-data class BarPlaceNow(val profiles: List<BarProfile>, val profile: BarProfile, val space: BarSpace)
+data class BarPlaceNow(val profiles: List<BarProfile>, val profile: BarProfile, val line: List<BarSpace>, val space: BarSpace)
 
 @Composable
 fun rememberBarPlace(browser: Browser): BarPlaceNow {
@@ -125,17 +130,17 @@ fun rememberBarPlace(browser: Browser): BarPlaceNow {
     return remember(lineup, snapshot.spaces.current, incognito, separate) {
         val space = if (incognito) Incognito.space else lineup.holding(snapshot.spaces.current)
         val profile = if (incognito) Incognito.profile else lineup.profileOf(space.id)
-        BarPlaceNow(if (separate) lineup.profiles + Incognito.profile else lineup.profiles, profile, space)
+        BarPlaceNow(if (separate) lineup.profiles + Incognito.profile else lineup.profiles, profile, if (incognito) listOf(Incognito.space) else lineup.lineShowing(space), space)
     }
 }
 
 @Composable
-fun GlassBar(browser: Browser, model: PageBarModel?, tabCount: Int, pager: TabSwipeController?, modifier: Modifier = Modifier, passing: Boolean = false) {
+fun GlassBar(browser: Browser, model: PageBarModel?, tabCount: Int, pager: TabSwipeController?, modifier: Modifier = Modifier, passing: Boolean = false, onFold: (() -> Unit)? = null) {
     val state = LocalGlassBar.current
     val dark = glassDark()
     val anchors = LocalSearchAnchors.current
     val lift = LocalDeckLift.current
-    GlassBarRow(browser, if (model == null) SearchOrigin.Start else SearchOrigin.Page, passing, modifier) {
+    GlassBarRow(browser, if (model == null) SearchOrigin.Start else SearchOrigin.Page, passing, modifier, onFold) {
         if (model?.quick == true) Box(Modifier.matchParentSize().quickEdge(true, Radius.panel))
         if (model != null) LoadWash(model.progress, model.loading, Modifier.matchParentSize())
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -147,38 +152,49 @@ fun GlassBar(browser: Browser, model: PageBarModel?, tabCount: Int, pager: TabSw
                     browser.newTab()
                 }
             }
-            DotsButton(tabCount, dark, onTabs = { state.open(GlassPanel.Tabs) }, onDeck = { if (lift?.open() != true) browser.showDeck() })
+            SidebarButton(browser, tabCount, dark, onDeck = { if (lift?.open() != true) browser.showDeck() }, onTabs = state::toggleTabs)
         }
     }
 }
 
 @Composable
-internal fun GlassBarRow(browser: Browser, origin: SearchOrigin, passing: Boolean, modifier: Modifier = Modifier, middle: @Composable BoxScope.() -> Unit) {
+internal fun GlassBarRow(browser: Browser, origin: SearchOrigin, passing: Boolean, modifier: Modifier = Modifier, onFold: (() -> Unit)? = null, middle: @Composable BoxScope.() -> Unit) {
     val state = LocalGlassBar.current
     val dark = glassDark()
     Row(modifier.fillMaxWidth().height(Bar.height), horizontalArrangement = Arrangement.spacedBy(GlassBarSize.gap)) {
-        SpacesPiece(browser, state, dark, passing)
-        GlassPiece(GlassPart.Address, dark, vertical = false, passing, modifier = Modifier.weight(1f), content = middle)
-        GlassPiece(GlassPart.Plus, dark, vertical = false, passing, modifier = Modifier.width(Bar.height)) {
+        val folds = Modifier.then(if (onFold != null) Modifier.barFoldGesture(down = true, onFold) else Modifier)
+        SpacesPiece(browser, state, dark, passing, onFold)
+        GlassPiece(GlassPart.Address, dark, vertical = false, passing, modifier = Modifier.weight(1f).then(folds), content = middle)
+        GlassPiece(GlassPart.Plus, dark, vertical = false, passing, modifier = Modifier.width(Bar.height).then(folds)) {
             PlusButton(browser, state, dark, origin)
         }
     }
 }
 
 @Composable
-private fun SpacesPiece(browser: Browser, state: GlassBarState, dark: Boolean, passing: Boolean) {
+private fun SpacesPiece(browser: Browser, state: GlassBarState, dark: Boolean, passing: Boolean, onFold: (() -> Unit)?) {
     val still = LocalReduceMotion.current
     val place = rememberBarPlace(browser)
-    val spaces = place.profile.spaces
+    val spaces = place.line
     val spaceIndex = spaces.indexOfFirst { it.id == place.space.id }.coerceAtLeast(0)
     val profileIndex = place.profiles.indexOfFirst { it.id == place.profile.id }.coerceAtLeast(0)
-    val spaceReel = remember(place.profile.id) { ReelState(spaceIndex) }
+    val spaceReel = remember(place.space.id == Incognito.ID) { ReelState(spaceIndex) }
     val profileReel = remember { ReelState(profileIndex) }
     if (!passing) SideEffect {
         state.spaceReel = spaceReel
+        state.profileReel = profileReel
         state.tones = spaces.map(::toneOf)
     }
     LaunchedEffect(place.space) { state.settleTone(toneOf(place.space), still) }
+    if (!passing) LaunchedEffect(place) {
+        delay(NEIGHBOURS_AFTER_MS)
+        listOf(spaceIndex - 1, spaceIndex + 1).mapNotNull(spaces::getOrNull).forEach { browser.readySpace(it.id, page = false) }
+        listOf(profileIndex - 1, profileIndex + 1).mapNotNull(place.profiles::getOrNull).forEach { browser.readyProfile(place.space, it.id, page = false) }
+        delay(NEIGHBOURS_AFTER_MS * 2)
+        (spaces.getOrNull(spaceIndex + 1) ?: spaces.getOrNull(spaceIndex - 1))?.let { browser.readySpace(it.id, page = true) }
+        delay(NEIGHBOURS_AFTER_MS)
+        (place.profiles.getOrNull(profileIndex + 1) ?: place.profiles.getOrNull(profileIndex - 1))?.let { browser.readyProfile(place.space, it.id, page = true) }
+    }
     GlassPiece(GlassPart.Spaces, dark, vertical = true, passing, modifier = Modifier.width(GlassBarSize.left)) {
         Row(Modifier.fillMaxSize().padding(horizontal = GlassBarSize.side)) {
             Reel(
@@ -187,10 +203,14 @@ private fun SpacesPiece(browser: Browser, state: GlassBarState, dark: Boolean, p
                 reel = profileReel,
                 label = "Profile",
                 nameOf = { it.name },
-                onPeek = { state.say(Callout(it, null)) },
-                onCommit = { to -> profileTarget(browser, place.profiles[to])?.let { state.goTo(browser, it, to > profileIndex, still, profileChange = true) } },
+                onPeek = { state.say(Callout(it, null, place.space.name.takeIf { _ -> it.id != Incognito.ID && place.space.id != Incognito.ID })) },
+                onNear = { browser.readyProfile(place.space, it.id, page = true) },
+                onCommit = { to -> state.showProfile(browser, place.space, place.profiles[to].id, to > profileIndex, still) },
                 onSettle = state::hush,
                 onTap = { state.open(GlassPanel.Profiles) },
+                onFold = onFold,
+                onTouch = browser::readyPicture,
+                onRelease = { lean, commits -> state.release(lean, commits, still) },
             ) { ProfileBadge(it) }
             Reel(
                 items = spaces,
@@ -198,18 +218,19 @@ private fun SpacesPiece(browser: Browser, state: GlassBarState, dark: Boolean, p
                 reel = spaceReel,
                 label = "Space",
                 nameOf = { it.name },
-                onPeek = { state.say(Callout(place.profile, it)) },
+                onPeek = { state.say(Callout(place.profiles.firstOrNull { one -> one.id == it.profileId } ?: place.profile, it)) },
+                onNear = { browser.readySpace(it.id, page = true) },
                 onCommit = { to -> state.goTo(browser, spaces[to], to > spaceIndex, still, profileChange = false) },
                 onSettle = state::hush,
                 onTap = { state.open(GlassPanel.Spaces) },
+                onFold = onFold,
+                onTouch = browser::readyPicture,
+                onRelease = { lean, commits -> state.release(lean, commits, still) },
                 beforeSettle = state::holdTone,
             ) { SpaceMark(it, dark) }
         }
     }
 }
-
-fun profileTarget(browser: Browser, profile: BarProfile): BarSpace? =
-    if (profile.id == Incognito.ID) Incognito.space else browser.spaces.returningTo(profile.id)
 
 @Composable
 private fun GlassPiece(part: GlassPart, dark: Boolean, vertical: Boolean, passing: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -243,9 +264,13 @@ private fun <T> Reel(
     label: String,
     nameOf: (T) -> String,
     onPeek: (T) -> Unit,
+    onNear: (T) -> Unit,
     onCommit: (Int) -> Unit,
     onSettle: () -> Unit,
     onTap: () -> Unit,
+    onFold: (() -> Unit)?,
+    onTouch: () -> Unit,
+    onRelease: (lean: Float, commits: Boolean) -> Unit,
     beforeSettle: suspend () -> Unit = {},
     cell: @Composable (T) -> Unit,
 ) {
@@ -255,13 +280,16 @@ private fun <T> Reel(
     val now by rememberUpdatedState(index)
     val all by rememberUpdatedState(items)
     val peek by rememberUpdatedState(onPeek)
+    val ready by rememberUpdatedState(onNear)
     val commit by rememberUpdatedState(onCommit)
     val settle by rememberUpdatedState(onSettle)
     val tap by rememberUpdatedState(onTap)
     val before by rememberUpdatedState(beforeSettle)
+    val touch by rememberUpdatedState(onTouch)
+    val release by rememberUpdatedState(onRelease)
     LaunchedEffect(reel, index, items.size) {
         if (reel.dragging) return@LaunchedEffect
-        if (still) reel.position.snapTo(index.toFloat()) else reel.position.animateTo(index.toFloat(), tween(240, easing = EmphasizedDecelerate))
+        if (still) reel.position.snapTo(index.toFloat()) else reel.position.animateTo(index.toFloat(), tween(120, easing = EmphasizedDecelerate))
     }
     fun step(by: Int): Boolean {
         val to = now + by
@@ -283,10 +311,12 @@ private fun <T> Reel(
                 )
                 onClick { tap(); true }
             }
+            .then(if (onFold != null && index == 0) Modifier.barFoldGesture(down = true, onFold) else Modifier)
             .pointerInput(reel) {
                 val pitch = ReelMath.PITCH * density
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    touch()
                     val tracker = VelocityTracker()
                     var travelled = 0f
                     var start = reel.position.value
@@ -305,15 +335,19 @@ private fun <T> Reel(
                         if (!moving && abs(travelled) > viewConfiguration.touchSlop) {
                             moving = true
                             start = reel.position.value
+                            reel.from = now
                             reel.dragging = true
                             travelled = 0f
                         }
                         if (!moving) continue
                         change.consume()
                         val at = ReelMath.rubber(start - travelled / pitch, all.size)
-                        scope.launch { reel.position.snapTo(at) }
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { reel.position.snapTo(at) }
                         val near = at.roundToInt().coerceIn(0, all.lastIndex)
-                        if (near != last) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (near != last) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            ready(all[near])
+                        }
                         last = near
                         peek(all[near])
                     }
@@ -323,9 +357,10 @@ private fun <T> Reel(
                         settle()
                         scope.launch {
                             before()
+                            release(reel.lean(), to != now)
                             reel.dragging = false
                             if (to != now) commit(to)
-                            if (still) reel.position.snapTo(to.toFloat()) else reel.position.animateTo(to.toFloat(), tween(240, easing = EmphasizedDecelerate))
+                            if (still) reel.position.snapTo(to.toFloat()) else reel.position.animateTo(to.toFloat(), tween(120, easing = EmphasizedDecelerate))
                         }
                     }
                 }
@@ -356,7 +391,7 @@ private fun AddressFace(browser: Browser, model: PageBarModel?, pager: TabSwipeC
     val haptics = LocalHapticFeedback.current
     var width by remember { mutableFloatStateOf(0f) }
     val lift = LocalDeckLift.current
-    val swipe = if (pager != null) Modifier.tabSwipeGesture(pager, browser::step, browser::showDeck, lift) else Modifier
+    val swipe = if (pager != null) Modifier.tabSwipeGesture(pager, browser::step, browser::showDeck, lift) else Modifier.deckPullGesture(browser::showDeck)
     val label = model?.let { "Address, ${it.host}" } ?: GlassBarWords.SEARCH
     fun shift(): Float = pager?.let { if (it.settlingTab != null || it.width <= 0f) 0f else it.offset.value / it.width * width } ?: 0f
     Box(
@@ -406,9 +441,10 @@ internal fun FaceLabel(dark: Boolean, modifier: Modifier, text: String, glyph: @
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DotsButton(tabCount: Int, dark: Boolean, onTabs: () -> Unit, onDeck: () -> Unit) {
+internal fun SidebarButton(browser: Browser, tabCount: Int, dark: Boolean, onDeck: (() -> Unit)? = null, onTabs: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val dot = rememberUpdateDot()
+    val settings by browser.store.settingValues.collectAsState()
     Box(
         Modifier
             .width(GlassBarSize.dots)
@@ -417,10 +453,12 @@ private fun DotsButton(tabCount: Int, dark: Boolean, onTabs: () -> Unit, onDeck:
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Button,
-                onLongClickLabel = "Tab Deck",
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onDeck()
+                onLongClickLabel = if (onDeck != null) "Tab Deck" else null,
+                onLongClick = onDeck?.let { open ->
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        open()
+                    }
                 },
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
@@ -430,7 +468,7 @@ private fun DotsButton(tabCount: Int, dark: Boolean, onTabs: () -> Unit, onDeck:
             .semantics { contentDescription = GlassBarWords.tabs(tabCount) + if (dot) ", $UPDATE_DOT_WORDS" else "" },
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(ArdiaSymbols.ellipsis, size = Bar.icon, tint = GlassInk.ink(dark))
+        Symbol(ArdiaSymbols.sidebarLeft, size = Bar.icon, tint = GlassInk.ink(dark), flipped = SidebarSide.of(settings) == SidebarSide.Right)
         if (dot) NoticeDot(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 16.dp), described = false)
     }
 }
@@ -474,6 +512,7 @@ private fun PlusButton(browser: Browser, state: GlassBarState, dark: Boolean, se
                         withTimeout(GlassBarSize.HOLD_MS) {
                             while (true) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@withTimeout false
+                                if (change.isConsumed) return@withTimeout false
                                 change.consume()
                                 travelled += change.position - change.previousPosition
                                 if (travelled.getDistance() > slack) strayed = true

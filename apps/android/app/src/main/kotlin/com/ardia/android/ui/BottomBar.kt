@@ -77,12 +77,12 @@ val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
 @Composable
-fun BoxScope.BarPlace(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun BoxScope.BarPlace(modifier: Modifier = Modifier, inset: Dp = Bar.inset, content: @Composable BoxScope.() -> Unit) {
     Box(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = Bar.edge, end = Bar.edge, bottom = Bar.inset)
+            .padding(start = Bar.edge, end = Bar.edge, bottom = inset)
             .widthIn(max = 640.dp)
             .fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter,
@@ -141,15 +141,14 @@ fun BarPill(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     onStep: ((Int) -> Unit)? = null,
-    onDeck: (() -> Unit)? = null,
     pager: TabSwipeController? = null,
 ) {
-    val lift = LocalDeckLift.current
     val haptics = LocalHapticFeedback.current
     val dark = glassDark()
     val state = LocalGlassBar.current
     Box(
         modifier
+            .graphicsLayer { alpha = if (state.panel == GlassPanel.Tabs) 0f else 1f }
             .height(Bar.pillHeight)
             .widthIn(max = Bar.pillMaxWidth)
             .dropShadow(CircleShape, Shadow(radius = 14.dp, color = GlassInk.shadow, offset = DpOffset(0.dp, 4.dp)))
@@ -158,7 +157,8 @@ fun BarPill(
     ) {
         Box(
             Modifier
-                .then(if (pager != null && onStep != null) Modifier.tabSwipeGesture(pager, onStep, onDeck, lift) else Modifier)
+                .barFoldGesture(down = false, onExpand)
+                .then(if (pager != null && onStep != null) Modifier.tabSwipeGesture(pager, onStep) else Modifier)
                 .combinedClickableCompat(onClick = onExpand, onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onMenu()
@@ -195,7 +195,6 @@ fun FoldingPageBar(
     onMenu: () -> Unit,
     beside: @Composable () -> Unit = {},
     onStep: ((Int) -> Unit)? = null,
-    onDeck: (() -> Unit)? = null,
     pager: TabSwipeController? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -239,7 +238,7 @@ fun FoldingPageBar(
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BarPill(model, onExpand, onMenu, Modifier.weight(1f, fill = false), onStep = onStep, onDeck = onDeck, pager = pager)
+                BarPill(model, onExpand, onMenu, Modifier.weight(1f, fill = false), onStep = onStep, pager = pager)
                 beside()
             }
         }

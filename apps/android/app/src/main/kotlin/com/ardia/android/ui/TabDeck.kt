@@ -55,6 +55,7 @@ import com.ardia.mobile.SettingKey
 import com.ardia.mobile.SettingValue
 import com.ardia.mobile.Tab
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 internal class DeckVisits {
     private var wasLeaving = true
@@ -166,6 +167,20 @@ fun TabDeck(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val geometry = with(density) { DeckGeometry.on(maxWidth.toPx(), maxHeight.toPx(), status.toPx(), navigation.toPx(), playerRoom.toPx(), density.density) }
             val gridGeometry = remember(maxWidth, maxHeight, status) { TabGridGeometry.of(maxWidth.value, maxHeight.value, status.value) }
+            val selectedFrame = remember(selectedId, gridGeometry) { arrayOfNulls<DeckRect>(1) }
+            val focused = DeckRect(geometry.focusLeading, geometry.cardTop, geometry.cardWidth, geometry.cardHeight)
+            val openSidebar = {
+                val centred = if (grid) selected else scroll.value.roundToInt()
+                val tab = tabs.getOrNull(centred.coerceIn(0, tabs.lastIndex.coerceAtLeast(0)))
+                val frame = if (grid) selectedFrame[0] else focused
+                when {
+                    glassBar.docked != null -> Unit
+                    tab == null -> (all.firstOrNull { it.id == selectedId } ?: all.lastOrNull())?.let { browser.showTab(it.id) } ?: browser.showStart()
+                    frame == null -> browser.showTab(tab.id)
+                    else -> onOpenTab(tab, frame, if (grid) gridGeometry.corner else DeckGeometry.CORNER, if (grid) 6f else 10f)
+                }
+                glassBar.toggleTabs()
+            }
             Box(Modifier.fillMaxSize().glassSource(LocalGlassBackdrop.current)) {
                 DeckBackdrop(browser, tabs, incognito, { scroll.value }, pictureRevision)
                 Box(with(glassBar) { Modifier.fillMaxSize().graphicsLayer { alpha = cardsAlpha() }.slid(24.dp) }) {
@@ -195,11 +210,12 @@ fun TabDeck(
                             groups = groups,
                             groupNames = groupNames,
                             onNewGroup = onNewGroup,
+                            selectedFrameRef = selectedFrame,
                         )
                     } else {
                         DeckCards(browser, tabs, geometry, hand, transition.hiddenTabId, exiting, backEnabled, onOpenTab, pictureRevision, groups, groupNames, chrome, Modifier.zoomed(transition), onNewGroup, nextAfter)
                         DeckIcons(tabs, geometry, hand, Modifier.graphicsLayer { translationY = (1f - chrome()) * rise }.glassFade(chrome)) { index ->
-                            if (!exiting) onOpenTab(tabs[index], DeckRect(geometry.focusLeading, geometry.cardTop, geometry.cardWidth, geometry.cardHeight), DeckGeometry.CORNER, 10f)
+                            if (!exiting) onOpenTab(tabs[index], focused, DeckGeometry.CORNER, 10f)
                         }
                     }
                 }
@@ -226,9 +242,11 @@ fun TabDeck(
                 }
                 DeckControls(
                     browser = browser,
+                    tabCount = ordered.size,
                     searchable = ordered.isNotEmpty(),
                     passing = exiting || transition.lifting,
                     onSearch = { searching = true },
+                    onSidebar = { if (!exiting && !overlayVisible) openSidebar() },
                     modifier = (if (exiting) Modifier.clearAndSetSemantics {} else Modifier).glassFade(controls),
                 )
             }

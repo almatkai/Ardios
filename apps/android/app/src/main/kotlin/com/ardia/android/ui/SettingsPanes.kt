@@ -206,11 +206,16 @@ internal fun TabsPane(browser: Browser) {
             if (next) NativeTelemetry.countPublic(Counted.TabsKeptInPlace, browser.incognito.value)
         }
     }
-    SettingsGroup(header = "Tab view") {
-        item { SettingsCheckRow("Stack", !grid) { showGrid(false) } }
-        item { SettingsCheckRow("Grid", grid) { showGrid(true) } }
-    }
-    SettingsGroup(header = "Tab order", footer = "Recently used keeps the tab you just left one swipe away. Stay in place keeps every tab where you opened it.") {
+    PictureGroup("Tab view", listOf(false, true), grid, { if (it) "Grid" else "Stack" }, onChoose = showGrid) { TabViewPicture(it) }
+    val side = SidebarSide.of(values)
+    val layout = SidebarLayout.of(values)
+    PictureGroup(
+        "Sidebar layout", SidebarLayout.entries, layout, { it.label },
+        footer = "Near your thumb puts the newest tab lower, then pinned tabs.",
+        onChoose = { browser.store.setFlag(SettingKey.SIDEBAR_AT_BOTTOM, it == SidebarLayout.Bottom) },
+    ) { SidebarPicture(side, it) }
+    PictureGroup("Sidebar side", SidebarSide.entries, side, { it.label }, onChoose = { browser.store.setFlag(SettingKey.SIDEBAR_ON_RIGHT, it == SidebarSide.Right) }) { SidebarPicture(it, layout) }
+    SettingsGroup(header = "Tab order when you swipe", footer = "Recently used keeps the tab you just left one swipe away. Stay in place keeps every tab where you opened it. The sidebar always keeps tabs in place.") {
         item { SettingsCheckRow("Recently used", !staysInPlace) { keepInPlace(false) } }
         item { SettingsCheckRow("Stay in place", staysInPlace) { keepInPlace(true) } }
     }

@@ -60,7 +60,7 @@ data class DeckTransitionPose(
         return DeckRect(left = pageFrame.left + (cardFrame.left - pageFrame.left) * t, top = bottom - height, width = width, height = height)
     }
 
-    fun hiddenTop(progress: Float): Float = if (progress.isFinite()) statusPx * progress.coerceIn(0f, 1f) else 0f
+    fun hiddenTop(progress: Float): Float = if (progress.isFinite()) statusPx * (progress / STATUS_GONE).coerceIn(0f, 1f) else 0f
 
     fun cornerDp(progress: Float): Float {
         val t = if (progress.isFinite()) progress else 0f
@@ -83,6 +83,7 @@ data class DeckTransitionPose(
 
     companion object {
         private const val CHROME_START = 0.5f
+        private const val STATUS_GONE = 0.2f
         private const val BACKDROP_END = 0.45f
         private const val CONTROLS_START = 0.15f
         private const val CONTROLS_END = 0.7f
@@ -116,6 +117,8 @@ class DeckTransitionController {
     val overlayAlpha = Animatable(1f)
     var lifting by mutableStateOf(false)
         private set
+    var under by mutableStateOf(false)
+        private set
     private var serial by mutableLongStateOf(0L)
     private var syncedSerial by mutableLongStateOf(0L)
 
@@ -135,6 +138,7 @@ class DeckTransitionController {
     fun beginPull(stage: DeckStage) {
         serial += 1L
         lifting = true
+        under = false
         active = ActiveDeckTransition(
             serial = serial,
             phase = DeckTransitionPhase.Pulling,
@@ -158,6 +162,10 @@ class DeckTransitionController {
         if (current.serial != expectedSerial || current.phase != DeckTransitionPhase.Pulling) return false
         active = current.copy(phase = DeckTransitionPhase.EnteringDeck)
         return true
+    }
+
+    fun showUnder() {
+        under = lifting
     }
 
     fun reachDeck() {
@@ -184,7 +192,7 @@ class DeckTransitionController {
     val isSettlingTab: Boolean get() = active?.phase == DeckTransitionPhase.SettlingTab
 
     val keepDeckVisible: Boolean
-        get() = lifting || active?.phase == DeckTransitionPhase.OpeningTab
+        get() = lifting && under || active?.phase == DeckTransitionPhase.OpeningTab
 
     val hiddenTabId: String?
         get() = when (active?.phase) {
@@ -279,7 +287,7 @@ class DeckTransitionController {
     companion object {
         val MotionSpring = spring<Float>(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 420f,
+            stiffness = 700f,
             visibilityThreshold = 0.005f,
         )
         val SettleFade = tween<Float>(durationMillis = 50)
@@ -303,7 +311,7 @@ fun DeckFlyingCard(
     LaunchedEffect(tab.id, tab.snapshotFile, pictureRevision) {
         picture = browser.pictures.load(tab.id, tab.snapshotFile) ?: picture
     }
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     val liveState = browser.pageOf(tab.id)?.state?.collectAsState()?.value
     val tone = (liveState?.let { it.themeColor ?: it.backgroundColor } ?: parseTone(tab.themeColor))?.let { Color(it) }
     val floor = pageFloor(browser, tab) ?: scheme.surface

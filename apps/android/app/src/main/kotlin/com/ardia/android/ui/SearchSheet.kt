@@ -1,10 +1,17 @@
 package com.ardia.android.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import com.ardia.android.glass.SheetPull
 import com.ardia.design.LocalArdiaDarkTheme
 import com.ardia.android.theme.GlassInk
 import com.ardia.android.glass.LocalGlassTone
@@ -199,6 +206,10 @@ fun SearchSheet(browser: Browser, session: SearchSession, progress: Animatable<F
         }
     }
     val dismiss: () -> Unit = { closing = true }
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val sheet = remember(session.serial, density) { SheetPull(scope, density, 0f, 0f) { closing = true } }
+    val pulling = rememberDraggableState { sheet.pull(it) }
     BackHandler(onBack = dismiss)
     fun showLocal(query: String, items: List<Suggestion>, completion: String): Boolean {
         if (!address.complete(query, completion)) return false
@@ -302,13 +313,16 @@ fun SearchSheet(browser: Browser, session: SearchSession, progress: Animatable<F
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss)
+            .nestedScroll(sheet)
+            .draggable(pulling, Orientation.Vertical, enabled = !closing, onDragStopped = { sheet.settle(it) }),
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .graphicsLayer {
-                    translationY = if (reduceMotion || (anchored && !closing)) 0f else SearchMorph.riseOffset(progress.value, size.height)
+                    val rise = if (reduceMotion || (anchored && !closing)) 0f else SearchMorph.riseOffset(progress.value, size.height)
+                    translationY = rise + sheet.drop.value
                     alpha = if (reduceMotion || closing) progress.value.coerceIn(0f, 1f) else SearchMorph.panelAlpha(progress.value)
                 }
                 .widthIn(max = 720.dp)

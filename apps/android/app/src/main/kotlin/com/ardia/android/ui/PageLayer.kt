@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -180,7 +181,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
         glassBar.arriving?.takeIf { it.id == selected?.id }?.let(pager::cover)
     }
     val floor = trayColor ?: scheme.surface
-    BrowsingScaffold(browser, page, miniPlayer, pager, deckTransition, docked = docked, trayColor = trayColor) { Box(with(glassBar) { Modifier.fillMaxSize().lifted(deckTransition, { deckTransition.lifting }, { floor }).slid() }) {
+    BrowsingScaffold(browser, page, miniPlayer, pager, deckTransition, docked = docked, trayColor = trayColor) { Box(with(glassBar) { Modifier.fillMaxSize().lifted(deckTransition, { deckTransition.lifting }, { floor }).slid { floor } }) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -423,6 +424,8 @@ fun barModel(browser: Browser, state: PageState, tabUrl: String, tabFavicon: Str
     )
 }
 
+internal fun pageEnded(scrollY: Int, canScrollDown: Boolean): Boolean = scrollY > 0 && !canScrollDown
+
 class ScrollMemo(start: Long) {
     var seen: Long = start
     var observed: Long = start
@@ -436,10 +439,12 @@ fun browsingBarPresentation(
     failed: Boolean,
     pillTapped: Boolean,
     atTop: Boolean,
+    docked: Boolean = false,
+    pulledDown: Boolean = false,
 ): BarPresentation = barPresentation(
     BarFoldInput(
-        policy = if (collapses) BarFoldPolicy.ENABLED else BarFoldPolicy.DISABLED,
-        scrollDirection = scrollDirection,
+        policy = if (collapses || pulledDown) BarFoldPolicy.ENABLED else BarFoldPolicy.DISABLED,
+        scrollDirection = if (docked || pulledDown) MobileScrollDirection.DOWN else scrollDirection,
         surface = when {
             fullscreen -> BarSurfaceState.FULLSCREEN
             finding -> BarSurfaceState.FIND_OPEN
@@ -447,7 +452,7 @@ fun browsingBarPresentation(
             else -> BarSurfaceState.NORMAL
         },
         pillTapped = pillTapped,
-        atTop = atTop,
+        atTop = atTop && !docked && !pulledDown,
     ),
 )
 
@@ -488,6 +493,7 @@ fun BrowsingBar(
     val scrollTracker = remember(tab.id) { ScrollFoldTracker() }
     val scrollMemo = remember(tab.id) { ScrollMemo(page?.scrollRevision?.value ?: 0L) }
     var pillTapped by remember(tab.id) { mutableStateOf(false) }
+    var pulledDown by remember(tab.id) { mutableStateOf(false) }
     val engineDirection = if (state.scrollDirection == ScrollDirection.Down) MobileScrollDirection.DOWN else MobileScrollDirection.UP
     val currentEngineDirection by rememberUpdatedState(engineDirection)
     var trackedDirection by remember(tab.id) { mutableStateOf(engineDirection) }
@@ -517,7 +523,7 @@ fun BrowsingBar(
             if (!trackingRoot) trackingRoot = true
             val next = scrollTracker.sample(
                 offsetDp = offsetDp,
-                atEnd = !web.canScrollVertically(1),
+                atEnd = pageEnded(web.scrollY, web.canScrollVertically(1)),
                 engineDirection = currentEngineDirection,
                 nowMs = nowMs,
                 viewportHeightDp = viewportHeightDp,
@@ -526,7 +532,15 @@ fun BrowsingBar(
         }
     }
     val scrollDirection = if (trackingRoot) trackedDirection else engineDirection
-    val presentation = remember(collapses, scrollDirection, fullscreen != null, finding, state.failure != null, pillTapped, state.isScrolledToTop) {
+    val atTop = state.isScrolledToTop && state.scrollDirection == ScrollDirection.Up
+    LaunchedEffect(state.url) {
+        pillTapped = false
+        pulledDown = false
+    }
+    LaunchedEffect(scrollDirection, atTop, collapses) {
+        if (collapses && !atTop && scrollDirection == MobileScrollDirection.DOWN) pulledDown = false
+    }
+    val presentation = remember(collapses, scrollDirection, fullscreen != null, finding, state.failure != null, pillTapped, atTop, docked, pulledDown) {
         browsingBarPresentation(
             collapses = collapses,
             scrollDirection = scrollDirection,
@@ -534,20 +548,23 @@ fun BrowsingBar(
             finding = finding,
             failed = state.failure != null,
             pillTapped = pillTapped,
-            atTop = state.isScrolledToTop,
+            atTop = atTop,
+            docked = docked,
+            pulledDown = pulledDown,
         )
     }
     if (presentation == BarPresentation.HIDDEN && !finding) return
     val collapsed = presentation == BarPresentation.FOLDED
     ReportBarCollapsed(browser, collapsed)
     MaterialTheme(colorScheme = LocalBarLook.current.scheme ?: MaterialTheme.colorScheme) {
-        val topPadding = Bar.inset * dockProgress
+        val inset by animateDpAsState(if (docked && collapsed && !finding) Bar.slimInset else Bar.inset, tween(240, easing = Emphasized), label = "barInset")
+        val topPadding = inset * dockProgress
         val playerRoom = if (docked) miniPlayerRoom(miniPlayer, Surface.Browsing, false) else 0.dp
         Box(
             Modifier.fillMaxWidth()
                 .padding(top = if (finding) topPadding + playerRoom else topPadding),
         ) {
-            BarPlace {
+            BarPlace(inset = inset) {
                 if (finding && page != null) {
                     FindBar(page, onClose = browser::endFind)
                 } else {
@@ -555,12 +572,19 @@ fun BrowsingBar(
                         playerRoom = playerRoom,
                         collapsed = collapsed,
                         model = model,
-                        bar = { modifier -> GlassBar(browser, model, tabCount, pager, modifier) },
-                        onExpand = { pillTapped = true },
+                        bar = { modifier ->
+                            GlassBar(browser, model, tabCount, pager, modifier, onFold = {
+                                pillTapped = false
+                                pulledDown = true
+                            })
+                        },
+                        onExpand = {
+                            pulledDown = false
+                            pillTapped = true
+                        },
                         onMenu = browser::openPageMenu,
                         beside = { MiniPlayerBeside(browser, miniPlayer, visible = collapsed) },
                         onStep = browser::step,
-                        onDeck = browser::showDeck,
                         pager = pager,
                     )
                 }

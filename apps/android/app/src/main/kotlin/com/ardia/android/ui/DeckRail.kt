@@ -107,7 +107,7 @@ internal fun DeckIcons(tabs: List<Tab>, g: DeckGeometry, hand: DeckHand, modifie
                                 scope.launch { scroll.animateTo(index.toFloat(), DeckPhysics.settleSpec(reduceMotion)) }
                             }
                         }
-                        .semantics { contentDescription = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } } },
+                        .semantics { contentDescription = tabTitle(tab) },
                     contentAlignment = Alignment.Center,
                 ) { TabMark(tab, DeckRail.ICON.dp, DeckRail.GLYPH.dp) }
             }

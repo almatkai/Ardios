@@ -571,12 +571,24 @@ internal class WebViewPage(
             val (width, height) = snapshotSize(region, maxWidth)
             val nativeScale = (windowCopy || attempt > 0) && PageCapture.isVisible(web) &&
                 region.width().toLong() * region.height() <= MAX_VISIBLE_CAPTURE_PIXELS
+            val onGpu = nativeScale && attempt == 0 && PageCapture.gpuDraws && web.isHardwareAccelerated
+            if (onGpu) {
+                val fast = PageCapture.drawOnGpu(web, region, width, height)
+                if (fast != null) {
+                    if (!isSuspect(web, fast)) return@withContext Capture(fast, CaptureRoute.ViewDraw)
+                    fast.recycle()
+                }
+                if (webView !== web || !PageCapture.isDrawable(web)) return@withContext null
+            }
             val drawn = if (nativeScale) {
                 PageCapture.drawAtNativeScale(web, region, width, height)
             } else {
                 PageCapture.drawView(web, region, width, height)
             }
-            if (!isSuspect(web, drawn)) return@withContext Capture(drawn, CaptureRoute.ViewDraw)
+            if (!isSuspect(web, drawn)) {
+                if (onGpu) PageCapture.gpuDraws = false
+                return@withContext Capture(drawn, CaptureRoute.ViewDraw)
+            }
             drawn.recycle()
             if (attempt < DRAW_ATTEMPTS - 1) awaitPaintedFrame(web)
         }

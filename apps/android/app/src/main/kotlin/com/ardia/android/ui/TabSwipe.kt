@@ -55,6 +55,7 @@ import com.ardia.mobile.Tab
 import com.ardia.mobile.barGestureIntent
 import com.ardia.design.ArdiaSpring
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -289,7 +290,7 @@ class TabSwipeController(private val scope: CoroutineScope) {
             val neighbour = if (side < 0) left else right
             neighbour?.let { onWarm?.invoke(it.id) }
         }
-        scope.launch { offset.snapTo(resolved) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(resolved) }
     }
 
     fun endDrag(
@@ -480,7 +481,7 @@ fun Modifier.tabSwipeGesture(
                                 BarGestureKind.DECK_PULL -> {
                                     change.consume()
                                     tracker.addPosition(change.uptimeMillis, change.position)
-                                    lifted = currentLift?.takeIf { it.begin() }
+                                    lifted = currentLift?.takeIf { it.begin() }?.also { it.drag(totalX, totalY) }
                                 }
                                 BarGestureKind.NONE -> active = false
                             }
@@ -514,7 +515,7 @@ fun TabSwipeCard(
     LaunchedEffect(tab.id, tab.snapshotFile, pictureRevision) {
         picture = browser.pictures.load(tab.id, tab.snapshotFile) ?: picture
     }
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     val liveState = browser.pageOf(tab.id)?.state?.collectAsState()?.value
     val tone = (liveState?.themeColor ?: liveState?.backgroundColor ?: parseTone(tab.themeColor))?.let { Color(it) }
     Box(modifier.fillMaxSize()) {

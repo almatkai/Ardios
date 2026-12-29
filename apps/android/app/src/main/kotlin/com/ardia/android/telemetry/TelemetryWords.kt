@@ -100,8 +100,8 @@ object TelemetryWords {
                     listOf("deck_grid_shown", "tabs_kept_in_place", "app_icons_changed", "app_icon_changes_failed"),
                 ),
                 SentItem(
-                    "In the same daily counts: how often you moved to another Space or profile, made a new one on this phone, and opened a panel from the bottom bar. Counts only, never a name, an icon, a color or which tabs were there, and never while browsing privately",
-                    listOf("spaces_switched", "profiles_switched", "spaces_created", "profiles_created", "bar_panels_opened"),
+                    "In the same daily counts: how often you moved to another Space or profile, made a new one on this phone, opened a panel from the bottom bar, and pinned, moved or unpinned a tab, or couldn’t. Counts only, never a name, an icon, a color or which tabs were there, and never while browsing privately",
+                    listOf("spaces_switched", "profiles_switched", "spaces_created", "profiles_created", "bar_panels_opened", "pins_changed", "pin_changes_failed"),
                 ),
                 SentItem(
                     "In the same daily counts: how often Ardia checked GitHub for a newer version of the app, how often a new version first put its dot on Settings, how often you tapped Download in Settings › About, how often the phone had nothing that could download it, how often Ardia started Android’s install of a checked download, how often that install was cancelled, failed or finished, and how often a download didn’t match the release’s checksum and was deleted. Counts only, never which version it offered",
