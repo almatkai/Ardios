@@ -56,12 +56,13 @@ struct SideDragSource: ViewModifier {
   let load: SidebarLoad
   let url: String?
   let board: SidebarBoard
+  let core: any CoreServices
 
   func body(content: Content) -> some View {
     if let url, let link = DroppedLink.url(url) {
       content.onDrag {
         board.load = load
-        return NSItemProvider(object: link as NSURL)
+        return NSItemProvider(object: core.cleanLink(link).url as NSURL)
       }
     } else {
       content

@@ -2240,6 +2240,33 @@
       "detected": false
     },
     {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#SpaceMembersAdapter",
+      "source": "sync",
+      "guard": "One sync id per record: a space is joined only when this computer already holds both profiles, otherwise the record waits",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for SpaceMembersAdapter",
+        "crates/ardia-sync/src/skipped_profile_tests.rs#a_space_keeps_its_profiles_names_and_choice_on_another_computer"
+      ]
+    },
+    {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#PeopleAdapter",
+      "source": "sync",
+      "guard": "A profile's name, icon and colour: an empty name is skipped, a colour must be a known key, and only a profile this computer already holds is renamed",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for PeopleAdapter",
+        "crates/ardia-sync/src/skipped_profile_tests.rs#a_space_keeps_its_profiles_names_and_choice_on_another_computer"
+      ]
+    },
+    {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#SpaceFrontsAdapter",
+      "source": "sync",
+      "guard": "One sync id per record: which profile a space shows, matched to a space and a profile this computer already holds, otherwise the record waits",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for SpaceFrontsAdapter",
+        "crates/ardia-sync/src/phone_interop_tests.rs#the_phone_sees_which_profiles_a_space_holds_and_switches_it_on_the_mac"
+      ]
+    },
+    {
       "id": "rust-sync-adapter:ardia-sync/src/adapters/tabs.rs#DeviceTabsAdapter",
       "source": "sync",
       "guard": "Port of sync-adapter:adapters.ts#deviceTabsAdapter: device tab lists decoded; a recent-device tab opens only through sendable_url (http or https, a parsed host, no leading space or BOM), in SyncAction::OpenRemoteTab; the Recent Tabs menu sends only the device and the URL it showed (syncOpenTab:), and the tab opens only while the engine's own copy of that device's list still has it, in a window of that profile",

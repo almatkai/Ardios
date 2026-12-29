@@ -1551,6 +1551,7 @@ if (ARGS.includes("--expired")) {
       "SearchStage.swift cleanLink: { cleaned",
       "SettingsPanes.kt putExtra(Intent.EXTRA_TEXT,",
       "ShareActivityView.swift UIActivityViewController(",
+      "SidebarContext.swift NSItemProvider(object: cleaned",
       "SummaryCard.kt .setPrimaryClip(",
       "SummaryCard.kt copyText(context,",
       "SummaryCard.kt putExtra(Intent.EXTRA_TEXT,",

@@ -88,7 +88,7 @@ struct FavoriteTile: View {
         Button(SidebarCopy.closeTab, systemImage: "xmark", role: .destructive) { context.model.closeTab(id: tab.id) }
       }
     }
-    .modifier(SideDragSource(load: load, url: pin.link?.url, board: context.board))
+    .modifier(SideDragSource(load: load, url: pin.link?.url, board: context.board, core: context.model.core))
   }
 
   private func face(lit: Bool, isOpen: Bool) -> some View {

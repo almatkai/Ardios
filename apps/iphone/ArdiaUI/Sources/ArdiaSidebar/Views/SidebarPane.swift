@@ -159,7 +159,7 @@ struct OpenTabRow: View {
         Divider()
         Button(SidebarCopy.closeTab, systemImage: "xmark", role: .destructive) { context.board.closeWithUndo(tab, in: context.model, actions: context.actions) }
       }
-      .modifier(SideDragSource(load: load, url: canPin ? tab.url : nil, board: context.board))
+      .modifier(SideDragSource(load: load, url: canPin ? tab.url : nil, board: context.board, core: context.model.core))
     }
   }
 }
@@ -186,7 +186,7 @@ struct PinnedRow: View {
             Button(SidebarCopy.closeTab, systemImage: "xmark", role: .destructive) { context.model.closeTab(id: tab.id) }
           }
         }
-        .modifier(SideDragSource(load: load, url: pin.link?.url, board: context.board))
+        .modifier(SideDragSource(load: load, url: pin.link?.url, board: context.board, core: context.model.core))
     }
   }
 
