@@ -42,7 +42,7 @@ class SyncedIconsTest {
     }
 
     private fun space(id: Int, icon: String?) =
-        ViewProfile("s$id", "Space $id", null, icon, false, null, emptyList(), emptyList(), ViewPinned(emptyList(), emptyList()), emptyList(), emptyList(), "s$id")
+        ViewProfile("s$id", "Space $id", null, icon, false, null, emptyList(), emptyList(), ViewPinned(emptyList(), emptyList()), emptyList(), emptyList(), "s$id", null, false, null)
 
     private fun switcher(vararg icons: String?): Bitmap =
         drawn { SpaceSwitcher(icons.mapIndexed(::space), "none") {} }

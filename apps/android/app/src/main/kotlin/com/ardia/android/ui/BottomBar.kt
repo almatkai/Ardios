@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -77,12 +78,12 @@ val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
 @Composable
-fun BoxScope.BarPlace(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun BoxScope.BarPlace(modifier: Modifier = Modifier, inset: Dp = Bar.inset, content: @Composable BoxScope.() -> Unit) {
     Box(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = Bar.edge, end = Bar.edge, bottom = Bar.inset)
+            .padding(start = Bar.edge, end = Bar.edge, bottom = inset)
             .widthIn(max = 640.dp)
             .fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter,
@@ -141,15 +142,14 @@ fun BarPill(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     onStep: ((Int) -> Unit)? = null,
-    onDeck: (() -> Unit)? = null,
     pager: TabSwipeController? = null,
 ) {
-    val lift = LocalDeckLift.current
     val haptics = LocalHapticFeedback.current
     val dark = glassDark()
     val state = LocalGlassBar.current
     Box(
         modifier
+            .graphicsLayer { alpha = if (state.panel == GlassPanel.Tabs) 0f else 1f }
             .height(Bar.pillHeight)
             .widthIn(max = Bar.pillMaxWidth)
             .dropShadow(CircleShape, Shadow(radius = 14.dp, color = GlassInk.shadow, offset = DpOffset(0.dp, 4.dp)))
@@ -158,7 +158,8 @@ fun BarPill(
     ) {
         Box(
             Modifier
-                .then(if (pager != null && onStep != null) Modifier.tabSwipeGesture(pager, onStep, onDeck, lift) else Modifier)
+                .barFoldGesture(down = false, onExpand)
+                .then(if (pager != null && onStep != null) Modifier.tabSwipeGesture(pager, onStep) else Modifier)
                 .combinedClickableCompat(onClick = onExpand, onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onMenu()
@@ -185,6 +186,26 @@ fun Modifier.combinedClickableCompat(onClick: () -> Unit, onLongClick: (() -> Un
 internal fun foldingBarHeight(expanded: Int, folded: Int, progress: Float): Int =
     lerp(expanded, folded, progress.coerceIn(0f, 1f))
 
+private val FoldOrigin = TransformOrigin(0.5f, 1f)
+
+internal fun Modifier.foldingAway(still: Boolean = false, fold: () -> Float): Modifier = graphicsLayer {
+    val folded = fold()
+    val scale = if (still) 1f else lerp(1f, Bar.pillHeight / Bar.height, folded)
+    scaleX = scale
+    scaleY = scale
+    alpha = 1f - folded
+    transformOrigin = FoldOrigin
+}
+
+internal fun Modifier.foldingIn(still: Boolean = false, fold: () -> Float): Modifier = graphicsLayer {
+    val folded = fold()
+    val scale = if (still) 1f else lerp(Bar.height / Bar.pillHeight, 1f, folded)
+    scaleX = scale
+    scaleY = scale
+    alpha = folded
+    transformOrigin = FoldOrigin
+}
+
 @Composable
 fun FoldingPageBar(
     playerRoom: Dp,
@@ -195,7 +216,6 @@ fun FoldingPageBar(
     onMenu: () -> Unit,
     beside: @Composable () -> Unit = {},
     onStep: ((Int) -> Unit)? = null,
-    onDeck: (() -> Unit)? = null,
     pager: TabSwipeController? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -206,7 +226,6 @@ fun FoldingPageBar(
     val pillInFront by remember(fold) { derivedStateOf { fold.value >= 0.5f } }
     val foreground = Modifier.zIndex(1f)
     val background = Modifier.clearAndSetSemantics {}
-    val pillScale = Bar.pillHeight / Bar.height
     Box(
         modifier = Modifier.layout { measurable, constraints ->
             val child = measurable.measure(constraints)
@@ -219,27 +238,15 @@ fun FoldingPageBar(
     ) {
         if (showBar) {
             bar(
-                (if (pillInFront) background else foreground).graphicsLayer {
-                    val scale = if (reduceMotion) 1f else lerp(1f, pillScale, fold.value)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - fold.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                },
+                (if (pillInFront) background else foreground).foldingAway(reduceMotion) { fold.value },
             )
         }
         if (showPill) {
             Row(
-                modifier = (if (pillInFront) foreground else background).graphicsLayer {
-                    val scale = if (reduceMotion) 1f else lerp(1f / pillScale, 1f, fold.value)
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = fold.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                },
+                modifier = (if (pillInFront) foreground else background).foldingIn(reduceMotion) { fold.value },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BarPill(model, onExpand, onMenu, Modifier.weight(1f, fill = false), onStep = onStep, onDeck = onDeck, pager = pager)
+                BarPill(model, onExpand, onMenu, Modifier.weight(1f, fill = false), onStep = onStep, pager = pager)
                 beside()
             }
         }

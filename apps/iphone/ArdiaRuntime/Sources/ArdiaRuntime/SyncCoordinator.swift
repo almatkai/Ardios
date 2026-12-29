@@ -26,7 +26,7 @@ public final class SyncCoordinator {
 
   public private(set) var pairing: SyncPairing?
   public private(set) var health = SyncHealth.off
-  public private(set) var view: SyncView?
+  private var received: SyncView?
   public private(set) var pending: UInt64 = 0
   public private(set) var isCycling = false
   public private(set) var isStopping = false
@@ -60,6 +60,9 @@ public final class SyncCoordinator {
   @ObservationIgnored private var retiring: Task<Void, Never>?
   @ObservationIgnored private var legacyInboxReplay: Task<LegacyInboxReplay, Never>?
   @ObservationIgnored private var legacyInboxFinished = false
+  @ObservationIgnored var fillView: (SyncView) -> SyncView = { $0 }
+  @ObservationIgnored var wireProfile: (String) -> String = { $0 }
+  @ObservationIgnored var onSynced: (SyncView?) -> Void = { _ in }
   @ObservationIgnored public var onViewChanged: ((SyncView?) -> Void)?
   @ObservationIgnored public var onReceivedTabs: (([ReceivedTabNotice]) -> Void)?
 
@@ -722,9 +725,45 @@ public final class SyncCoordinator {
     return complete && saved ? .finished : .removalsDone
   }
 
+  public var view: SyncView? { received.map(fillView) }
+
+  func showPerson(place: String, owner: String) {
+    guard let session, !isStopping else { return }
+    Task {
+      do {
+        let shown = try await session.session.showPerson(space: place, owner: owner)
+        guard self.session === session else { return }
+        apply(view: shown, syncedAtMs: nil)
+        await cycleNow()
+      } catch {
+        Self.log.error("sync.person \(String(describing: CoreMapping.error(folding: error)), privacy: .public)")
+      }
+    }
+  }
+
+  func changePins(_ change: (SyncSession) async throws -> SyncPinned) async -> String? {
+    guard let session, !isStopping else { return nil }
+    do {
+      let pinned = try await change(session.session)
+      guard self.session === session else { return nil }
+      apply(view: pinned.view, syncedAtMs: nil)
+      Task { await cycleNow() }
+      return pinned.key
+    } catch {
+      Self.log.error("sync.pins \(String(describing: CoreMapping.error(folding: error)), privacy: .public)")
+      return nil
+    }
+  }
+
   private func apply(view: SyncView, syncedAtMs: Int64?) {
-    self.view = view
+    received = view
+    onSynced(view)
     if let syncedAtMs { lastSyncedAtMs = syncedAtMs }
+    republish()
+  }
+
+  func republish() {
+    let view = view
     runtime.setSyncView(view)
     onViewChanged?(view)
   }
@@ -849,7 +888,7 @@ public final class SyncCoordinator {
     try? await damaged.session.setAside(reason: "reset")
     await cycleTask?.value
     guard !Task.isCancelled else { return }
-    view = nil
+    received = nil
     runtime.setSyncView(nil)
     onViewChanged?(nil)
     health = .needsReset
@@ -960,7 +999,8 @@ public final class SyncCoordinator {
     session = nil
     use(nil)
     self.pairing = nil
-    view = nil
+    received = nil
+    onSynced(nil)
     health = .off
     runtime.setSyncView(nil)
     onViewChanged?(nil)
@@ -971,7 +1011,7 @@ public final class SyncCoordinator {
     guard let session else { return false }
     let key = UUID().uuidString.lowercased()
     do {
-      try await session.send(url: url, title: title, to: deviceId, profile: profile, key: key)
+      try await session.send(url: url, title: title, to: deviceId, profile: wireProfile(profile), key: key)
       Task { await cycleNow() }
       return true
     } catch {

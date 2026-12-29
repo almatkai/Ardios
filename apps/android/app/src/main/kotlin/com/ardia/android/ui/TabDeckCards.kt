@@ -200,7 +200,7 @@ private fun DeckCard(
             latestClose()
         }
     }
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     val tone = parseTone(tab.themeColor)?.let { Color(it) }
     val floor = pageFloor(browser, tab) ?: scheme.surface
     val headerFade = with(density) { DeckGeometry.HEADER.dp.toPx() }

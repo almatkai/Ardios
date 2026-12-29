@@ -74,7 +74,7 @@ fun StartScreen(browser: Browser, searchProgress: State<Float>) {
     val values by browser.store.settingValues.collectAsState()
     val everySpace = rememberShownSpaces(browser)
     val shownSpace = shownAmong(everySpace, snapshot.spaces.current)
-    val spaces = remember(everySpace, shownSpace?.loginsOwner) { everySpace.filter { it.loginsOwner == shownSpace?.loginsOwner } }
+    val spaces = everySpace
     val colorChoice = (values[SettingKey.COLOR] as? SettingValue.Text)?.v1
     val appLook = LocalProfileLook.current
     val dark = LocalAppDark.current
@@ -124,7 +124,7 @@ fun StartScreen(browser: Browser, searchProgress: State<Float>) {
         val navigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barTop = maxHeight - navigationInset - Bar.inset - Bar.height
         val paged = spaces.size > 1
-        val pager = key(shownSpace?.loginsOwner) { rememberPagerState(initialPage = spaces.indexOfFirst { it.syncId == shownSpace?.syncId }.coerceAtLeast(0)) { spaces.size } }
+        val pager = key(Unit) { rememberPagerState(initialPage = spaces.indexOfFirst { it.syncId == shownSpace?.syncId }.coerceAtLeast(0)) { spaces.size } }
         val currentSpace = if (paged) spaces.getOrNull(pager.currentPage) else shownSpace
         val stops = gradientOf(lookOf(currentSpace), themeOf(currentSpace))
         val ground: @Composable (ViewProfile?) -> Unit = { space ->

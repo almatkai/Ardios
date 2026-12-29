@@ -1281,3 +1281,197 @@ fn a_trimmed_send_batch_is_journaled_before_it_goes_out_and_only_its_sends_count
         ardia_mobile_sync::companion::SendState::Published
     );
 }
+
+const PERSONAL: &str = "personalaaaaaaaaaaaaaaaa";
+
+fn mac_pins(keys: &SyncKeys, folder: &MemoryFolder) {
+    let pin = |url: &str, group: Option<&str>, pos: &str| json!({ "g": group, "u": url, "t": null, "i": null, "ti": url, "pos": pos });
+    let ops = json!([
+        { "k": "pinrow:mail", "h": "0muorpc00.0004.macaaaaaaaaaaaaaaaaaaaaaaa", "v": 0 },
+        { "k": "pinrow:site", "h": "0muorpc00.0005.macaaaaaaaaaaaaaaaaaaaaaaa", "v": 1 },
+        { "k": "pin:t:mail", "h": "0muorpc00.0006.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("https://mail.example/", None, "V") },
+        { "k": "pin:t:site", "h": "0muorpc00.0007.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("https://site.example/", None, "l") },
+        { "k": "pin:g:docs", "h": "0muorpc00.0008.macaaaaaaaaaaaaaaaaaaaaaaa", "v": { "n": "Docs", "i": null, "c": null, "pos": "t" } },
+        { "k": "pin:t:rules", "h": "0muorpc00.0009.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("https://rules.example/", Some("docs"), "V") },
+        { "k": "pgh:rules", "h": "0muorpc00.000a.macaaaaaaaaaaaaaaaaaaaaaaa", "v": "https://rules.example/" },
+    ]);
+    mac_log(
+        keys,
+        folder,
+        &format!("p:{PERSONAL}"),
+        2,
+        &ops,
+        "maaaaaaaaaaaaaaaaaaaaaaaad",
+    );
+}
+
+fn pins_of(view: &ardia_mobile_sync::companion::View) -> (Vec<String>, Vec<String>) {
+    use ardia_mobile_sync::companion::pinned::ViewPinnedSection;
+    let pinned = &view.profiles[0].pinned;
+    (
+        pinned.tiles.iter().map(|t| t.tab.url.clone()).collect(),
+        pinned
+            .sections
+            .iter()
+            .map(|s| match s {
+                ViewPinnedSection::Tab(t) => t.url.clone(),
+                ViewPinnedSection::Group(g) => format!("{}/{}", g.name, g.items.len()),
+            })
+            .collect(),
+    )
+}
+
+#[test]
+fn a_tab_pinned_on_the_phone_reaches_another_device_and_can_be_moved_and_unpinned() {
+    use ardia_mobile_sync::companion::PinPlace::{Favorites, Pinned};
+    let (folder, entropy) = mac_world(21);
+    let keys = SyncKeys::from_entropy(&entropy).unwrap();
+    mac_pins(&keys, &folder);
+    let engine = |device: &str, prefix| {
+        phone(
+            device,
+            Arc::clone(&folder),
+            Arc::new(MemoryStore::new()),
+            &entropy,
+            prefix,
+        )
+    };
+    let mut mine = engine("pinneraaaaaaaaaaaaaaaaaaaa", 'p');
+    assert!(
+        matches!(
+            mine.pin(None, "https://early.example/", "Early", Pinned, PERSONAL),
+            Err(SyncError::Refused)
+        ),
+        "nothing is pinned before the first pull"
+    );
+    mine.cycle(&browsing("Phone"), false, None).unwrap();
+    let news = mine
+        .pin(None, "https://news.example/", "News", Pinned, PERSONAL)
+        .unwrap();
+    let video = mine
+        .pin(None, "https://video.example/", "Video", Favorites, PERSONAL)
+        .unwrap();
+    let placed = (
+        vec![
+            "https://mail.example/".into(),
+            "https://video.example/".into(),
+        ],
+        vec![
+            "https://site.example/".into(),
+            "https://news.example/".into(),
+            "Docs/1".into(),
+        ],
+    );
+    assert_eq!(pins_of(&mine.current_view().unwrap()), placed);
+    assert_eq!(
+        mine.pin(None, "https://news.example/", "News", Pinned, PERSONAL)
+            .unwrap(),
+        news,
+        "the same page isn't pinned twice"
+    );
+    assert!(matches!(
+        mine.pin(None, "javascript:alert(1)", "No", Pinned, PERSONAL),
+        Err(SyncError::Refused)
+    ));
+    mine.cycle(&browsing("Phone"), false, None).unwrap();
+    let mut other = engine("readeraaaaaaaaaaaaaaaaaaaa", 'o');
+    let seen = other.cycle(&browsing("Other"), false, None).unwrap();
+    assert_eq!(pins_of(&seen.snapshot.unwrap().view), placed);
+
+    mine.pin(Some("site"), "", "", Favorites, PERSONAL).unwrap();
+    mine.pin(Some("rules"), "", "", Pinned, PERSONAL).unwrap();
+    mine.unpin(&video, PERSONAL).unwrap();
+    mine.unpin("mail", PERSONAL).unwrap();
+    let moved = (
+        vec!["https://site.example/".into()],
+        vec![
+            "https://news.example/".into(),
+            "https://rules.example/".into(),
+        ],
+    );
+    assert_eq!(pins_of(&mine.current_view().unwrap()), moved);
+    mine.cycle(&browsing("Phone"), false, None).unwrap();
+    let seen = other.cycle(&browsing("Other"), false, None).unwrap();
+    assert_eq!(pins_of(&seen.snapshot.unwrap().view), moved);
+    let quiet = mine.cycle(&browsing("Phone"), false, None).unwrap();
+    assert_eq!(quiet.published, 0);
+    let merged = typescript_style_merge(folder.as_ref(), &keys, &format!("p:{PERSONAL}"), START);
+    assert_eq!(
+        merged["pin:g:docs"]["n"], "Docs",
+        "a group stays its owner's to change"
+    );
+    assert!(merged["pgh:rules"].is_null());
+}
+
+#[test]
+fn a_pin_that_could_not_be_saved_leaves_nothing_behind() {
+    use ardia_mobile_sync::companion::PinPlace::Pinned;
+    let (folder, entropy) = mac_world(22);
+    mac_pins(&SyncKeys::from_entropy(&entropy).unwrap(), &folder);
+    let store = Arc::new(MemoryStore::new());
+    let mut engine = phone(
+        "unsavedaaaaaaaaaaaaaaaaaaa",
+        folder,
+        Arc::clone(&store),
+        &entropy,
+        'u',
+    );
+    engine.cycle(&browsing("Phone"), false, None).unwrap();
+    let before = pins_of(&engine.current_view().unwrap());
+    store.fail_writes(&[LocalFile::State]);
+    assert!(matches!(
+        engine.pin(None, "https://news.example/", "News", Pinned, PERSONAL),
+        Err(SyncError::CouldNotSave)
+    ));
+    assert!(engine.unpin("mail", PERSONAL).is_err());
+    assert_eq!(pins_of(&engine.current_view().unwrap()), before);
+    store.fail_writes(&[]);
+    assert_eq!(
+        engine
+            .cycle(&browsing("Phone"), false, None)
+            .unwrap()
+            .published,
+        0
+    );
+}
+
+#[test]
+fn a_group_stays_in_its_place_when_the_row_above_it_leaves() {
+    use ardia_mobile_sync::companion::PinPlace::Favorites;
+    let (folder, entropy) = mac_world(23);
+    let keys = SyncKeys::from_entropy(&entropy).unwrap();
+    let pin = |url: &str, group: Option<&str>, pos: &str| json!({ "g": group, "u": url, "t": null, "i": null, "ti": url, "pos": pos });
+    let ops = json!([
+        { "k": "pinrow:one", "h": "0muorpc00.0004.macaaaaaaaaaaaaaaaaaaaaaaa", "v": 1 },
+        { "k": "pinrow:two", "h": "0muorpc00.0005.macaaaaaaaaaaaaaaaaaaaaaaa", "v": 1 },
+        { "k": "pinrow:three", "h": "0muorpc00.0006.macaaaaaaaaaaaaaaaaaaaaaaa", "v": 1 },
+        { "k": "pin:t:one", "h": "0muorpc00.0007.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("one", None, "B") },
+        { "k": "pin:t:two", "h": "0muorpc00.0008.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("two", None, "V") },
+        { "k": "pin:t:three", "h": "0muorpc00.0009.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("three", None, "l") },
+        { "k": "pin:g:docs", "h": "0muorpc00.000a.macaaaaaaaaaaaaaaaaaaaaaaa", "v": { "n": "Docs", "i": null, "c": null, "pos": "t" } },
+        { "k": "pin:t:rules", "h": "0muorpc00.000b.macaaaaaaaaaaaaaaaaaaaaaaa", "v": pin("rules", Some("docs"), "V") },
+        { "k": "pord:g:docs", "h": "0muorpc00.000c.macaaaaaaaaaaaaaaaaaaaaaaa", "v": { "a": "two" } },
+    ]);
+    mac_log(
+        &keys,
+        &folder,
+        &format!("p:{PERSONAL}"),
+        2,
+        &ops,
+        "maaaaaaaaaaaaaaaaaaaaaaaad",
+    );
+    let mut mine = phone(
+        "anchoraaaaaaaaaaaaaaaaaaaa",
+        folder,
+        Arc::new(MemoryStore::new()),
+        &entropy,
+        'a',
+    );
+    mine.cycle(&browsing("Phone"), false, None).unwrap();
+    let rows = |mine: &SyncEngine| pins_of(&mine.current_view().unwrap()).1;
+    assert_eq!(rows(&mine), ["one", "two", "Docs/1", "three"]);
+    mine.pin(Some("two"), "", "", Favorites, PERSONAL).unwrap();
+    assert_eq!(rows(&mine), ["one", "Docs/1", "three"]);
+    mine.unpin("one", PERSONAL).unwrap();
+    assert_eq!(rows(&mine), ["Docs/1", "three"]);
+}

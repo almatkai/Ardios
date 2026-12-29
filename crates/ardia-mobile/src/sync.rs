@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ardia_mobile_sync::companion::pinning::PinPlace;
 use ardia_mobile_sync::companion::send_state::SendState;
 use ardia_mobile_sync::engine::{CachedSnapshot, FolderCheck};
 use ardia_mobile_sync::{
@@ -20,8 +21,8 @@ pub use bridge::{
     LocalStore, LocalStoreError, SyncFolder, SyncFolderError, sync_folder_at, sync_store_at,
 };
 pub use records::{
-    CachedSyncView, SyncAttention, SyncCycle, SyncSearch, SyncSnapshot, SyncStart, SyncStarted,
-    SyncView,
+    CachedSyncView, SyncAttention, SyncCycle, SyncPinned, SyncSearch, SyncSnapshot, SyncStart,
+    SyncStarted, SyncView,
 };
 
 use crate::core::Inner;
@@ -303,6 +304,71 @@ impl SyncSession {
         checked_text(&profile_sync_id, "profile")?;
         self.with_engine(move |engine| Ok(engine.remove_bookmark(&key, &profile_sync_id)?))
             .await
+    }
+
+    pub async fn pin_tab(
+        &self,
+        url: String,
+        title: String,
+        place: PinPlace,
+        profile_sync_id: String,
+    ) -> CoreResult<SyncPinned> {
+        for (text, field) in [
+            (&url, "url"),
+            (&title, "title"),
+            (&profile_sync_id, "profile"),
+        ] {
+            checked_text(text, field)?;
+        }
+        self.with_engine(move |engine| {
+            let key = engine.pin(None, &url, &title, place, &profile_sync_id)?;
+            Ok(SyncPinned {
+                key,
+                view: engine.current_view()?.into(),
+            })
+        })
+        .await
+    }
+
+    pub async fn move_pin(
+        &self,
+        key: String,
+        place: PinPlace,
+        profile_sync_id: String,
+    ) -> CoreResult<SyncPinned> {
+        checked_text(&key, "key")?;
+        checked_text(&profile_sync_id, "profile")?;
+        self.with_engine(move |engine| {
+            let key = engine.pin(Some(&key), "", "", place, &profile_sync_id)?;
+            Ok(SyncPinned {
+                key,
+                view: engine.current_view()?.into(),
+            })
+        })
+        .await
+    }
+
+    pub async fn show_person(&self, space: String, owner: String) -> CoreResult<SyncView> {
+        checked_text(&space, "space")?;
+        checked_text(&owner, "profile")?;
+        self.with_engine(move |engine| {
+            engine.show_person(&space, &owner)?;
+            Ok(engine.current_view()?.into())
+        })
+        .await
+    }
+
+    pub async fn unpin(&self, key: String, profile_sync_id: String) -> CoreResult<SyncPinned> {
+        checked_text(&key, "key")?;
+        checked_text(&profile_sync_id, "profile")?;
+        self.with_engine(move |engine| {
+            engine.unpin(&key, &profile_sync_id)?;
+            Ok(SyncPinned {
+                key,
+                view: engine.current_view()?.into(),
+            })
+        })
+        .await
     }
 
     pub async fn save_login(

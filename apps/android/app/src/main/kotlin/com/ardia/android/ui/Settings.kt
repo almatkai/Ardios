@@ -1,7 +1,14 @@
 package com.ardia.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -37,6 +44,7 @@ import com.ardia.android.telemetry.TelemetryWords
 import com.ardia.android.telemetry.WhatsSentPane
 import com.ardia.android.update.AppUpdates
 import com.ardia.design.ArdiaSymbols
+import com.ardia.design.LocalReduceMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -91,6 +99,21 @@ internal fun MutableList<SettingsPane>.selectCategory(category: SettingsPane): B
     return true
 }
 
+private object SettingsMotion {
+    private const val ASIDE = 6
+    private const val HELD_MS = 200
+
+    fun over(still: Boolean): ContentTransform {
+        val fade = fadeIn(BrowserMotion.fade.spec())
+        return (if (still) fade else fade + slideInHorizontally(BrowserMotion.reveal.spec()) { it / ASIDE }) togetherWith fadeOut(snap(HELD_MS))
+    }
+
+    fun away(still: Boolean): ContentTransform {
+        val fade = fadeOut(BrowserMotion.fade.spec())
+        return EnterTransition.None togetherWith if (still) fade else fade + slideOutHorizontally(BrowserMotion.reveal.spec()) { it / ASIDE }
+    }
+}
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun SettingsScreen(browser: Browser) {
@@ -136,8 +159,13 @@ fun SettingsScreen(browser: Browser) {
     val currentSync by rememberUpdatedState(sync)
     val currentFilterListId by rememberUpdatedState(shownFilterListId)
     BackHandler(enabled = stack.size == 1) { browser.closeSettings() }
+    val still = LocalReduceMotion.current
+    GlassGround()
     NavDisplay(
         backStack = visibleStack,
+        transitionSpec = { SettingsMotion.over(still) },
+        popTransitionSpec = { SettingsMotion.away(still) },
+        predictivePopTransitionSpec = { SettingsMotion.away(still) },
         onBack = pop,
         sceneStrategies = listOf(strategy),
         entryProvider = { destination ->

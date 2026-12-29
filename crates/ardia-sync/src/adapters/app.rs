@@ -20,7 +20,7 @@ use crate::links::{
     theme_from_record, without_angles,
 };
 
-fn profile_extraction(
+pub(super) fn profile_extraction(
     values: IndexMap<String, Value>,
     cycle: &CycleContext,
     cx: &ExtractContext,
@@ -36,7 +36,7 @@ fn profile_extraction(
     Extraction::of(values).ignoring(move |key| !mine.contains(key))
 }
 
-fn enabled_links(cx: &CycleContext) -> Vec<(ProfileId, ProfileLink)> {
+pub(super) fn enabled_links(cx: &CycleContext) -> Vec<(ProfileId, ProfileLink)> {
     let state = cx.view.state();
     cx.doc
         .lock()

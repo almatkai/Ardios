@@ -5,12 +5,10 @@ import WebKit
 final class LinkPreviewController: UIViewController {
   private let url: URL
   private let dataStore: WKWebsiteDataStore
-  private let isPrivate: Bool
 
-  init(url: URL, dataStore: WKWebsiteDataStore, isPrivate: Bool) {
+  init(url: URL, dataStore: WKWebsiteDataStore) {
     self.url = url
     self.dataStore = dataStore
-    self.isPrivate = isPrivate
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -19,7 +17,7 @@ final class LinkPreviewController: UIViewController {
 
   override func loadView() {
     let configuration = WKWebViewConfiguration()
-    configuration.websiteDataStore = isPrivate ? dataStore : .default()
+    configuration.websiteDataStore = dataStore
     configuration.allowsInlineMediaPlayback = false
     configuration.allowsPictureInPictureMediaPlayback = false
     configuration.allowsAirPlayForMediaPlayback = false

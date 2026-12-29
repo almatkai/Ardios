@@ -36,17 +36,20 @@ public struct StartRoot: View {
       let rowSides = insets.sideInsets(safeLeading: safe.leading, safeTrailing: safe.trailing)
       let sides = strip?.sides(edge: insets.edge) ?? EdgeInsets(top: 0, leading: rowSides.leading, bottom: 0, trailing: rowSides.trailing)
       ZStack(alignment: .bottom) {
-        backdrop
-        mark
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(.bottom, insets.barTopFromBottom)
-          .padding(.leading, proxy.safeAreaInsets.leading)
-          .padding(.trailing, proxy.safeAreaInsets.trailing)
-          .opacity(searching ? 0 : 1)
-          .scaleEffect(searching && !reduceMotion ? 0.96 : 1)
-          .animation(contentFade, value: searching)
-          .allowsHitTesting(!searching)
-          .accessibilityHidden(searching)
+        ZStack {
+          backdrop
+          mark
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, insets.barTopFromBottom)
+            .padding(.leading, proxy.safeAreaInsets.leading)
+            .padding(.trailing, proxy.safeAreaInsets.trailing)
+            .opacity(searching ? 0 : 1)
+            .scaleEffect(searching && !reduceMotion ? 0.96 : 1)
+            .animation(contentFade, value: searching)
+            .allowsHitTesting(!searching)
+            .accessibilityHidden(searching)
+        }
+        .modifier(SidebarCardPose(screen: screen, corner: insets.displayCorner?.radius ?? 0))
         VStack(spacing: Spacing.small) {
           if !searching, availableSpaces.count > 1 {
             startSpaceDots
@@ -56,6 +59,7 @@ public struct StartRoot: View {
           }
           StartBar(
             leading: StartLeading.choose(hasTabs: hasTabs, syncEnabled: syncEnabled),
+            sidebarSymbol: model.sidebar.onRight ? "sidebar.right" : "sidebar.left",
             plusWidth: StartPlusWidth.width(span: screen.width - sides.leading - sides.trailing, control: BarInsets.control, gap: insets.gap, strip: strip),
             gap: insets.gap,
             strip: strip,
@@ -66,6 +70,10 @@ public struct StartRoot: View {
             spaces: availableSpaces,
             currentSpaceID: spaceDirectory?.currentSpace?.id ?? availableSpaces.first?.id,
             actions: StartBarActions(
+              sidebar: {
+                haptics?.play(.selection)
+                model.sidebar.open()
+              },
               leading: openLeading,
               plus: {
                 guard !searching else { return }
@@ -83,6 +91,7 @@ public struct StartRoot: View {
         }
         .padding(sides)
         .padding(.bottom, insets.bottom)
+        .modifier(SidebarFade())
       }
       .animation(contentFade, value: incognito)
       .ignoresSafeArea()
@@ -187,7 +196,8 @@ public struct StartRoot: View {
       model.shell.surface == .start,
       model.shell.search == nil,
       !model.shell.isPresenting,
-      !model.shell.isOnboarding
+      !model.shell.isOnboarding,
+      !model.sidebar.isShown
     else { return }
     autoOpenedNewTab = true
     openSearch(anchor: .startPlus)

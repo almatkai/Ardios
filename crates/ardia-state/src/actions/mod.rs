@@ -853,6 +853,8 @@ impl<'a> Tx<'a> {
                 space,
                 person,
             } => self.set_space_person(&window, &space, &person),
+            Action::JoinSpace { profile, space } => self.join_space(&profile, &space),
+            Action::ShowSpacePerson { space, person } => self.show_space_person(&space, &person),
             Action::CreatePersonInSpace {
                 window,
                 space,

@@ -6,6 +6,7 @@ pub mod history;
 pub mod passwords;
 pub mod pinned;
 pub mod settings;
+pub mod space_people;
 pub mod tabs;
 #[cfg(test)]
 pub(crate) mod tests_support;
@@ -26,6 +27,9 @@ use serde_json::{Map, Value};
 use super::host::SyncHost;
 
 pub const SHARE: &str = "share:";
+pub const SPACE: &str = "space:";
+pub const PERSON: &str = "person:";
+pub const FRONT: &str = "front:";
 pub const DEVICE: &str = "dev:";
 pub const DEVICE_TABS: &str = "tabs:";
 pub const PROFILE: &str = "prof:";
@@ -563,6 +567,13 @@ fn app_adapter_list(cx: &CycleContext) -> Vec<Box<dyn Adapter>> {
     list.push(from_session(Box::new(app::ProfileFlagAdapter::open_tabs(
         cx,
     ))));
+    list.push(from_session(Box::new(
+        space_people::SpaceMembersAdapter::new(cx),
+    )));
+    list.push(from_session(Box::new(space_people::PeopleAdapter::new(cx))));
+    list.push(from_session(Box::new(
+        space_people::SpaceFrontsAdapter::new(cx),
+    )));
     list.push(Box::new(app::DeviceAdapter::new(cx, false)));
     list
 }

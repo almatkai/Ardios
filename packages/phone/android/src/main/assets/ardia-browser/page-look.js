@@ -47,6 +47,62 @@
     walk(document, 0);
     return hits;
   };
+  const floorUnder = (box) => {
+    const width = box.getBoundingClientRect().width;
+    const least = Math.min(box.scrollHeight, window.innerHeight) * 0.5;
+    let floor = null;
+    for (let node = box, depth = 0; depth < 8; depth++) {
+      node = [...(node.children || [])].reverse().find((child) => {
+        const r = child.getBoundingClientRect();
+        return child !== box.ardiaBottomSpacer && r.width >= width * 0.9 && r.height >= least && !/^(absolute|fixed)$/.test(getComputedStyle(child).position);
+      });
+      if (!node) break;
+      floor = opaque(getComputedStyle(node).backgroundColor) || floor;
+    }
+    return floor;
+  };
+  const roomName = 'data-ardia-bottom-room';
+  const scrollsItself = (el) => {
+    if (el === scrollRoot || el === document.documentElement) return false;
+    if (!/^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) return false;
+    return el !== document.body || getComputedStyle(document.documentElement).overflowY !== 'visible';
+  };
+  const overThePage = (el) => {
+    for (let node = el; node; node = composedParent(node)) {
+      if (getComputedStyle(node).position === 'fixed') return true;
+    }
+    return false;
+  };
+  const findRoom = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (!(clearanceDp > 0) || !document.elementsFromPoint || !scrollRoot) return null;
+    const pageScrolls = scrollRoot.scrollHeight > h + 12;
+    const seen = new Set();
+    let resting = null;
+    for (const x of [0.5, 0.1, 0.9]) {
+      for (const hit of collectHits(Math.round(w * x), h - 8)) {
+        for (let el = hit; el && !seen.has(el); el = composedParent(el)) {
+          seen.add(el);
+          if (!scrollsItself(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.bottom < h - 16 || r.width < w * 0.6 || r.height < h * 0.5) continue;
+          if (pageScrolls && !overThePage(el)) continue;
+          if (el.scrollHeight > el.clientHeight + 1) return el;
+          resting = resting || el;
+        }
+      }
+    }
+    return resting;
+  };
+  const scrollsUnderTheBar = (el) => {
+    for (let node = composedParent(el); node; node = composedParent(node)) {
+      if (!scrollsItself(node)) continue;
+      const room = node.hasAttribute(roomName) ? clearanceDp : 0;
+      if (node.scrollHeight - room > node.clientHeight + 1 && node.getBoundingClientRect().bottom >= window.innerHeight - 16) return true;
+    }
+    return false;
+  };
   const detectBottom = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -105,7 +161,7 @@
                   style.pointerEvents !== 'none' && r.right > 12 && r.left < w - 12) {
                 return { element: el, color: bg };
               }
-              if (viewportLocked && style.pointerEvents !== 'none' && r.bottom >= h - 72 && r.top < h && r.height >= 16 && r.height <= h * 0.35 && el.matches?.(interactive)) {
+              if (viewportLocked && style.pointerEvents !== 'none' && r.bottom >= h - 72 && r.top < h && r.height >= 16 && r.height <= h * 0.35 && el.matches?.(interactive) && !scrollsUnderTheBar(el)) {
                 return { element: el, color: bg };
               }
               if (pos === 'absolute' && nearBottom && r.width >= w * 0.35 && hasAction) {
@@ -147,11 +203,27 @@
     }
     return { ...next, docked: !!next.element };
   };
+  const menuSpan = (element) => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (!element || !(w > 0)) return null;
+    let top = element.getBoundingClientRect().top;
+    for (let node = composedParent(element); node && node !== body && node !== document.documentElement; node = composedParent(node)) {
+      const r = node.getBoundingClientRect();
+      if (r.height > h * 0.35 || r.bottom < h - 72) break;
+      top = Math.min(top, r.top);
+    }
+    const height = h - top;
+    return height > 0 && height <= h * 0.35 ? height / w : 0;
+  };
   const scale = window.visualViewport?.scale;
   const current = measureBottom();
+  const bottomBarSpan = menuSpan(current.element);
   const bottomBar = current.docked;
   let needsNativeClearance = false;
   const bottomBarColor = current.color;
+  const room = bottomBar ? null : findRoom();
+  const roomFloor = room && floorUnder(room);
   const isViewportLocked = () => !!scrollRoot && scrollRoot.scrollHeight <= window.innerHeight + 12;
   const viewportLocked = isViewportLocked();
   if (window.ardiaPage?.postMessage && window.MutationObserver) {
@@ -161,7 +233,9 @@
       timer = 0;
       const next = measureBottom();
       if (window.visualViewport?.scale !== scale || next.docked !== bottomBar || next.color !== current.color ||
-          (next.element && next.element !== current.element) || isViewportLocked() !== viewportLocked) {
+          (next.element && next.element !== current.element) || isViewportLocked() !== viewportLocked ||
+          (!next.docked && findRoom() !== room) || (room && floorUnder(room) !== roomFloor) || (overflowing && spacer?.isConnected === false) ||
+          (needsClearance && (body.scrollHeight > body.clientHeight + 1) !== overflowing)) {
         window.ardiaPage.postMessage('bottomControlsChanged');
       }
     };
@@ -226,8 +300,48 @@
     window.removeEventListener('scroll', padStyle.ardiaMatchFooter);
     window.removeEventListener('resize', padStyle.ardiaMatchFooter);
   }
-  const needsClearance = clearanceDp > 0 && !bottomBar && !viewportLocked && body;
+  const needsClearance = clearanceDp > 0 && !bottomBar && !viewportLocked && !room && body;
   const clearance = Math.ceil(clearanceDp / (scale > 0 && scale < 1 ? scale : 1));
+  const held = window.__ardiaBottomRoom;
+  if (held && held.element !== room) {
+    held.element.removeAttribute(roomName);
+    held.root.adoptedStyleSheets = held.root.adoptedStyleSheets.filter(sheet => sheet !== held.sheet);
+    delete window.__ardiaBottomRoom;
+  }
+  if (room) {
+    const kept = held?.element === room ? held : null;
+    const distance = room.scrollHeight - room.clientHeight - room.scrollTop;
+    const atEnd = distance <= 2 && (kept || room.scrollHeight > room.clientHeight + 1);
+    const base = kept ? kept.base : parseFloat(getComputedStyle(room).paddingBottom || '0') || 0;
+    const border = kept ? kept.border : parseFloat(getComputedStyle(room).borderBottomWidth || '0') || 0;
+    const sheet = kept?.sheet || new CSSStyleSheet();
+    const place = room.getRootNode?.();
+    const root = place?.host ? place : document;
+    const worn = () => [...root.adoptedStyleSheets].includes(sheet) && room.hasAttribute(roomName);
+    const total = Math.round(base + clearance);
+    const floor = roomFloor ? `background-color:${roomFloor} !important;` : '';
+    if (!kept || kept.total !== total || kept.floor !== roomFloor || !worn()) {
+      const before = room.scrollHeight;
+      const grown = clearance - (kept && worn() ? kept.total - base : 0);
+      const height = room.getBoundingClientRect().height;
+      room.setAttribute(roomName, '');
+      if (![...root.adoptedStyleSheets].includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      const only = `[${roomName}]`;
+      const boxed = () => Math.abs(room.getBoundingClientRect().height - height) > 1 ? `${only}{box-sizing:border-box !important;}` : '';
+      let rule = `${only}{padding-bottom:${total}px !important;scroll-padding-bottom:${total}px !important;${floor}}`;
+      sheet.replaceSync(rule);
+      sheet.replaceSync(rule + boxed());
+      if (before > room.clientHeight + 1 && room.scrollHeight < before + grown - 2) {
+        rule = `${only}{border-bottom:${Math.round(border + clearance)}px solid transparent !important;${floor}}`;
+        sheet.replaceSync(rule);
+        sheet.replaceSync(rule + boxed());
+      }
+      window.__ardiaBottomRoom = { element: room, root, sheet, base, border, total, floor: roomFloor };
+      if (atEnd) room.scrollTo({ top: room.scrollHeight, behavior: 'instant' });
+    }
+  }
+  const pageAtEnd = !!scrollRoot && scrollRoot.scrollTop > 0 && scrollRoot.scrollHeight - scrollRoot.scrollTop - window.innerHeight <= 2;
+  const pageHeight = scrollRoot?.scrollHeight;
   const overflowing = needsClearance && body.scrollHeight > body.clientHeight + 1;
   let spacer = body?.ardiaBottomSpacer;
   if (overflowing) {
@@ -238,6 +352,7 @@
       spacer.style.cssText = 'all:initial;display:block;clear:both;flex:none;pointer-events:none;';
     }
     if (spacer.style.height !== clearance + 'px') spacer.style.height = clearance + 'px';
+    spacer.style.backgroundColor = floorUnder(body) || '';
     if (body.lastElementChild !== spacer) body.appendChild(spacer);
   } else {
     spacer?.remove();
@@ -258,6 +373,7 @@
     const applied = getComputedStyle(body);
     needsNativeClearance = !(parseFloat(applied.paddingBottom) >= total - 0.5);
     const originalShadow = applied.boxShadow;
+    const shadowOf = color => `body{box-shadow:inset 0 -${clearance}px 0 ${color}${originalShadow === 'none' ? '' : ', ' + originalShadow} !important;}`;
     let matchedHeight = 0;
     const matchFooter = event => {
       if (!padStyle.isConnected) return;
@@ -283,8 +399,7 @@
       };
       const color = at(width * 0.1);
       const match = color && color !== background && color === at(width * 0.9);
-      const shadow = originalShadow === 'none' ? '' : ', ' + originalShadow;
-      const css = match ? rule + `body{box-shadow:inset 0 -${clearance}px 0 ${color}${shadow} !important;}` : rule;
+      const css = match ? rule + shadowOf(color) : rule;
       if (padStyle.textContent !== css) padStyle.textContent = css;
     };
     if (!needsNativeClearance) {
@@ -297,5 +412,6 @@
     padStyle.remove();
     if (body) delete body.dataset.ardiaBasePad;
   }
-  return JSON.stringify({ icon: scored.length ? scored[0].href : null, theme: meta ? resolve(meta.getAttribute('content')) : null, background, content, bottomBar: bottomBar || needsNativeClearance, bottomBarColor });
+  if (pageAtEnd && needsClearance && scrollRoot.scrollHeight > pageHeight) scrollRoot.scrollTo({ top: scrollRoot.scrollHeight, behavior: 'instant' });
+  return JSON.stringify({ icon: scored.length ? scored[0].href : null, theme: meta ? resolve(meta.getAttribute('content')) : null, background, content, bottomBar: bottomBar || needsNativeClearance, bottomBarColor, bottomBarSpan });
 })

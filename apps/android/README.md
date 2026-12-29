@@ -15,6 +15,12 @@ resources (`res-launcher`, `res-system`, `res-shortcuts`) and the development ke
 The seeded Material palettes come from `packages/phone/src/materialSchemes.ts`. The build reads nothing from
 `apps/phone`.
 
+The release APK carries the baseline profile twice on purpose. `assets/dexopt/baseline.prof` only takes
+effect after an overnight compile. `assets/art-profile/baseline.prof`, written by `embedReleaseArtProfile`,
+makes Android 15 and later compile the app while installing it, so the first gestures aren't interpreted.
+Check with `adb install --no-incremental`, then `adb shell dumpsys package dexopt`: the app must say
+`speed-profile`, not `verify`.
+
 ## Shared tests
 
 Tests of Kotlin shared from `packages/phone/android` stay in `packages/phone/android/src/test`.

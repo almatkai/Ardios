@@ -1442,7 +1442,7 @@ classify_actions! {
     layout_without_an_op {
         OpenBackgroundWindow CancelFreshTab UnloadTopApp PopOutTopApp SelectTabs RemoveClosedPin
         RenameTileFolder CreateProfileAs OpenInContainer MoveTabToContainer ReorderProfiles
-        OpenPeekAt CreatePerson CreateSpace DeletePerson SetSpacePerson CreatePersonInSpace
+        OpenPeekAt CreatePerson CreateSpace DeletePerson SetSpacePerson ShowSpacePerson JoinSpace CreatePersonInSpace
     }
     not_layout {
         SetWindowFrame SetFullScreen ToggleSidebar SetSidebarPeeking SetLastTabKeepsWindow

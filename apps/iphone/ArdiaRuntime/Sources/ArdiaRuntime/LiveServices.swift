@@ -23,6 +23,8 @@ public final class LiveServices {
   public let deckSource: LiveDeckSource
   public let library: LiveLibrarySource
   public let pageMenu: LivePageMenuSource
+  public let pins: LiveSidePins
+  public let profiles: LiveProfiles
   public let sites: SiteStore
   public let nightShade: NightShadeController
   public let notifications: LiveNotifications
@@ -42,6 +44,7 @@ public final class LiveServices {
   private var recentTabsWatch: Task<Void, Never>?
   private var privateBrowsingWatch: Task<Void, Never>?
   private var lookWatch: Task<Void, Never>?
+  private var webProfilesWatch: Task<Void, Never>?
   private var tabsInUseWatch: Task<Void, Never>?
   private var archiveIntervalWatch: Task<Void, Never>?
 
@@ -54,10 +57,16 @@ public final class LiveServices {
     self.web = web
     self.offersDefaultBrowser = offersDefaultBrowser
     let sync = SyncCoordinator(runtime: runtime, paths: paths, deviceName: deviceName)
-    let deckSource = LiveDeckSource(runtime: runtime, model: model, tabsInUse: { [weak web] in web?.tabIDsInUse ?? [] })
+    let keeper = SpaceKeeper()
+    let phonePins = PhonePins()
+    let deckSource = LiveDeckSource(runtime: runtime, model: model, tabsInUse: { [weak web] in web?.tabIDsInUse ?? [] }, keeper: keeper)
     let currentSpace: () -> String? = { [weak deckSource] in deckSource?.snapshot.currentSpaceId }
     let vault = LiveLoginVault(sync: sync, currentSpace: currentSpace)
     self.sync = sync
+    let pins = LiveSidePins(sync: sync, keeper: keeper, phone: phonePins)
+    self.pins = pins
+    profiles = LiveProfiles(
+      keeper: keeper, runtime: runtime, model: model, deck: deckSource, sync: sync, pins: pins, phonePins: phonePins, web: web)
     self.deckSource = deckSource
     self.vault = vault
     let sites = SiteStore()
@@ -97,7 +106,9 @@ public final class LiveServices {
         },
         spaces: { [weak sync, weak deckSource] in
           guard let sync else { return SpacesState(sync: .off) }
-          return ViewMapping.spaces(view: sync.view, health: sync.health, currentSpace: deckSource?.snapshot.currentSpaceId)
+          return ViewMapping.spaces(
+            view: LiveProfiles.shown(sync.view, line: deckSource?.snapshot.spaces.map(\.id) ?? []), health: sync.health,
+            currentSpace: deckSource?.snapshot.currentSpaceId)
         },
         privateDownloads: { [weak web, weak model] in
           guard let model, let downloads = web?.downloads else { return [] }
@@ -135,6 +146,11 @@ public final class LiveServices {
     guard !started else { return }
     started = true
     SyncBackground.coordinator = sync
+    profiles.changed = { [weak self] in
+      if self?.model?.shell.surface == .deck { self?.deck?.deck.refresh() }
+    }
+    profiles.start()
+    watchWebProfiles()
     web.loginVault = vault
     web.hiddenElements = LiveHiddenElements(runtime: runtime)
     web.sites = sites
@@ -200,6 +216,7 @@ public final class LiveServices {
       }
       if settings.bool(.autoOpenSearch) { model?.openSearchOnLaunch() }
       await sync.start()
+      profiles.settleWithoutSync()
       watchUnlistedIcons()
       SyncBackground.schedule()
     }
@@ -227,7 +244,17 @@ public final class LiveServices {
         notifications.dismissPrivatePreview()
         web.sync(with: model.tabs)
         nightShade.endPrivateBrowsing()
+        model.tabNames.forgetPrivate()
       }
+    }
+  }
+
+  private func watchWebProfiles() {
+    guard let model else { return }
+    let keeper = profiles.keeper
+    let web = web
+    webProfilesWatch = Task {
+      for await (tabs, _) in Observations({ (model.tabs, keeper.lineup) }) { web.profilesChanged(in: tabs) }
     }
   }
 
@@ -337,7 +364,10 @@ public final class LiveServices {
   }
 
   private func writeWidgets(_ view: SyncView?) {
-    var snapshot = ViewMapping.widgetSnapshot(view: view, currentSpace: deckSource.snapshot.currentSpaceId)
+    let shown = deckSource.snapshot
+    let line = shown.spaces.map { LiveProfiles.wireProfile($0.id, in: profiles.keeper) }
+    let current = shown.currentSpaceId.map { LiveProfiles.wireProfile($0, in: profiles.keeper) }
+    var snapshot = ViewMapping.widgetSnapshot(view: LiveProfiles.shown(view, line: line), currentSpace: current)
     snapshot.recentTabs = recentTabs
     write(snapshot, kinds: nil)
   }
@@ -374,8 +404,9 @@ public final class LiveServices {
     let pages = await (services?.web ?? .shared).forgetSession()
     guard !Task.isCancelled, isCurrent() else { return false }
     services?.nightShade.forgetTones()
+    services?.model?.tabNames.forgetAll()
     let icons = await FaviconLoader.shared.forget()
-    await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+    await WebProfiles.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     guard !Task.isCancelled, isCurrent() else { return false }
     let widgets = await services?.forgetWidgetTabs() ?? true
     guard !Task.isCancelled, isCurrent() else { return false }

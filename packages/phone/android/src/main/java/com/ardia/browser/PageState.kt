@@ -32,6 +32,7 @@ data class PageState(
     val backgroundColor: Int? = null,
     val hasBottomBar: Boolean = false,
     val bottomBarColor: Int? = null,
+    val bottomBarSpan: Float = 0f,
     val security: PageSecurity = PageSecurity.None,
     val failure: PageLoadFailure? = null,
     val pageZoom: Double = 1.0,

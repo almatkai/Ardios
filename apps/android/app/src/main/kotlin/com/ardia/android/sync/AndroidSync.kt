@@ -19,6 +19,8 @@ import com.ardia.mobile.HistoryScope
 import com.ardia.mobile.LocalFile
 import com.ardia.mobile.LocalStore
 import com.ardia.mobile.OpenRequest
+import com.ardia.mobile.PinPlace
+import com.ardia.mobile.SyncPinned
 import com.ardia.mobile.PhraseCheck
 import com.ardia.mobile.Received
 import com.ardia.mobile.ReceivedTab
@@ -381,6 +383,43 @@ class AndroidSync(
         } catch (error: CoreException) {
             Log.w(TAG, "sync.send ${describe(error)}")
             false
+        }
+    }
+
+    suspend fun pinTab(url: String, title: String, place: PinPlace, spaceId: String): String? =
+        changePins { it.pinTab(url, title, place, spaceId) }
+
+    suspend fun movePin(key: String, place: PinPlace, spaceId: String): String? =
+        changePins { it.movePin(key, place, spaceId) }
+
+    suspend fun unpin(key: String, spaceId: String): String? =
+        changePins { it.unpin(key, spaceId) }
+
+    fun showPerson(space: String, owner: String) {
+        val current = session ?: return
+        scope.launch {
+            try {
+                val view = current.showPerson(space, owner)
+                if (session === current) showView(view, null)
+                cycleNow()
+            } catch (error: CoreException) {
+                Log.w(TAG, "sync.showPerson ${describe(error)}")
+            }
+        }
+    }
+
+    private suspend fun changePins(change: suspend (SyncSession) -> SyncPinned): String? {
+        val current = session ?: return null
+        return try {
+            val pinned = change(current)
+            if (session === current) showView(pinned.view, null)
+            NativeTelemetry.count(Counted.PinsChanged)
+            scope.launch { cycleNow() }
+            pinned.key
+        } catch (error: CoreException) {
+            Log.w(TAG, "sync.pins ${describe(error)}")
+            NativeTelemetry.count(Counted.PinChangesFailed)
+            null
         }
     }
 

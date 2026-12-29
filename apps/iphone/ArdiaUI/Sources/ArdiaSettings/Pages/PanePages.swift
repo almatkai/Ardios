@@ -98,6 +98,18 @@ struct TabsPage: View {
         )) {
           ForEach(TabViewStyle.allCases) { Text($0.title).tag($0) }
         }
+        SettingPicker(.sidebarSide, systemImage: services.bool(.sidebarOnRight) ? "sidebar.right" : nil, selection: Binding(
+          get: { services.bool(.sidebarOnRight) ? SidebarSide.right : .left },
+          set: { services.setBool(.sidebarOnRight, $0 == .right) }
+        )) {
+          ForEach(SidebarSide.allCases) { Text($0.title).tag($0) }
+        }
+        SettingPicker(.sidebarLayout, selection: Binding(
+          get: { services.bool(.sidebarAtBottom) ? SidebarLayout.bottom : .top },
+          set: { services.setBool(.sidebarAtBottom, $0 == .bottom) }
+        )) {
+          ForEach(SidebarLayout.allCases) { Text($0.title).tag($0) }
+        }
         SettingPicker(.archiveInactiveTabs, selection: services.choiceBinding(.autoArchiveInterval, as: TabArchiveInterval.self)) {
           ForEach(TabArchiveInterval.allCases) { Text($0.title).tag($0) }
         }

@@ -119,7 +119,7 @@ struct LiveLoginVaultTests {
     func profile(_ id: String, owner: String, isDefault: Bool) -> ViewProfile {
       ViewProfile(
         syncId: id, name: id, color: nil, icon: nil, isDefault: isDefault, theme: nil, sendTargets: [], deviceTabs: [],
-        pinned: ViewPinned(tiles: [], sections: []), bookmarks: [], history: [], loginsOwner: owner)
+        pinned: ViewPinned(tiles: [], sections: []), bookmarks: [], history: [], loginsOwner: owner, space: nil, isFront: false, person: nil)
     }
     let origin = "https://example.com"
     let view = SyncView(
@@ -129,7 +129,7 @@ struct LiveLoginVaultTests {
         ViewLoginOwner(owner: "owner-work", logins: [ViewLogin(origin: origin, username: "w@example.com", sealed: "s1")]),
         ViewLoginOwner(owner: "owner-home", logins: [ViewLogin(origin: origin, username: "h@example.com", sealed: "s2")]),
       ],
-      loginsTruncated: false, search: nil, look: nil)
+      loginsTruncated: false, search: nil, look: nil, spaceRules: nil)
     #expect(LiveLoginVault.logins(in: view, space: "work", origin: origin).map(\.login.username) == ["w@example.com"])
     #expect(LiveLoginVault.logins(in: view, space: nil, origin: origin).map(\.login.username) == ["h@example.com"])
     #expect(LiveLoginVault.logins(in: view, space: "work", origin: "https://other.example").isEmpty)

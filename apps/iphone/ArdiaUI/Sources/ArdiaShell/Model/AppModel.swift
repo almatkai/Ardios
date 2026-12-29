@@ -12,6 +12,8 @@ public final class AppModel {
   public let core: any CoreServices
   public let haptics: Haptics
   public let toasts: ToastCenter
+  public let sidebar = SidebarState()
+  public let tabNames: TabNames
 
   public private(set) var shell: ShellState
   public private(set) var tabs: CoreTabsSnapshot
@@ -71,6 +73,7 @@ public final class AppModel {
   @ObservationIgnored public var restoreArchivedTab: (_ tabID: String, _ selecting: Bool) -> Bool = { _, _ in false }
   @ObservationIgnored public var airTraffic: AirTrafficStore?
   @ObservationIgnored public var followSpace: (_ tabID: String?, _ atLaunch: Bool) -> Void = { _, _ in }
+  @ObservationIgnored public var saveBookmark: (_ url: String, _ title: String) async -> BookmarkOutcome = { _, _ in .failed }
   @ObservationIgnored public var moveTabToSpace: (_ tabID: String, _ spaceID: String) -> Bool = { _, _ in false }
 
   public init(
@@ -80,9 +83,11 @@ public final class AppModel {
     background: any BackgroundWork = ImmediateBackgroundWork(),
     now: @escaping () -> ContinuousClock.Instant = { .now },
     wallClockMs: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-    toastClock: any Clock<Duration> = ContinuousClock()
+    toastClock: any Clock<Duration> = ContinuousClock(),
+    tabNames: TabNames = TabNames()
   ) {
     self.core = core
+    self.tabNames = tabNames
     self.haptics = haptics
     self.background = background
     self.now = now
@@ -265,6 +270,14 @@ public final class AppModel {
     } catch {
       reportStorage(error)
       return false
+    }
+  }
+
+  func apply(_ action: CoreTabAction) {
+    do {
+      tabs = try core.apply(action, nowMs: wallClockMs())
+    } catch {
+      reportStorage(error)
     }
   }
 
@@ -594,6 +607,7 @@ public final class AppModel {
     }
     guard hydrationPending, tabs.revision > 0 || !tabs.tabs.isEmpty else { return }
     hydrationPending = false
+    tabNames.keep(only: Set(tabs.tabs.map(\.id)))
     let wanted = restoredSurface ?? (tabs.selected?.hasPage == true ? .browsing : .start)
     restoredSurface = nil
     guard shell.surface == .start, shell.search == nil, !shell.isOnboarding else { return }

@@ -23,7 +23,7 @@ extension WebSession {
     closePeek()
     model.personActed()
     let id = UUID()
-    let tab = WebTab(id: "peek-\(id.uuidString)", isPrivate: source.isPrivate, url: page, title: "", session: self, isPeek: true)
+    let tab = WebTab(id: "peek-\(id.uuidString)", isPrivate: source.isPrivate, url: page, title: "", session: self, isPeek: true, profile: source.profile)
     tab.makeLive()
     peek = PagePeek(id: id, tab: tab, sourceID: source.id)
     haptics?.play(.impact)

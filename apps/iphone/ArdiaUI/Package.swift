@@ -14,6 +14,7 @@ let strict: [SwiftSetting] = [
 let features = [
   "ArdiaBrowsing",
   "ArdiaDuo",
+  "ArdiaSidebar",
   "ArdiaWeb",
   "ArdiaSearch",
   "ArdiaStart",
@@ -63,6 +64,7 @@ let testTargets: [Target] = [
   .testTarget(name: "ArdiaSystemTests", dependencies: ["ArdiaSystem", "ArdiaIntegration", "ArdiaShell", "ArdiaTestSupport"], swiftSettings: strict),
   .testTarget(name: "ArdiaWebTests", dependencies: ["ArdiaWeb", "ArdiaShell", "ArdiaTestSupport"], swiftSettings: strict),
   .testTarget(name: "ArdiaDuoTests", dependencies: ["ArdiaDuo", "ArdiaShell", "ArdiaDesign"], swiftSettings: strict),
+  .testTarget(name: "ArdiaSidebarTests", dependencies: ["ArdiaSidebar", "ArdiaShell", "ArdiaDesign", "ArdiaTestSupport"], swiftSettings: strict),
   .testTarget(name: "ArdiaBrowsingTests", dependencies: ["ArdiaBrowsing", "ArdiaWeb", "ArdiaDesign"], swiftSettings: strict),
 ]
 

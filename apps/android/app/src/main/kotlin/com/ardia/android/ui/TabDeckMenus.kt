@@ -234,7 +234,7 @@ private fun RecentlyClosedSheet(browser: Browser, onDismiss: () -> Unit) {
 @Composable
 private fun ClosedTabRow(tab: Tab, modifier: Modifier, onReopen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val title = tab.title.ifBlank { shownHost(tab.url).ifBlank { "Untitled Tab" } }
+    val title = tabTitle(tab)
     Row(
         modifier = modifier
             .fillMaxWidth()

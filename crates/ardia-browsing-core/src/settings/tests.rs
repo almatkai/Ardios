@@ -275,3 +275,19 @@ fn from_pairs_insert_loaded_and_unset_work_cleanly() {
         SettingValue::Text("disabled".into())
     );
 }
+
+#[test]
+fn collapse_delay_starts_at_one_second_and_stops_on_half_seconds() {
+    let mut settings = Settings::default();
+    assert_eq!(
+        settings.get(SettingKey::CollapseDelay),
+        SettingValue::Number(1.0)
+    );
+    for (raw, kept) in [("0", 0.0), ("2.7", 2.5), ("60", 5.0), ("-1", 0.0)] {
+        assert!(settings.insert_loaded("settings.collapseDelay", raw));
+        assert_eq!(
+            settings.get(SettingKey::CollapseDelay),
+            SettingValue::Number(kept)
+        );
+    }
+}

@@ -307,6 +307,13 @@ public final class LivePageMenuSource: PageMenuSource {
     }
   }
 
+  public func saveBookmark(url: String, title: String) async -> BookmarkOutcome {
+    guard let client = await runtime.openedClient() else { return .failed }
+    let space = profile
+    guard let added = try? await client.bookmarks.add(url: url, title: title.isEmpty ? url : title, spaceId: space.isEmpty ? nil : space) else { return .failed }
+    return (added.report?.delivered ?? 0) > 0 ? .added : .waiting
+  }
+
   public func addBookmark(url: String, title: String) async -> BookmarkSave {
     guard sync.isEnabled else { return .needsSync }
     if isPinned(url) { return .saved }

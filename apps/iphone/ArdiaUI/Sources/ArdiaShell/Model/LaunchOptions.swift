@@ -14,6 +14,7 @@ public struct LaunchOptions: Hashable, Sendable {
   public var scheme: Scheme?
   public var sheet: SheetRoute?
   public var incognito = false
+  public var sidebar = false
   public var search: LaunchSearch?
 
   public struct LaunchSearch: Hashable, Sendable {
@@ -44,6 +45,7 @@ public struct LaunchOptions: Hashable, Sendable {
     scheme = values["ArdiaColorScheme"].flatMap(Scheme.init(rawValue:))
     sheet = values["ArdiaOpenSheet"].flatMap(Self.sheet(named:))
     incognito = yes("BrowseIncognito")
+    sidebar = yes("ArdiaSidebar")
     let query = values["BrowseQuery"].map { String($0.prefix(256)) }
     let origin = values["ArdiaSearchFrom"]
     if query != nil || origin != nil {
