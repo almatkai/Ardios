@@ -621,3 +621,48 @@ fn following_tabs_brings_pins_and_tabs_but_keeps_each_persons_favourites() {
     assert_eq!(tiles_of(&w, &other), max_favourites);
     check_invariants(&w.state);
 }
+
+#[test]
+fn a_profile_that_joins_a_space_waits_behind_the_one_on_screen() {
+    let Setup {
+        mut w,
+        win,
+        home,
+        other,
+        other_person,
+    } = setup();
+    w.act(Action::JoinSpace {
+        profile: other.clone(),
+        space: home.clone(),
+    });
+    assert_eq!(members(&w.state, &home), vec![home.clone(), other.clone()]);
+    assert_eq!(spaces(&w.state), vec![home.clone()]);
+    assert_eq!(front_of(&w.state, &other), home);
+    assert_eq!(person_of(&w.state, &other).unwrap().key, other_person);
+    assert_eq!(w.state.windows[&win].profile_id, home);
+    check_invariants(&w.state);
+}
+
+#[test]
+fn a_profile_picked_elsewhere_shows_in_the_window_of_that_space() {
+    let Setup {
+        mut w,
+        win,
+        home,
+        other,
+        other_person,
+    } = setup();
+    let shown = w
+        .act(Action::ShowSpacePerson {
+            space: home.clone(),
+            person: other_person.clone(),
+        })
+        .profile
+        .unwrap();
+    assert_ne!(shown, home);
+    assert_ne!(shown, other);
+    assert_eq!(front_of(&w.state, &home), shown);
+    assert_eq!(w.state.windows[&win].profile_id, shown);
+    assert_eq!(person_of(&w.state, &shown).unwrap().key, other_person);
+    check_invariants(&w.state);
+}

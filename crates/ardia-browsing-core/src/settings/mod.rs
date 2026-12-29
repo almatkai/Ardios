@@ -196,6 +196,10 @@ settings! {
     SwipeHintShown = "tabs.swipeHintShown", Kind::Flag, SettingValue::Bool(false);
     DeckGrid = "tabs.deckGrid", Kind::Flag, SettingValue::Bool(false);
     TabsStayInPlace = "tabs.stayInPlace", Kind::Flag, SettingValue::Bool(false);
+    SidebarOnRight = "sidebar.onRight", Kind::Flag, SettingValue::Bool(false);
+    SidebarAtBottom = "sidebar.atBottom", Kind::Flag, SettingValue::Bool(true);
+    SidebarDockedWidth = "sidebar.dockedWidth", Kind::Number { min: -1.0, max: 2000.0, step: 1.0 }, SettingValue::Number(300.0);
+    SidebarShare = "sidebar.share", Kind::Number { min: 34.0, max: 68.0, step: 1.0 }, SettingValue::Number(52.0);
     Color = "settings.color", Kind::OptionalChoice(COLORS), SettingValue::Unset;
     CustomTheme = "settings.customTheme", Kind::Json { longest: 16 * 1024 }, SettingValue::Unset;
     PresetThemes = "settings.presetThemes", Kind::Json { longest: 64 * 1024 }, SettingValue::Text("{}".into());

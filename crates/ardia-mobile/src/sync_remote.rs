@@ -2,11 +2,12 @@ use ardia_mobile_sync::companion::logins::{ViewLogin, ViewLoginOwner};
 use ardia_mobile_sync::companion::pinned::{
     ViewPinned, ViewPinnedGroup, ViewPinnedSection, ViewPinnedTab, ViewPinnedTile,
 };
+use ardia_mobile_sync::companion::pinning::PinPlace;
 use ardia_mobile_sync::companion::send_state::SendState;
 use ardia_mobile_sync::companion::theme::{ThemeColor, ThemeLook, ThemeStop, ViewTheme};
 use ardia_mobile_sync::companion::view::{
     BookmarkRoot, DeviceKind, ViewBookmark, ViewDevice, ViewDeviceTabs, ViewHistory, ViewLook,
-    ViewProfile, ViewTab,
+    ViewPerson, ViewProfile, ViewSpaceRules, ViewTab,
 };
 use ardia_mobile_sync::engine::FolderCheck;
 use ardia_mobile_sync::{
@@ -21,6 +22,12 @@ pub struct FolderEntry {
     pub size: u64,
     pub modified_ms: Option<i64>,
     pub downloaded: bool,
+}
+
+#[uniffi::remote(Enum)]
+pub enum PinPlace {
+    Favorites,
+    Pinned,
 }
 
 #[uniffi::remote(Enum)]
@@ -236,6 +243,22 @@ pub struct ViewProfile {
     pub bookmarks: Vec<ViewBookmark>,
     pub history: Vec<ViewHistory>,
     pub logins_owner: String,
+    pub space: Option<String>,
+    pub is_front: bool,
+    pub person: Option<ViewPerson>,
+}
+
+#[uniffi::remote(Record)]
+pub struct ViewPerson {
+    pub name: String,
+    pub color: Option<String>,
+    pub icon: Option<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct ViewSpaceRules {
+    pub tabs_follow: bool,
+    pub look_follows: bool,
 }
 
 #[uniffi::remote(Record)]

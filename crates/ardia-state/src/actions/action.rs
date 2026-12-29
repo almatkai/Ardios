@@ -452,6 +452,14 @@ pub enum Action {
         space: ProfileId,
         person: String,
     },
+    JoinSpace {
+        profile: ProfileId,
+        space: ProfileId,
+    },
+    ShowSpacePerson {
+        space: ProfileId,
+        person: String,
+    },
     CreatePersonInSpace {
         window: WindowId,
         space: ProfileId,

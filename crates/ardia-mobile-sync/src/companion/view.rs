@@ -100,6 +100,26 @@ pub struct ViewProfile {
     pub bookmarks: Vec<ViewBookmark>,
     pub history: Vec<ViewHistory>,
     pub logins_owner: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_front: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<ViewPerson>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewPerson {
+    pub name: String,
+    pub color: Option<String>,
+    pub icon: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewSpaceRules {
+    pub tabs_follow: bool,
+    pub look_follows: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +155,8 @@ pub struct View {
     pub logins_truncated: bool,
     pub search: Option<ViewSearch>,
     pub look: Option<ViewLook>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_rules: Option<ViewSpaceRules>,
 }
 
 pub fn visible<'a>(
@@ -424,6 +446,72 @@ fn look_of(app: &ScopeState) -> Option<ViewLook> {
     })
 }
 
+fn space_rules_of(app: &ScopeState) -> Option<ViewSpaceRules> {
+    let rule = |name: &str| setting_of(app, name).and_then(|v| v.as_bool());
+    let tabs = rule("spaceTabsFollowProfile");
+    let look = rule("spaceLookFollowsProfile");
+    (tabs.is_some() || look.is_some()).then_some(ViewSpaceRules {
+        tabs_follow: tabs.unwrap_or(false),
+        look_follows: look.unwrap_or(true),
+    })
+}
+
+fn person_of(app: &ScopeState, owner: &str) -> Option<ViewPerson> {
+    let own = app
+        .records
+        .get(&format!("person:{owner}"))
+        .and_then(|r| person_from(&r.v, "n", "c", "i"));
+    own.or_else(|| {
+        let record = app.records.get(&format!("prof:{owner}")).map(|r| &r.v)?;
+        if js::field(record, "d") != Some(&Value::Bool(true)) {
+            return None;
+        }
+        let saved = setting_of(app, "people");
+        saved
+            .as_ref()
+            .and_then(|people| js::field(people, ""))
+            .and_then(|person| person_from(person, "name", "color", "icon"))
+    })
+}
+
+fn person_from(value: &Value, name: &str, color: &str, icon: &str) -> Option<ViewPerson> {
+    Some(ViewPerson {
+        name: js::non_empty(js::field(value, name))?,
+        color: js::non_empty(js::field(value, color)),
+        icon: js::non_empty(js::field(value, icon)),
+    })
+}
+
+pub(super) fn space_of(app: &ScopeState, sync_id: &str) -> Option<String> {
+    let record = app.records.get(&format!("space:{sync_id}"))?;
+    js::non_empty(js::field(&record.v, "s"))
+}
+
+fn place_spaces(app: &ScopeState, profiles: &mut [ViewProfile]) {
+    let told = visible(app, "space:").next().is_some();
+    let mut named: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for profile in profiles {
+        let space = if told {
+            space_of(app, &profile.sync_id).unwrap_or_else(|| profile.sync_id.clone())
+        } else {
+            let same = named.entry(profile.name.trim().to_owned()).or_default();
+            let taken = same.iter().any(|(_, owner)| *owner == profile.logins_owner);
+            let first = same.first().map(|(space, _)| space.clone());
+            let space = first
+                .filter(|_| !taken)
+                .unwrap_or_else(|| profile.sync_id.clone());
+            same.push((space.clone(), profile.logins_owner.clone()));
+            space
+        };
+        let shown = app
+            .records
+            .get(&format!("front:{space}"))
+            .and_then(|r| js::as_str(js::field(&r.v, "p")).map(str::to_owned));
+        profile.is_front = shown.as_deref() == Some(profile.logins_owner.as_str());
+        profile.space = (space != profile.sync_id).then_some(space);
+    }
+}
+
 fn search_of(app: &ScopeState) -> Option<ViewSearch> {
     let engine = setting_of(app, "searchEngine");
     let custom_url = setting_of(app, "customSearchUrl");
@@ -545,7 +633,10 @@ pub fn build_view(scopes: &IndexMap<String, ScopeState>, me: &str) -> View {
                 pinned: pinned_area(own),
                 bookmarks: bookmark_tree(data),
                 history: history_list(data),
+                person: person_of(app, &owner),
                 logins_owner: owner,
+                space: None,
+                is_front: false,
             }
         })
         .collect();
@@ -558,6 +649,7 @@ pub fn build_view(scopes: &IndexMap<String, ScopeState>, me: &str) -> View {
             .then_with(|| locale_compare(&a.name, &z.name))
             .then_with(|| js::order(&a.sync_id, &z.sync_id))
     });
+    place_spaces(app, &mut profile_list);
     let owners: Vec<String> = profile_list
         .iter()
         .map(|p| p.logins_owner.clone())
@@ -570,5 +662,6 @@ pub fn build_view(scopes: &IndexMap<String, ScopeState>, me: &str) -> View {
         logins_truncated,
         search: search_of(app),
         look: look_of(app),
+        space_rules: space_rules_of(app),
     }
 }
