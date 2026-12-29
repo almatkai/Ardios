@@ -302,13 +302,13 @@ pub(super) fn shoot_the_question_before_deleting_a_profile() {
                 icon: None,
             });
             let state = shot.host.store().snapshot();
-            for container in &state.profiles[&work].containers {
-                if !has_containers {
-                    shot.host.dispatch(Action::DeleteContainer {
-                        profile: work.clone(),
-                        container: container.id.clone(),
-                    });
-                }
+            if has_containers {
+                shot.host.dispatch(Action::CreateContainer {
+                    profile: work.clone(),
+                    name: "Banking".into(),
+                    color: Default::default(),
+                    icon: None,
+                });
             }
             if shared {
                 shot.host.dispatch(Action::ShareProfileData {
@@ -366,69 +366,6 @@ pub(super) fn shoot_the_browser_window_in_each_language() {
         shot.save(&format!("browser-{language}"), 0, 2000);
     }
     ardia_ui::i18n::set(ardia_ui::i18n::Locale::English);
-}
-
-pub(super) fn shoot_the_theme_editor_hex_field_in_settings() {
-    for dark in [false, true] {
-        let mut shot = Shot::settings(
-            Pane::Profiles,
-            SettingsPatch::new().set("appearance", if dark { "dark" } else { "light" }),
-            |host| {
-                let profile = host.store().snapshot().profile_order[0].clone();
-                let mut theme =
-                    ardia_theme::ProfileTheme::starting(ardia_theme::RgbaColor::hex(0x3B82F6));
-                theme.look = theme.look.with_stop_color(
-                    0,
-                    ardia_theme::ThemeColor::from_rgba(ardia_theme::RgbaColor::hex(0xE0457B)),
-                );
-                host.dispatch(Action::UpdateProfile {
-                    profile,
-                    patch: ardia_state::actions::ProfilePatch {
-                        theme: Some(Some(Arc::new(theme))),
-                        ..ardia_state::actions::ProfilePatch::default()
-                    },
-                });
-            },
-        );
-        let handle = shot.handle;
-        let centre = shot
-            .cx
-            .update_window(handle, |_, window, _| {
-                let size = window.viewport_size();
-                Point::new(size.width * 0.6, size.height * 0.5)
-            })
-            .expect("the window is open");
-        shot.cx
-            .update_window(handle, |_, window, cx| {
-                window.dispatch_event(
-                    PlatformInput::Scroll(gpui::ScrollEvent {
-                        position: centre,
-                        delta: gpui::ScrollDelta::Pixels(Point::new(gpui::px(0.), gpui::px(-450.))),
-                        ..gpui::ScrollEvent::default()
-                    }),
-                    cx,
-                );
-            })
-            .expect("the window is open");
-        shot.settle();
-        let at = bounds_of(&mut shot, "theme-pad").center();
-        right_click(&mut shot, at);
-        let height = shot
-            .cx
-            .update_window(handle, |_, window, _| {
-                f32::from(window.viewport_size().height) as u32
-            })
-            .expect("the window is open");
-        shot.save(
-            if dark {
-                "settings-theme-hex-dark"
-            } else {
-                "settings-theme-hex-light"
-            },
-            0,
-            height,
-        );
-    }
 }
 
 pub(super) fn shoot_middle_click_autoscroll_in_settings() {

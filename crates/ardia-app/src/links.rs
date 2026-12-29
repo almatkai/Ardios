@@ -597,7 +597,16 @@ mod tests {
                 from_sync: false,
             },
         );
-        let container = &s.profiles[&profile].containers[1].id;
+        act(
+            &mut s,
+            Action::CreateContainer {
+                profile: profile.clone(),
+                name: "Work".into(),
+                color: Default::default(),
+                icon: None,
+            },
+        );
+        let container = &s.profiles[&profile].containers[0].id;
         assert!(
             existing_tab(
                 &s,

@@ -618,7 +618,8 @@ mod tests {
                     .unwrap();
             }
         } else if matches!(interruption, Interruption::ChangeContainer) {
-            let container = before.profiles[profile].containers[1].id.clone();
+            store.give_default_containers(profile);
+            let container = store.snapshot().profiles[profile].containers[1].id.clone();
             store
                 .dispatch(Action::MoveTabToContainer {
                     tab: page.clone(),

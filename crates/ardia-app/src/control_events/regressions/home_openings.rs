@@ -386,9 +386,10 @@ fn a_replacement_moved_to_a_container_ignores_approval_and_timeout() {
         f.wait_for(Duration::from_secs(3), |_| !f.decides().is_empty());
         assert_eq!(f.decides()[0]["data"]["via"], "typed");
         assert!(crate::control_decide::typed_opening_waits(&tab));
+        let profile = f.app.store().snapshot().tabs[&tab].profile_id.clone();
+        f.app.store().give_default_containers(&profile);
         let state = f.app.store().snapshot();
-        let profile = &state.tabs[&tab].profile_id;
-        let container = state.profiles[profile].containers[0].id.clone();
+        let container = state.profiles[&profile].containers[0].id.clone();
         f.app
             .dispatch_action(Action::MoveTabToContainer {
                 tab: tab.clone(),

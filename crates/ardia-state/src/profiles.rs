@@ -193,6 +193,7 @@ pub struct Container {
     pub icon: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-hooks"))]
 pub fn default_containers(profile: &ProfileId) -> Vec<Container> {
     [
         ("personal", "Personal", ProfileColor::Blue, "house.fill"),
@@ -333,7 +334,6 @@ impl Profile {
         color: ProfileColor,
         created_at: Millis,
     ) -> Self {
-        let containers = default_containers(&id);
         Profile {
             id,
             name: name.into(),
@@ -351,7 +351,7 @@ impl Profile {
             share_top_apps: false,
             sync_tabs: false,
             password_manager: None,
-            containers,
+            containers: Vec::new(),
             space: None,
             space_hidden: false,
             extra: Fields::new(),
@@ -573,15 +573,14 @@ mod tests {
     }
 
     #[test]
-    fn new_profiles_start_with_personal_work_banking_and_shopping_containers() {
-        let profile = Profile::new(ProfileId::new("p-1"), "Work", ProfileColor::Green, 1);
-        let names: Vec<&str> = profile.containers.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, ["Personal", "Work", "Banking", "Shopping"]);
-        let work = &profile.containers[1];
-        assert_eq!(work.id.as_str(), "p-1-work");
-        assert_eq!(work.icon.as_deref(), Some("symbol:briefcase.fill"));
+    fn new_profiles_start_without_containers() {
+        let mut profile = Profile::new(ProfileId::new("p-1"), "Work", ProfileColor::Green, 1);
+        assert!(profile.containers.is_empty());
+        profile.containers = default_containers(&profile.id);
         assert_eq!(
-            profile.container(&work.id).map(|c| c.name.as_str()),
+            profile
+                .container(&ContainerId::new("p-1-work"))
+                .map(|c| c.name.as_str()),
             Some("Work")
         );
         assert!(profile.container(&ContainerId::new("p-2-work")).is_none());

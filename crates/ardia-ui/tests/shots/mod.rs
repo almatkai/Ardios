@@ -412,10 +412,6 @@ pub fn main() {
             "settings-save-passwords",
             settings::shoot_the_save_passwords_note_in_settings,
         ),
-        (
-            "settings-theme-hex",
-            settings::shoot_the_theme_editor_hex_field_in_settings,
-        ),
         ("settings-plugins", plugins::shoot_the_plugins_settings),
         ("control-pill", plugins::shoot_the_control_pill),
         ("tab-containers", containers::shoot_tab_containers),

@@ -522,6 +522,16 @@ impl BrowserStore {
         None
     }
 
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn give_default_containers(&self, profile: &crate::ProfileId) {
+        let mut state = (*self.snapshot()).clone();
+        let owner = Arc::make_mut(&mut state.profiles)
+            .get_mut(profile)
+            .expect("the profile");
+        Arc::make_mut(owner).containers = crate::profiles::default_containers(profile);
+        self.replace(state);
+    }
+
     pub fn replace(&self, state: BrowserState) {
         let stamp = self.stamp_now();
         {

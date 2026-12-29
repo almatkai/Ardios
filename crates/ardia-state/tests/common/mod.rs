@@ -1,9 +1,10 @@
 #![allow(dead_code)]
 
 use ardia_state::actions::{Action, ActionError, NewTab, Outcome, same_address};
-use ardia_state::ids::{IdGen, ProfileId, TabId, WindowId};
+use ardia_state::ids::{ContainerId, IdGen, ProfileId, TabId, WindowId};
 use ardia_state::model::{Millis, PageKind, TabPin};
 use ardia_state::persistence::session::{LoadOptions, SessionData, session_from_doc};
+use ardia_state::profiles::ColorChoice;
 use ardia_state::settings::SettingsPatch;
 use ardia_state::state::BrowserState;
 use ardia_state::tab_use;
@@ -129,6 +130,26 @@ impl World {
         })
         .profile
         .expect("a profile")
+    }
+
+    pub fn container(&mut self, profile: &ProfileId, name: &str) -> ContainerId {
+        let named = |w: &World| {
+            w.state.profiles[profile]
+                .containers
+                .iter()
+                .find(|c| c.name == name)
+                .map(|c| c.id.clone())
+        };
+        if let Some(found) = named(self) {
+            return found;
+        }
+        self.act(Action::CreateContainer {
+            profile: profile.clone(),
+            name: name.into(),
+            color: ColorChoice::default(),
+            icon: None,
+        });
+        named(self).expect("the new container")
     }
 
     pub fn set_pin(&mut self, tab: &TabId, pin: Option<TabPin>) -> Outcome {

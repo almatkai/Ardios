@@ -3,32 +3,17 @@ use ardia_state::actions::{Action, ActionError};
 use ardia_state::profiles::ColorChoice;
 use ardia_state::{ContainerId, ProfileId};
 
-fn first_container(w: &World, profile: &ProfileId, name: &str) -> ContainerId {
-    w.state.profiles[profile]
-        .containers
-        .iter()
-        .find(|c| c.name == name)
-        .expect("a default container")
-        .id
-        .clone()
-}
-
 fn create_work_profile(w: &mut World) -> ProfileId {
     w.create_profile("Side")
 }
 
 #[test]
-fn the_default_profile_and_a_created_profile_both_start_with_four_containers() {
+fn the_default_profile_and_a_created_profile_both_start_without_containers() {
     let mut w = World::new();
     let home = w.default_profile();
     let side = create_work_profile(&mut w);
     for profile in [&home, &side] {
-        let names: Vec<&str> = w.state.profiles[profile]
-            .containers
-            .iter()
-            .map(|c| c.name.as_str())
-            .collect();
-        assert_eq!(names, ["Personal", "Work", "Banking", "Shopping"]);
+        assert!(w.state.profiles[profile].containers.is_empty());
     }
 }
 
@@ -43,7 +28,7 @@ fn creating_a_container_adds_it_with_a_trimmed_name() {
         icon: Some("airplane".into()),
     });
     let containers = &w.state.profiles[&home].containers;
-    assert_eq!(containers.len(), 5);
+    assert_eq!(containers.len(), 1);
     let travel = containers.last().unwrap();
     assert_eq!(travel.name, "Travel");
     assert_eq!(travel.icon.as_deref(), Some("airplane"));
@@ -53,7 +38,7 @@ fn creating_a_container_adds_it_with_a_trimmed_name() {
 fn updating_a_container_changes_its_name_color_and_icon() {
     let mut w = World::new();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     w.act(Action::UpdateContainer {
         profile: home.clone(),
         container: work.clone(),
@@ -72,7 +57,7 @@ fn deleting_a_container_leaves_its_tabs_open_on_the_default_data() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     let tab = w.open_tab(&window, "https://a.example");
     w.act(Action::MoveTabToContainer {
         tab: tab.clone(),
@@ -94,7 +79,7 @@ fn a_closed_tab_reopens_outside_a_container_deleted_while_it_was_closed() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     let tab = w.open_tab(&window, "https://a.example");
     w.open_tab(&window, "https://b.example");
     w.act(Action::MoveTabToContainer {
@@ -125,7 +110,7 @@ fn open_in_container_creates_a_tab_in_that_container() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let banking = first_container(&w, &home, "Banking");
+    let banking = w.container(&home, "Banking");
     let before = w.order(&window).len();
     w.act(Action::OpenInContainer {
         profile: home,
@@ -149,7 +134,7 @@ fn a_link_opened_from_a_container_tab_inherits_the_container() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let shopping = first_container(&w, &home, "Shopping");
+    let shopping = w.container(&home, "Shopping");
     let opener = w.open_tab(&window, "https://a.example");
     w.act(Action::MoveTabToContainer {
         tab: opener.clone(),
@@ -164,7 +149,7 @@ fn a_tab_opened_from_an_opener_in_another_profile_gets_no_container() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     let opener = w.open_tab(&window, "https://a.example");
     w.act(Action::MoveTabToContainer {
         tab: opener.clone(),
@@ -197,7 +182,7 @@ fn a_tab_opened_from_an_opener_in_another_profile_gets_no_container() {
 fn empty_and_whitespace_only_container_names_are_rejected() {
     let mut w = World::new();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     for name in ["", "   \t"] {
         let created = w.try_act(Action::CreateContainer {
             profile: home.clone(),
@@ -215,7 +200,7 @@ fn empty_and_whitespace_only_container_names_are_rejected() {
         });
         assert!(matches!(updated, Err(ActionError::Invalid(_))));
     }
-    assert_eq!(w.state.profiles[&home].containers.len(), 4);
+    assert_eq!(w.state.profiles[&home].containers.len(), 1);
     assert_eq!(
         w.state.profiles[&home].container(&work).unwrap().name,
         "Work"
@@ -262,7 +247,7 @@ fn unknown_containers_are_rejected_without_changing_anything() {
     }
     assert_eq!(w.state.tabs.len(), tabs_before);
     assert_eq!(w.state.tabs[&tab].container_id, None);
-    assert_eq!(w.state.profiles[&home].containers.len(), 4);
+    assert!(w.state.profiles[&home].containers.is_empty());
 }
 
 #[test]
@@ -271,7 +256,7 @@ fn a_container_from_another_profile_cannot_be_applied_to_a_tab() {
     let window = w.open();
     let home = w.default_profile();
     let side = create_work_profile(&mut w);
-    let foreign = first_container(&w, &side, "Work");
+    let foreign = w.container(&side, "Work");
     let tab = w.open_tab(&window, "https://a.example");
     assert_eq!(w.state.tabs[&tab].profile_id, home);
     let result = w.try_act(Action::MoveTabToContainer {
@@ -288,7 +273,7 @@ fn a_container_tab_stays_on_chromium_even_when_webkit_is_the_only_engine() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     w.set_setting("engineMode", "webkit");
     let tab = w.open_tab(&window, "https://mail.example/");
     assert_eq!(tab_engine(&w.state, tab.as_str()), PageEngine::Webkit);
@@ -305,8 +290,8 @@ fn a_pinned_container_tab_is_mirrored_into_another_window_with_its_container() {
     let mut w = World::new();
     let first = w.open();
     let home = w.default_profile();
-    let banking = first_container(&w, &home, "Banking");
-    let work = first_container(&w, &home, "Work");
+    let banking = w.container(&home, "Banking");
+    let work = w.container(&home, "Work");
     let tab = w.open_tab(&first, "https://bank.example/");
     w.act(Action::MoveTabToContainer {
         tab: tab.clone(),
@@ -336,7 +321,7 @@ fn a_tab_holding_a_container_its_profile_lacks_loses_it_on_its_next_change() {
     let mut w = World::new();
     let window = w.open();
     let side = create_work_profile(&mut w);
-    let foreign = first_container(&w, &side, "Work");
+    let foreign = w.container(&side, "Work");
     let tab = w.open_tab(&window, "https://planted.example/");
     let tabs = std::sync::Arc::make_mut(&mut w.state.tabs);
     std::sync::Arc::make_mut(tabs.get_mut(&tab).unwrap()).container_id = Some(foreign);
@@ -355,7 +340,7 @@ fn a_container_tab_offers_no_switch_to_webkit() {
     let mut w = World::new();
     let window = w.open();
     let home = w.default_profile();
-    let work = first_container(&w, &home, "Work");
+    let work = w.container(&home, "Work");
     let tab = w.open_tab(&window, "https://mail.example/");
     assert!(tab_menu_engine_item(&w.state, &w.state.tabs[&tab]).is_some());
     w.act(Action::MoveTabToContainer {

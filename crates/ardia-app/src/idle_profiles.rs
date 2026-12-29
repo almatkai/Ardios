@@ -1837,7 +1837,6 @@ mod tests {
             for id in [&cold, &alias] {
                 let mut profile = Profile::new(id.clone(), id.as_str(), ProfileColor::Blue, 0);
                 profile.data_id = Some("separate".into());
-                profile.containers.clear();
                 Arc::make_mut(&mut state.profiles).insert(id.clone(), Arc::new(profile));
                 Arc::make_mut(&mut state.profile_order).push(id.clone());
             }
@@ -1899,6 +1898,7 @@ mod tests {
                 &work,
                 |_| {},
             );
+            app.store().give_default_containers(&side);
             let own: Vec<_> = app.store().snapshot().profiles[&side]
                 .containers
                 .iter()

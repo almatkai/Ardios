@@ -3,7 +3,7 @@ use ardia_state::settings::BookmarksBar;
 use ardia_state::{Action, GroupId, TabId};
 use gpui::{TestAppContext, point, px};
 
-use super::support::{Browser, remove_default_containers, window_of};
+use super::support::{Browser, window_of};
 use crate::icon_picker::symbols::{assert_draws_own_bundled_glyph, fallback_icon};
 use crate::msg::{MenuTarget, Msg};
 use crate::popovers::context_menu::{MenuEntry, find, titles};
@@ -28,7 +28,6 @@ fn submenu_titles(entries: &[MenuEntry], path: &[&str]) -> Vec<String> {
 #[gpui::test]
 fn the_tab_menu_matches_the_old_sections(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
-    remove_default_containers(&browser, cx);
     let tab = browser.active();
     assert_eq!(
         tab_titles(&browser, &tab),
@@ -268,7 +267,6 @@ fn match_site_color_picks_the_group_colour_nearest_its_page(cx: &mut TestAppCont
 #[gpui::test]
 fn the_sidebar_and_profile_menus_match_the_old_ones(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
-    remove_default_containers(&browser, cx);
     let state = browser.state();
     let window = window_of(&browser, &state);
     let sidebar = sidebar_menu(&state, &window);
