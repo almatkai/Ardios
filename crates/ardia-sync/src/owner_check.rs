@@ -15,6 +15,13 @@ pub fn revoke() {
     GRANT.lock().revoke();
 }
 
+pub fn alone(ask: impl FnOnce() -> bool) -> bool {
+    revoke();
+    let granted = ask();
+    revoke();
+    granted
+}
+
 pub fn test_grant(test: Option<&str>) -> bool {
     test.is_some_and(|value| {
         value
@@ -97,6 +104,9 @@ mod tests {
         }));
         assert!(!confirm_with(REASON, true, None, never));
         assert!(confirm_with(REASON, false, None, yes));
+        assert!(!alone(|| confirm_with(REASON, false, None, |_| false)));
+        assert!(alone(|| confirm_with(REASON, false, None, yes)));
+        assert!(!confirm_with(REASON, true, None, never));
         revoke();
     }
 }
