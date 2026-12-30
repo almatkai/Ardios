@@ -104,7 +104,7 @@ import kotlin.math.roundToInt
 import com.ardia.android.glass.glassFade
 
 @Composable
-internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlayerView, deckTransition: DeckTransitionController, trayColor: Color?, cover: RestoreCover) {
+internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlayerView, deckTransition: DeckTransitionController, trayColor: Color?, cover: RestoreCover, resting: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val snapshot by browser.snapshot.collectAsState()
@@ -145,6 +145,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
     }
     LaunchedEffect(left?.id, right?.id) {
         delay(200)
+        snapshotFlow { deckTransition.isActive || pager.isActive }.first { !it }
         left?.let { browser.warmTab(it.id) }
         right?.let { browser.warmTab(it.id) }
     }
@@ -186,7 +187,7 @@ internal fun BrowsingSurface(browser: Browser, page: Page?, miniPlayer: MiniPlay
         glassBar.arriving?.takeIf { it.id == selected?.id }?.let(pager::cover)
     }
     val floor = trayColor ?: scheme.surface
-    BrowsingScaffold(browser, page, miniPlayer, pager, deckTransition, docked = docked, trayColor = trayColor) { Box(with(glassBar) { Modifier.fillMaxSize().lifted(deckTransition, { deckTransition.lifting }, { floor }).slid { floor } }) {
+    BrowsingScaffold(browser, page, miniPlayer, pager, deckTransition, docked = docked, trayColor = trayColor, resting = resting) { Box(with(glassBar) { Modifier.fillMaxSize().lifted(deckTransition, { deckTransition.lifting }, { floor }).slid { floor } }) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -284,6 +285,7 @@ private fun BrowsingScaffold(
     transition: DeckTransitionController,
     docked: Boolean,
     trayColor: Color?,
+    resting: Boolean,
     content: @Composable () -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -342,7 +344,7 @@ private fun BrowsingScaffold(
                     .background(background),
             )
             Box(Modifier.fillMaxWidth().glassFade { if (transition.lifting) transition.active?.pose?.pageBarAlpha(transition.currentProgress()) ?: 1f else 1f }) {
-                BrowsingBar(browser, page, miniPlayer, pager, docked = docked, dockProgress = dockProgress, moving = { transition.isActive || pager.isActive })
+                BrowsingBar(browser, page, miniPlayer, pager, docked = docked, dockProgress = dockProgress, moving = { resting || transition.isActive || pager.isActive }, resting = resting)
             }
         },
     ) { children, constraints ->
@@ -480,6 +482,7 @@ fun BrowsingBar(
     docked: Boolean = false,
     dockProgress: Float = if (docked) 1f else 0f,
     moving: () -> Boolean = { false },
+    resting: Boolean = false,
 ) {
     val snapshot by browser.snapshot.collectAsState()
     val tab = snapshot.selected() ?: return
@@ -585,7 +588,7 @@ fun BrowsingBar(
     }
     if (presentation == BarPresentation.HIDDEN && !finding) return
     val collapsed = presentation == BarPresentation.FOLDED
-    ReportBarCollapsed(browser, collapsed)
+    ReportBarCollapsed(browser, collapsed && !resting)
     SideEffect { lastFold[0] = collapsed }
     MaterialTheme(colorScheme = LocalBarLook.current.scheme ?: MaterialTheme.colorScheme) {
         val inset by animateDpAsState(if (docked && collapsed && !finding) Bar.slimInset else Bar.inset, tween(240, easing = Emphasized), label = "barInset")
@@ -615,7 +618,7 @@ fun BrowsingBar(
                         collapsed = collapsed,
                         model = model,
                         bar = { modifier ->
-                            GlassBar(browser, model, tabCount, pager, modifier, onFold = {
+                            GlassBar(browser, model, tabCount, pager, modifier, passing = resting, onFold = {
                                 pillTapped = false
                                 pulledDown = true
                             })

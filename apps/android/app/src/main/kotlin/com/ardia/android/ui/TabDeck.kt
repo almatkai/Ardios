@@ -182,7 +182,10 @@ fun TabDeck(
                     glassBar.docked != null -> Unit
                     tab == null -> (all.firstOrNull { it.id == selectedId } ?: all.lastOrNull())?.let { browser.showTab(it.id) } ?: browser.showStart()
                     frame == null -> browser.showTab(tab.id)
-                    else -> onOpenTab(tab, frame, if (grid) gridGeometry.corner else DeckGeometry.CORNER, if (grid) 6f else 10f)
+                    else -> {
+                        onOpenTab(tab, frame, if (grid) gridGeometry.corner else DeckGeometry.CORNER, if (grid) 6f else 10f)
+                        browser.showTab(tab.id)
+                    }
                 }
                 glassBar.toggleTabs()
             }

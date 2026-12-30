@@ -104,12 +104,13 @@ private object DevicePower {
 @Stable
 class GlassBackdrop {
     internal var under by mutableStateOf<GlassBackdrop?>(null)
+    internal var over by mutableStateOf<GlassBackdrop?>(null)
     internal class Source(val layer: GraphicsLayer) {
         var origin by mutableStateOf(Offset.Zero)
     }
 
     private val sources = mutableStateListOf<Source>()
-    internal val source: Source? get() = sources.lastOrNull()?.takeUnless { it.layer.isReleased }
+    internal val source: Source? get() = over?.source ?: sources.lastOrNull()?.takeUnless { it.layer.isReleased }
     internal val stack: List<Source> get() = under?.stack.orEmpty() + listOfNotNull(source)
     var floor by mutableStateOf<Color?>(null)
     internal val ground: Color? get() = floor ?: under?.ground

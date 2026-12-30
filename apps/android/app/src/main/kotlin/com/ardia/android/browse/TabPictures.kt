@@ -8,6 +8,7 @@ import android.util.LruCache
 import android.view.View
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.ardia.android.ui.SoftPicture
 import com.ardia.browser.ImageTrim
 import com.ardia.browser.Page
 import kotlin.math.sqrt
@@ -17,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -25,6 +27,7 @@ class TabPictures(context: Context) {
     private val memory = object : LruCache<String, ImageBitmap>(MEMORY_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * BYTES_PER_PIXEL
     }
+    private val softenedFrom = ConcurrentHashMap<String, WeakReference<ImageBitmap>>()
     private val images = ImageTrim(memory::evictAll)
     internal val imageGeneration: Long get() = images.generation
 
@@ -51,6 +54,25 @@ class TabPictures(context: Context) {
             }
         }
     }
+
+    fun softened(id: String): ImageBitmap? = memory.get(softKey(id))
+
+    suspend fun soften(id: String, file: String?): ImageBitmap? {
+        val started = images.generation
+        val gen = generations[id]
+        val picture = load(id, file) ?: return null
+        softened(id)?.takeIf { softenedFrom[id]?.get() === picture }?.let { return it }
+        val image = withContext(Dispatchers.Default) { SoftPicture.of(picture) }
+        images.retain(started) {
+            if (generations[id] == gen) {
+                softenedFrom[id] = WeakReference(picture)
+                memory.put(softKey(id), image)
+            }
+        }
+        return image
+    }
+
+    private fun softKey(id: String) = "$id/soft"
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val generations = ConcurrentHashMap<String, Long>()
@@ -92,7 +114,11 @@ class TabPictures(context: Context) {
     fun forget(id: String) {
         val gen = nextGeneration.incrementAndGet()
         generations[id] = gen
-        publication.publish { memory.remove(id) }
+        softenedFrom.remove(id)
+        publication.publish {
+            memory.remove(id)
+            memory.remove(softKey(id))
+        }
         ioScope.launch {
             if (generations[id] == gen) File(folder, "$id.webp").delete()
         }

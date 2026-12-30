@@ -156,6 +156,19 @@ class DeckLift(
         return true
     }
 
+    fun back(to: DeckStage, show: () -> Unit) {
+        motion?.cancel()
+        pulling = false
+        val serial = transition.beginReturn(to)
+        show()
+        motion = scope.launch {
+            transition.syncPull(reveals = 1f)
+            withFrameNanos {}
+            transition.progress.animateTo(0f, BrowserMotion.settle.spec())
+            transition.finish(serial)
+        }
+    }
+
     private fun land(speed: Float, velocity: Offset) {
         val serial = transition.active?.serial ?: return
         motion?.cancel()
