@@ -115,7 +115,9 @@ import com.ardia.design.bookmark
 import com.ardia.mobile.PinPlace
 import com.ardia.mobile.SyncView
 import com.ardia.mobile.Tab
+import com.ardia.mobile.TabAction
 import com.ardia.mobile.TabGroup
+import com.ardia.mobile.TabPatch
 import com.ardia.mobile.TabSpaces
 import com.ardia.mobile.ViewPinnedSection
 import com.ardia.mobile.ViewPinnedTab
@@ -662,7 +664,12 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
     val target = if (place == PinPlace.FAVORITES) pins.favoritesSpace else pins.spaceId
     val origin = pins.spaceId ?: pins.favoritesSpace
     if (link != null && (sync == null || origin == null || PhonePins.isPhonePin(link.key))) {
-        if (place != null) phonePins.move(link.key, place) else phonePins.unpin(link.key)
+        if (place != null) {
+            phonePins.move(link.key, place)
+        } else {
+            keepUnpinned(link, pins, space)
+            phonePins.unpin(link.key)
+        }
         return
     }
     if (place != null && (sync == null || target == null)) {
@@ -679,10 +686,17 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
                 key != null
             }
             link == null || origin == null -> false
-            place == null || target == null -> sync.unpin(link.key, origin) != null
+            place == null || target == null -> (sync.unpin(link.key, origin) != null).also { if (it) keepUnpinned(link, pins, space) }
             else -> sync.movePin(link.key, place, target) != null
         }
     }
+}
+
+private fun Browser.keepUnpinned(link: SideLink, pins: SidePins, space: BarSpace) {
+    val spaceId = pins.spaceId ?: space.id.takeIf { snapshot.value.spaces.isSplit() }
+    val page = unpinnedPage(link, lineOf(space), pins.keys, spaceId, snapshot.value.selectedId) ?: return
+    val opened = store.apply(TabAction.Open(page))?.opened ?: return
+    if (link.icon != null) store.apply(TabAction.Update(opened.id, TabPatch(url = null, title = null, faviconUrl = link.icon, themeColor = null, snapshotFile = null, pinnedKey = null)))
 }
 
 object PinWords {
