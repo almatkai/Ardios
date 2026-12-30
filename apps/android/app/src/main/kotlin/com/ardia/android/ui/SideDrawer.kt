@@ -135,7 +135,7 @@ internal fun SideDrawer(browser: Browser, state: GlassBarState) {
         state.pull?.let { state.side.snapTo(it.coerceIn(0f, 1f)) }
         state.takePull()
         val goal = if (open) 1f else 0f
-        if (still) state.side.snapTo(goal) else state.side.animateTo(goal, if (open) spring(Spring.DampingRatioNoBouncy, 420f) else tween(220, easing = EmphasizedDecelerate))
+        if (still) state.side.snapTo(goal) else state.side.animateTo(goal, if (open) spring(Spring.DampingRatioNoBouncy, 420f) else BrowserMotion.settle.spec())
     }
     BackHandler(enabled = open) { state.close() }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {

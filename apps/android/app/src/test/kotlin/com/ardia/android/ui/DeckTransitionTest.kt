@@ -2,6 +2,7 @@ package com.ardia.android.ui
 
 import com.ardia.mobile.Tab
 import com.ardia.mobile.TabOrigin
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,5 +168,45 @@ class DeckTransitionTest {
         controller.finish(openSerial)
         assertFalse(controller.isActive)
         assertFalse(controller.isHandling("t1"))
+    }
+
+    @Test
+    fun aReturnGrowsTheLivePageOutOfItsCard(): Unit = runBlocking {
+        val controller = DeckTransitionController()
+        val serial = controller.beginReturn(DeckStage(tab("t1"), pose, 10f))
+        assertTrue(controller.lifting)
+        assertTrue(controller.returning)
+        assertTrue(controller.keepDeckVisible)
+        assertEquals("t1", controller.hiddenTabId)
+        assertEquals(1f, controller.currentProgress(), 0.001f)
+        assertEquals(card.width, requireNotNull(controller.currentFrame()).width, 0.01f)
+        controller.syncPull(reveals = 1f)
+        assertEquals(1f, controller.reveal.value, 0.001f)
+        controller.reachPage()
+        controller.progress.snapTo(0f)
+        assertEquals(page, controller.currentFrame())
+        controller.finish(serial)
+        assertFalse(controller.isActive)
+        assertFalse(controller.lifting)
+    }
+
+    @Test
+    fun aReturnStartsWhereAnUnfinishedTripLeftThePage(): Unit = runBlocking {
+        val controller = DeckTransitionController()
+        controller.beginPull(DeckStage(tab("t1"), pose, 10f))
+        controller.syncPull()
+        controller.progress.snapTo(0.6f)
+        controller.beginReturn(DeckStage(tab("t1"), pose, 10f))
+        assertEquals(0.6f, controller.currentProgress(), 0.001f)
+        controller.beginReturn(DeckStage(tab("t2"), pose, 10f))
+        assertEquals(1f, controller.currentProgress(), 0.001f)
+    }
+
+    @Test
+    fun aNewPictureNeverBlanksTheOneOnScreen() {
+        val blanked = File("src/main/kotlin/com/ardia/android").walkTopDown().filter { it.extension == "kt" }
+            .flatMap { file -> file.readLines().filter { Regex("""remember\([^)]*pictureRevision""").containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" } }
+            .toList()
+        assertEquals("A remember keyed on the revision drops every picture at once. Swap each picture when its next one is ready.", emptyList<String>(), blanked)
     }
 }

@@ -11,6 +11,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.view.ViewTreeObserver
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.ardia.android.ArdiaRustApp
 import com.ardia.android.Launch
 import com.ardia.android.browse.Browser
@@ -135,6 +137,16 @@ fun AppRoot(app: ArdiaRustApp, chooseFiles: (PageRequest) -> Unit, onDrawn: () -
 
 private const val MAX_SPLASH_MILLIS = 3_000L
 private const val RESTORE_PREVIEW_MILLIS = 3_000L
+private const val PAGE_RESTS_MILLIS = 15_000L
+
+private fun Modifier.asleep(hidden: () -> Boolean): Modifier = this
+    .graphicsLayer { alpha = if (hidden()) 0f else 1f }
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 
 @Composable
 private fun Opening() {
@@ -185,6 +197,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
     val haptics = LocalHapticFeedback.current
     val deckLift = remember(browser) { DeckLift(scope, deckTransition, browser::pictureShownTab) { browser.showDeck(pictured = true) } }
     val deckBackdrop = remember { GlassBackdrop() }
+    var keepsPage by remember(browser) { mutableStateOf(false) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val statusBarPx = WindowInsets.statusBars.getTop(density).toFloat()
@@ -294,6 +307,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         val pageCovers = browsing && (pageMenu || fullscreen != null || request != null || peek != null)
         val overlayVisible = covered || search != null || linkMenu != null || readingCovers || pageCovers
         val miniPlayer = rememberMiniPlayer(browser, overlayVisible)
+        val openingTone = deckTransition.active?.tab?.takeIf { deckTransition.isOpeningTab && it.id != selected?.id }?.let { parseTone(it.themeColor) }
         val pageUnderStatus by remember(deckTransition, surface) {
             derivedStateOf {
                 val activeDeck = deckTransition.active
@@ -309,7 +323,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         val under = when {
             covered -> null
             glassBar.panel == GlassPanel.Tabs || sideShown -> GlassInk.fill(GlassInk.plain, dark, panel = true)
-            pageUnderStatus -> pageTone?.let { Color(it) } ?: scheme.surface
+            pageUnderStatus -> (openingTone ?: pageTone)?.let { Color(it) } ?: scheme.surface
             else -> scheme.surface
         }
         val lightIcons = under?.let { it.luminance() < 0.5f } ?: dark
@@ -366,8 +380,12 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
             } else if (surface == Surface.Browsing && deckTransition.active != null && !deckTransition.lifting && !deckTransition.isHandling(selected?.id)) {
                 deckTransition.cancel()
             }
-            if (surface != Surface.Browsing && deckTransition.lifting) deckTransition.reachDeck()
-            SideEffect { previousSurface = surface }
+            if (surface != Surface.Browsing && deckTransition.lifting && !deckTransition.returning) deckTransition.reachDeck()
+            SideEffect {
+                previousSurface = surface
+                if (surface == Surface.Browsing) deckTransition.reachPage()
+                backdrop.over = deckBackdrop.takeIf { surface == Surface.Deck }
+            }
             val activeTransition = deckTransition.active
             LaunchedEffect(activeTransition?.serial) {
                 val current = activeTransition?.takeIf { it.phase != DeckTransitionPhase.Pulling } ?: return@LaunchedEffect
@@ -378,7 +396,13 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                         deckTransition.finish(current.serial)
                     }
                     DeckTransitionPhase.OpeningTab -> {
-                        deckTransition.progress.animateTo(0f, DeckTransitionController.MotionSpring)
+                        deckTransition.progress.animateTo(0f, BrowserMotion.settle.spec())
+                        withFrameNanos {}
+                        if (browser.tab(current.tab.id) == null) {
+                            deckTransition.finish(current.serial)
+                            return@LaunchedEffect
+                        }
+                        if (browser.surface.value != Surface.Browsing || browser.snapshot.value.selectedId != current.tab.id) browser.showTab(current.tab.id)
                         deckTransition.markExpanded(current.serial)
                         awaitWebViewDrawn(browser.shownPage, current.tab.id)
                         deckTransition.overlayAlpha.animateTo(0f, DeckTransitionController.SettleFade)
@@ -387,25 +411,43 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                     DeckTransitionPhase.Pulling, DeckTransitionPhase.SettlingTab -> Unit
                 }
             }
-            val openTabFromDeck: (Tab, DeckRect, Float, Float) -> Unit = { tab, cardFrame, cardCornerDp, cardElevationDp ->
-                if (!reduceMotion && rootSize.width > 0 && rootSize.height > 0) {
-                    val pageFrame = DeckRect(0f, 0f, rootSize.width.toFloat(), rootSize.height.toFloat())
-                    deckTransition.startOpenTab(tab, pageFrame, cardFrame, cardCornerDp, cardElevationDp, statusBarPx)
+            val rootView = LocalView.current
+            LaunchedEffect(surface) {
+                when (surface) {
+                    Surface.Browsing -> keepsPage = true
+                    Surface.Deck -> {
+                        browser.shownPage.value?.view?.value?.clearFocus()
+                        (rootView.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, rootView).hide(WindowInsetsCompat.Type.ime()) }
+                        delay(PAGE_RESTS_MILLIS)
+                        keepsPage = false
+                    }
+                    Surface.Start -> keepsPage = false
                 }
-                browser.showTab(tab.id)
+            }
+            val resting = keepsPage && surface == Surface.Deck && page != null && page.id == snapshot.selectedId
+            val openTabFromDeck: (Tab, DeckRect, Float, Float) -> Unit = { tab, cardFrame, cardCornerDp, cardElevationDp ->
+                val pageFrame = DeckRect(0f, 0f, rootSize.width.toFloat(), rootSize.height.toFloat())
+                when {
+                    reduceMotion || pageFrame.width <= 0f || pageFrame.height <= 0f -> browser.showTab(tab.id)
+                    resting && page?.id == tab.id && page.view.value != null -> {
+                        val pose = DeckTransitionPose(pageFrame, cardFrame, cardCornerDp = cardCornerDp, statusPx = statusBarPx)
+                        deckLift.back(DeckStage(tab, pose, cardElevationDp)) { browser.showTab(tab.id) }
+                    }
+                    else -> deckTransition.startOpenTab(tab, pageFrame, cardFrame, cardCornerDp, cardElevationDp, statusBarPx)
+                }
             }
             SideDrawer(browser, glassBar)
             Box(Modifier.fillMaxSize().besideDrawer(glassBar, scheme.surface).then(if (browsing && peek != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                if (surface == Surface.Browsing) {
-                    Box(Modifier.fillMaxSize().zIndex(if (deckTransition.lifting) 1f else 0f)) {
-                        CompositionLocalProvider(LocalDeckLift provides deckLift) { BrowsingSurface(browser, page, miniPlayer, deckTransition, trayColor, cover) }
+                if (surface == Surface.Browsing || resting) {
+                    Box(Modifier.fillMaxSize().zIndex(if (deckTransition.lifting) 1f else 0f).then(if (surface == Surface.Deck) Modifier.asleep { !deckTransition.lifting } else Modifier)) {
+                        CompositionLocalProvider(LocalDeckLift provides deckLift) { BrowsingSurface(browser, page, miniPlayer, deckTransition, trayColor, cover, resting = surface != Surface.Browsing) }
                     }
                 }
                 if (surface == Surface.Deck || deckTransition.keepDeckVisible) {
-                    CompositionLocalProvider(LocalGlassBackdrop provides if (deckTransition.lifting) deckBackdrop else backdrop) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides deckBackdrop) {
                         TabDeck(
                             browser = browser,
-                            exiting = surface == Surface.Browsing,
+                            exiting = surface == Surface.Browsing || deckTransition.isOpeningTab,
                             overlayVisible = overlayVisible,
                             playerRoom = miniPlayerRoom(miniPlayer, Surface.Deck, false),
                             transition = deckTransition,
@@ -413,6 +455,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                         )
                     }
                 }
+                BackHandler(enabled = surface == Surface.Deck && deckTransition.isOpeningTab) {}
                 AnimatedVisibility(
                     visible = surface == Surface.Start,
                     enter = fadeIn(tween(150, easing = EmphasizedDecelerate)),

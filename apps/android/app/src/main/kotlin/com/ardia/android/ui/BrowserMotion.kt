@@ -12,6 +12,7 @@ internal object BrowserMotion {
     val snap = ArdiaSpring(response = 0.2f, dampingFraction = 1f)
     val reveal = ArdiaTween(180, CubicBezierEasing(0.2f, 0.55f, 0.25f, 1f))
     val fade = ArdiaTween(150, SwiftEasing.easeOut)
+    val settle = ArdiaTween(220, EmphasizedDecelerate)
 
     fun returnSpec(reduceMotion: Boolean): AnimationSpec<Float> =
         if (reduceMotion) fade.spec() else snap.spec(visibilityThreshold = 0.5f)

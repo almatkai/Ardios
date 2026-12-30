@@ -123,6 +123,8 @@ class DeckTransitionController {
         private set
     var under by mutableStateOf(false)
         private set
+    var returning by mutableStateOf(false)
+        private set
     private var serial by mutableLongStateOf(0L)
     private var syncedSerial by mutableLongStateOf(0L)
 
@@ -153,6 +155,7 @@ class DeckTransitionController {
     fun beginPull(stage: DeckStage) {
         serial += 1L
         lifting = true
+        returning = false
         under = false
         active = ActiveDeckTransition(
             serial = serial,
@@ -164,11 +167,32 @@ class DeckTransitionController {
         )
     }
 
-    suspend fun syncPull() {
+    fun beginReturn(stage: DeckStage): Long {
+        val from = if (active?.tab?.id == stage.tab.id) currentProgress().coerceIn(0f, 1f) else 1f
+        serial += 1L
+        lifting = true
+        returning = true
+        under = true
+        active = ActiveDeckTransition(
+            serial = serial,
+            phase = DeckTransitionPhase.Pulling,
+            tab = stage.tab,
+            pose = stage.pose,
+            cardElevationDp = stage.cardElevationDp,
+            initialProgress = from,
+        )
+        return serial
+    }
+
+    fun reachPage() {
+        returning = false
+    }
+
+    suspend fun syncPull(reveals: Float = 0f) {
         val current = active?.takeIf { it.phase == DeckTransitionPhase.Pulling } ?: return
         progress.snapTo(current.initialProgress)
         offset.snapTo(Offset.Zero)
-        reveal.snapTo(0f)
+        reveal.snapTo(reveals)
         syncedSerial = current.serial
     }
 
@@ -297,6 +321,7 @@ class DeckTransitionController {
     fun cancel() {
         if (active != null) active = null
         if (lifting) lifting = false
+        if (returning) returning = false
     }
 
     companion object {
@@ -349,7 +374,7 @@ fun DeckFlyingCard(
 fun DeckTransitionPageBar(browser: Browser, tab: Tab, folds: Boolean, fold: () -> Float, modifier: Modifier) {
     val snapshot by browser.snapshot.collectAsState()
     val page by browser.shownPage.collectAsState()
-    val matchingPage = page?.takeIf { it.id == tab.id }
+    val matchingPage = page?.takeIf { it.id == tab.id } ?: browser.pageOf(tab.id)
     val state = matchingPage?.state?.collectAsState()?.value ?: PageState(url = tab.url, title = tab.title)
     val line = remember(snapshot, tab.isPrivate) { browser.swipeLine(tab.isPrivate) }
     val model = barModel(browser, state, tab.url, tab.faviconUrl, tab.isPrivate, line.size, tab.isQuick)
