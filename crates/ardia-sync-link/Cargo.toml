@@ -21,6 +21,7 @@ daemon = ["server", "dep:qrcodegen", "tokio/signal", "tokio/io-std"]
 ardia-fs = { workspace = true, optional = true }
 ardia-sync-core = { workspace = true, features = ["rustcrypto"] }
 base64 = { workspace = true, features = ["std"] }
+data-encoding = "2"
 iroh = { version = "1.7", default-features = false, features = ["tls-ring-ml-kem"] }
 log.workspace = true
 n0-error = "1"

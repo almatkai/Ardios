@@ -55,7 +55,7 @@ import com.ardia.android.glass.GlassButton
 fun offersSyncCodeScan(context: Context): Boolean = CameraAccessCheck.hasCamera(context)
 
 @Composable
-fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit) {
+fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit, onType: () -> Unit) {
     val context = LocalContext.current
     var access by remember { mutableStateOf(CameraAccessCheck.initial(context)) }
     var rejected by remember { mutableStateOf(false) }
@@ -110,20 +110,24 @@ fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit) {
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when (access) {
-                        CameraAccess.Denied -> Blocked("Ardia needs the camera to scan the code. You can turn it on in Settings, or type the 24 words instead.") {
+                        CameraAccess.Denied -> Blocked("Ardia needs the camera to scan the code. You can turn it on in Settings, or enter the code instead.") {
                             GlassButton(onClick = { context.startActivity(CameraAccessCheck.appSettings(context)) }) { Text("Open Settings") }
                         }
-                        CameraAccess.Unsupported -> Blocked("This phone’s camera isn’t available. Type the 24 words instead.")
+                        CameraAccess.Unsupported -> Blocked("This phone’s camera isn’t available. Enter the code instead.")
                         else -> Unit
                     }
                 }
                 Text(
                     if (rejected) SyncJoin.SCAN_REJECTED else SyncJoin.MAC_HINT,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
                     style = MaterialType.bodyMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
+                GlassButton(
+                    onClick = onType,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp),
+                ) { Text("Enter Code Instead") }
             }
         }
     }

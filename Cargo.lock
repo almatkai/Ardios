@@ -861,6 +861,7 @@ dependencies = [
  "ardia-fs",
  "ardia-sync-core",
  "base64 0.22.1",
+ "data-encoding",
  "iroh",
  "log",
  "n0-error",
