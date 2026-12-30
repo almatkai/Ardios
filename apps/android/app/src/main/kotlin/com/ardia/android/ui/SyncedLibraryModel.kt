@@ -10,6 +10,7 @@ import com.ardia.mobile.CoreException
 import com.ardia.mobile.DeviceKind
 import com.ardia.mobile.OpenRequest
 import com.ardia.mobile.SyncView
+import com.ardia.mobile.Tab
 import com.ardia.mobile.TabAction
 import com.ardia.mobile.TabOrigin
 import com.ardia.mobile.TabSpaces
@@ -242,23 +243,42 @@ fun spaceGroupColor(name: String?): String? {
     return spaceColors[key]
 }
 
-fun openSynced(browser: Browser, url: String, title: String, spaceId: String?, pinnedKey: String? = null, select: Boolean = true): Boolean {
-    if (!isWebUrl(url)) return false
-    val validated = try {
-        validateExternalUrl(url, UrlSource.SYNC)
+private fun syncedWebUrl(url: String): String? {
+    if (!isWebUrl(url)) return null
+    return try {
+        validateExternalUrl(url, UrlSource.SYNC).takeIf { it.kind == UrlKind.Web }?.url
     } catch (error: CoreException) {
-        return false
+        null
     }
-    if (validated.kind != UrlKind.Web) return false
+}
+
+internal fun unpinnedPage(link: SideLink, line: List<Tab>, pins: Set<String>, spaceId: String?): OpenRequest? {
+    val url = syncedWebUrl(link.url) ?: return null
+    if (line.any { it.pinnedKey == link.key || it.url == url && it.pinnedKey !in pins }) return null
+    return OpenRequest(
+        url = url,
+        title = link.title.trim().ifEmpty { null },
+        origin = TabOrigin.SYNC,
+        isPrivate = false,
+        after = line.maxByOrNull { it.position }?.id,
+        selecting = false,
+        spaceId = spaceId,
+        received = null,
+        pinnedKey = null,
+    )
+}
+
+fun openSynced(browser: Browser, url: String, title: String, spaceId: String?, pinnedKey: String? = null, select: Boolean = true): Boolean {
+    val page = syncedWebUrl(url) ?: return false
     val open = browser.snapshot.value.open
     val existing = pinnedKey?.let { key -> open.firstOrNull { it.pinnedKey == key } }
-        ?: open.firstOrNull { it.url == validated.url && it.spaceId == spaceId }
+        ?: open.firstOrNull { it.url == page && it.spaceId == spaceId }
     if (existing != null) {
         if (select) browser.switchToTab(existing.id)
         return true
     }
     val request = OpenRequest(
-        url = validated.url,
+        url = page,
         title = title.trim().ifEmpty { null },
         origin = TabOrigin.SYNC,
         isPrivate = false,

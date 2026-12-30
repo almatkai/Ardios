@@ -115,6 +115,7 @@ import com.ardia.design.bookmark
 import com.ardia.mobile.PinPlace
 import com.ardia.mobile.SyncView
 import com.ardia.mobile.Tab
+import com.ardia.mobile.TabAction
 import com.ardia.mobile.TabGroup
 import com.ardia.mobile.TabSpaces
 import com.ardia.mobile.ViewPinnedSection
@@ -662,7 +663,12 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
     val target = if (place == PinPlace.FAVORITES) pins.favoritesSpace else pins.spaceId
     val origin = pins.spaceId ?: pins.favoritesSpace
     if (link != null && (sync == null || origin == null || PhonePins.isPhonePin(link.key))) {
-        if (place != null) phonePins.move(link.key, place) else phonePins.unpin(link.key)
+        if (place != null) {
+            phonePins.move(link.key, place)
+        } else {
+            keepUnpinned(link, pins, space)
+            phonePins.unpin(link.key)
+        }
         return
     }
     if (place != null && (sync == null || target == null)) {
@@ -679,10 +685,15 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
                 key != null
             }
             link == null || origin == null -> false
-            place == null || target == null -> sync.unpin(link.key, origin) != null
+            place == null || target == null -> (sync.unpin(link.key, origin) != null).also { if (it) keepUnpinned(link, pins, space) }
             else -> sync.movePin(link.key, place, target) != null
         }
     }
+}
+
+private fun Browser.keepUnpinned(link: SideLink, pins: SidePins, space: BarSpace) {
+    val spaceId = pins.spaceId ?: space.id.takeIf { snapshot.value.spaces.isSplit() }
+    unpinnedPage(link, lineOf(space), pins.keys, spaceId)?.let { store.apply(TabAction.Open(it)) }
 }
 
 object PinWords {
