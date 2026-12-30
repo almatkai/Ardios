@@ -30,6 +30,7 @@ pub const SHARE: &str = "share:";
 pub const SPACE: &str = "space:";
 pub const PERSON: &str = "person:";
 pub const FRONT: &str = "front:";
+pub const HOLDER: &str = "who:";
 pub const DEVICE: &str = "dev:";
 pub const DEVICE_TABS: &str = "tabs:";
 pub const PROFILE: &str = "prof:";
@@ -569,6 +570,9 @@ fn app_adapter_list(cx: &CycleContext) -> Vec<Box<dyn Adapter>> {
     ))));
     list.push(from_session(Box::new(
         space_people::SpaceMembersAdapter::new(cx),
+    )));
+    list.push(from_session(Box::new(
+        space_people::PersonHoldersAdapter::new(cx),
     )));
     list.push(from_session(Box::new(space_people::PeopleAdapter::new(cx))));
     list.push(from_session(Box::new(

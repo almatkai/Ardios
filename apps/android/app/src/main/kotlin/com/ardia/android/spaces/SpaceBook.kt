@@ -80,6 +80,8 @@ data class Lineup(val profiles: List<BarProfile>, val spaces: List<BarSpace>, va
 
     fun isEditable(space: BarSpace): Boolean = membersOf(space.place).all { it.onPhone }
 
+    fun canDelete(space: BarSpace): Boolean = isEditable(space) && space(SpaceBook.HOME_SPACE)?.place != space.place && line.size > 1
+
     fun webProfileOf(spaceId: String?): String? = holding(spaceId).profileId.takeIf { it != sharedLogins && it != SpaceBook.HOME_PROFILE }
 }
 
