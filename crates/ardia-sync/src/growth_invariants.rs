@@ -1659,7 +1659,8 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
     };
 
     let expected_app: BTreeSet<String> = [
-        "set:", "share:", "prof:", "pth:", "pta:", "ptab:", "space:", "person:", "front:", "dev:",
+        "set:", "share:", "prof:", "pth:", "pta:", "ptab:", "space:", "who:", "person:", "front:",
+        "dev:",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -1795,6 +1796,10 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
         (
             format!("space:{remote_sync_id}"),
             json!({ "s": "remote-space-001" }),
+        ),
+        (
+            format!("who:{remote_sync_id}"),
+            json!({ "o": "remote-owner-001" }),
         ),
         (
             format!("person:{remote_sync_id}"),

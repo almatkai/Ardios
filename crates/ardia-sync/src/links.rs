@@ -14,8 +14,8 @@ use ardia_theme::{ProfileColor, ProfileTheme};
 use serde_json::{Map, Value, json};
 
 use super::adapters::{
-    DEVICE, FRONT, PERSON, PROFILE, PROFILE_OPEN_TABS, PROFILE_THEME, PROFILE_TOP_APPS, SHARE,
-    SPACE, record_id,
+    DEVICE, FRONT, HOLDER, PERSON, PROFILE, PROFILE_OPEN_TABS, PROFILE_THEME, PROFILE_TOP_APPS,
+    SHARE, SPACE, record_id,
 };
 use super::host::SyncHost;
 use super::store::Scopes;
@@ -781,6 +781,7 @@ fn removal_keys(sync_id: &str) -> Vec<String> {
         SPACE,
         PERSON,
         FRONT,
+        HOLDER,
     ]
     .iter()
     .map(|p| format!("{p}{sync_id}"))

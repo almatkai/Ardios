@@ -157,6 +157,21 @@ class SpaceBookTest {
     }
 
     @Test
+    fun `the phone's first space can go once the computer brings its own`() {
+        val copy = PhoneSpace("copy", "school", "Home", "plum", "star.fill", place = SpaceBook.HOME_SPACE)
+        val book = SpaceBook(SpaceBook().profiles + school, SpaceBook().spaces + notes + copy)
+        val alone = lineupOf(book)
+        assertFalse(alone.canDelete(alone.holding("copy")))
+        assertTrue(alone.canDelete(alone.holding("notes")))
+        val synced = lineupOf(book.copy(synced = mac))
+        assertTrue(synced.canDelete(synced.holding("copy")))
+        assertFalse(synced.canDelete(synced.holding("home")))
+        val after = book.copy(synced = mac).without(setOf("copy"))
+        assertEquals(listOf("home", "read", "work", "notes"), lineupOf(after).line.map { it.id })
+        assertEquals(listOf(SpaceBook.HOME_SPACE, "notes"), lineupOf(after.copy(synced = emptyList())).line.map { it.id })
+    }
+
+    @Test
     fun `the book survives a round trip and damage`() {
         val book = SpaceBook(
             SpaceBook().profiles + school, SpaceBook().spaces + notes + notes.copy(id = "twin", place = "main"), shared,

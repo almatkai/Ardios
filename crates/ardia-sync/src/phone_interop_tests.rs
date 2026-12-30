@@ -17,6 +17,7 @@ const PHONE: &str = "iphoneaaaaaaaaaaaaaaaaaaaa";
 const OTHER_PHONE: &str = "iphonebbbbbbbbbbbbbbbbbbbb";
 const PLACES_PHONE: &str = "iphoneccccccccccccccccccc1";
 const PICKING_PHONE: &str = "iphoneccccccccccccccccccc2";
+const ORPHAN_PHONE: &str = "iphoneccccccccccccccccccc3";
 const MAC_TAB: &str = "https://mac-tab.example/";
 const MAC_SENT: &str = "https://mac-sent.example/";
 const MAC_HISTORY: &str = "https://mac-history.example/";
@@ -424,4 +425,81 @@ fn a_profile_the_phone_picks_for_a_space_joins_that_space_on_the_mac() {
         .unwrap();
     assert_eq!(made.space.as_deref(), Some(home_id.as_str()));
     assert!(made.is_front);
+}
+
+#[test]
+fn profiles_whose_first_space_is_gone_stay_whole_on_the_phone() {
+    let folder = tempfile::tempdir().unwrap();
+    let mac = node("Ann's MacBook Pro");
+    enable_all_types(&mac.engine);
+    seed_mac(&mac);
+    open_tab(&mac, MAC_TAB);
+    let first = ProfileId::default_profile();
+    let (max_first, max) = add_person(&mac, "Max");
+    let act = |action| mac.store.dispatch(action).unwrap().profile;
+    let mut mine = Vec::new();
+    for name in ["Main", "Work"] {
+        mine.push(
+            act(Action::CreateSpace {
+                person: String::new(),
+                name: name.into(),
+            })
+            .unwrap(),
+        );
+    }
+    let mut theirs = Vec::new();
+    for space in &mine {
+        act(Action::ShowSpacePerson {
+            space: space.clone(),
+            person: max.clone(),
+        });
+        let state = mac.store.snapshot();
+        theirs.push(ardia_state::people::front_of(&state, space));
+    }
+    for gone in [&max_first, &first] {
+        act(Action::DeleteProfile {
+            profile: gone.clone(),
+        });
+    }
+    assert_eq!(mac.store.snapshot().profiles.len(), 4);
+    mac.engine
+        .turn_on(&folder.path().to_string_lossy())
+        .unwrap();
+    mac_cycles(&mac, 4);
+
+    let mut phone = Phone::pair(&mac, folder.path(), ORPHAN_PHONE);
+    phone.cycle();
+    let view = phone.view();
+    let owner = |view: &View, id: &ProfileId| {
+        let id = link_of(&mac, id);
+        let found = view.profiles.iter().find(|p| p.sync_id == id).unwrap();
+        found.logins_owner.clone()
+    };
+    assert_eq!(view.profiles.len(), 4);
+    assert_eq!(owner(&view, &mine[0]), owner(&view, &mine[1]));
+    assert_eq!(owner(&view, &theirs[0]), owner(&view, &theirs[1]));
+    assert_ne!(owner(&view, &mine[0]), owner(&view, &theirs[0]));
+    let shown = view.profiles.iter().find(|p| p.is_default).unwrap();
+    assert_eq!(shown.logins_owner, owner(&view, &mine[0]));
+    let named = view
+        .profiles
+        .iter()
+        .find(|p| p.sync_id == link_of(&mac, &theirs[1]))
+        .unwrap();
+    assert_eq!(named.person.as_ref().unwrap().name, "Max");
+
+    let place = link_of(&mac, &mine[1]);
+    phone
+        .engine
+        .show_person(&place, &owner(&view, &mine[0]))
+        .unwrap();
+    phone.cycle();
+    mac_cycles(&mac, 2);
+    let state = mac.store.snapshot();
+    assert_eq!(
+        ardia_state::people::front_of(&state, &theirs[1]),
+        mine[1],
+        "the phone's choice reaches the Mac"
+    );
+    assert_eq!(state.profiles.len(), 4);
 }

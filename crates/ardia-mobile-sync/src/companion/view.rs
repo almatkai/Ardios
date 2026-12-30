@@ -196,6 +196,32 @@ pub fn default_profile_id(profiles: &IndexMap<String, Value>) -> Option<String> 
         .map(|id| (*id).clone())
 }
 
+fn holder_of(app: &ScopeState, sync_id: &str) -> Option<String> {
+    let record = app.records.get(&format!("who:{sync_id}"))?;
+    js::non_empty(js::field(&record.v, "o"))
+}
+
+fn holds_default(app: &ScopeState, sync_id: &str) -> bool {
+    app.records
+        .get(&format!("who:{sync_id}"))
+        .is_some_and(|r| js::field(&r.v, "d") == Some(&Value::Bool(true)))
+}
+
+fn shown_default(app: &ScopeState, profiles: &IndexMap<String, Value>) -> Option<String> {
+    let marked = |p: &Value| js::field(p, "d") == Some(&Value::Bool(true));
+    if !profiles.values().any(marked) {
+        let mut held: Vec<&String> = profiles
+            .keys()
+            .filter(|id| holds_default(app, id))
+            .collect();
+        held.sort_by(|a, b| js::order(a, b));
+        if let Some(first) = held.first() {
+            return Some((*first).clone());
+        }
+    }
+    default_profile_id(profiles)
+}
+
 pub fn data_owner(app: Option<&ScopeState>, sync_id: &str) -> String {
     let Some(app) = app else {
         return sync_id.to_owned();
@@ -210,7 +236,9 @@ pub fn data_owner(app: Option<&ScopeState>, sync_id: &str) -> String {
             .and_then(|r| js::field(&r.v, "o"))
             .and_then(Value::as_str);
         let Some(owner) = owner.filter(|o| *o != at && profiles.contains_key(*o)) else {
-            return at;
+            return holder_of(app, &at)
+                .filter(|holder| profiles.contains_key(holder))
+                .unwrap_or(at);
         };
         if let Some(start) = path.iter().position(|p| p == owner) {
             let mut cycle: Vec<&String> = path.iter().skip(start).collect();
@@ -614,7 +642,7 @@ pub fn build_view(scopes: &IndexMap<String, ScopeState>, me: &str) -> View {
         .collect();
     let all_devices: Vec<ViewDevice> = devices.values().cloned().collect();
     let profiles = live_profiles(Some(app));
-    let default_id = default_profile_id(&profiles);
+    let default_id = shown_default(app, &profiles);
     let mut profile_list: Vec<ViewProfile> = profiles
         .iter()
         .map(|(sync_id, p)| {

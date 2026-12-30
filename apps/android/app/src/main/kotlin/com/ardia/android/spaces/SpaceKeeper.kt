@@ -101,8 +101,7 @@ class SpaceKeeper(private val store: CoreStore, saved: String?, private val save
     fun changeProfile(id: String, name: String, color: String) =
         change { book -> book.copy(profiles = book.profiles.map { if (it.id == id) it.copy(name = tidy(name, it.name), color = color) else it }) }
 
-    fun canDelete(space: BarSpace): Boolean =
-        lineupState.value.let { it.isEditable(space) && space.place != SpaceBook.HOME_SPACE && it.line.size > 1 }
+    fun canDelete(space: BarSpace): Boolean = lineupState.value.canDelete(space)
 
     fun canDelete(profile: BarProfile): Boolean = profile.onPhone && profile.id != SpaceBook.HOME_PROFILE
 
