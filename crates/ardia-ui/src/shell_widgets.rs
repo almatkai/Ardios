@@ -590,12 +590,25 @@ impl NativeWidget for VirtualListWidget {
 
 pub struct MarkdownWidget;
 
-fn spans_text(spans: &[Span]) -> SharedString {
+fn spans_text(spans: &[Span], code: Hsla) -> gpui::StyledText {
     let mut out = String::new();
+    let mut highlights = Vec::new();
     for span in spans {
+        let start = out.len();
         out.push_str(&span.text);
+        if (span.bold || span.italic || span.code) && out.len() > start {
+            highlights.push((
+                start..out.len(),
+                gpui::HighlightStyle {
+                    font_weight: span.bold.then_some(FontWeight::SEMIBOLD),
+                    font_style: span.italic.then_some(gpui::FontStyle::Italic),
+                    background_color: span.code.then_some(code),
+                    ..Default::default()
+                },
+            ));
+        }
     }
-    SharedString::from(out)
+    gpui::StyledText::new(out).with_highlights(highlights)
 }
 
 pub(crate) fn markdown_heading_size(level: u8) -> f32 {
@@ -614,12 +627,12 @@ fn block(block: &Block, text: Hsla, muted: Hsla, code: Hsla, depth: usize) -> An
             .text_size(px(markdown_heading_size(*level)))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(text)
-            .child(spans_text(spans))
+            .child(spans_text(spans, code))
             .into_any_element(),
         Block::Paragraph(spans) => div()
             .text_size(px(crate::primitives::tokens::type_size::body()))
             .text_color(text)
-            .child(spans_text(spans))
+            .child(spans_text(spans, code))
             .into_any_element(),
         Block::Code { text: body, .. } => div()
             .p(px(space::M))
@@ -630,16 +643,12 @@ fn block(block: &Block, text: Hsla, muted: Hsla, code: Hsla, depth: usize) -> An
             .text_color(text)
             .child(SharedString::from(body.clone()))
             .into_any_element(),
-        Block::List { ordered, items } => div()
+        Block::List { items, .. } => div()
             .flex()
             .flex_col()
             .gap(px(space::XXS))
-            .children(items.iter().enumerate().map(|(index, item)| {
-                let marker = if *ordered {
-                    format!("{}.", index + 1)
-                } else {
-                    item.marker.clone()
-                };
+            .children(items.iter().map(|item| {
+                let marker = item.marker.clone();
                 div()
                     .flex()
                     .gap(px(space::S))
@@ -652,7 +661,7 @@ fn block(block: &Block, text: Hsla, muted: Hsla, code: Hsla, depth: usize) -> An
                             .debug_selector(|| "shell-markdown-item".to_owned())
                             .flex_1()
                             .min_w_0()
-                            .child(spans_text(&item.spans)),
+                            .child(spans_text(&item.spans, code)),
                     )
             }))
             .into_any_element(),

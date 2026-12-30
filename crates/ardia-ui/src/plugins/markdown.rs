@@ -544,7 +544,7 @@ fn quote(line: &str) -> Option<String> {
 struct ListMatch {
     ordered: bool,
     depth: usize,
-    marker: String,
+    number: u64,
     text: String,
 }
 
@@ -563,7 +563,7 @@ fn list_match(line: &str) -> Option<ListMatch> {
             return Some(ListMatch {
                 ordered: false,
                 depth: indent_of(lead),
-                marker: "•".into(),
+                number: 0,
                 text: text.to_owned(),
             });
         }
@@ -578,13 +578,35 @@ fn list_match(line: &str) -> Option<ListMatch> {
                 return Some(ListMatch {
                     ordered: true,
                     depth: indent_of(lead),
-                    marker: format!("{number}."),
+                    number,
                     text: text.to_owned(),
                 });
             }
         }
     }
     None
+}
+
+#[derive(Default)]
+struct Numbering([Option<u64>; MAX_DEPTH + 1]);
+
+impl Numbering {
+    fn marker(&mut self, item: &ListMatch) -> String {
+        self.0[item.depth + 1..].fill(None);
+        let number = item
+            .ordered
+            .then(|| self.0[item.depth].map_or(item.number, |last| last + 1));
+        self.0[item.depth] = number;
+        number.map_or_else(|| "•".into(), |number| format!("{number}."))
+    }
+}
+
+fn continues_list(item: &ListMatch, first: &ListMatch) -> bool {
+    item.depth > 0 || item.ordered == first.ordered
+}
+
+fn next_filled(lines: &[&str], from: usize) -> Option<usize> {
+    (from..lines.len()).find(|at| !lines[*at].trim().is_empty())
 }
 
 fn starts_block(line: &str, quotes: bool) -> bool {
@@ -653,18 +675,22 @@ fn parse_blocks(source: &str, depth: usize) -> Vec<Block> {
         if let Some(first) = list_match(line) {
             let mut items: Vec<(String, usize)> = Vec::new();
             let mut texts: Vec<String> = Vec::new();
-            while at < lines.len() {
+            let mut numbering = Numbering::default();
+            while let Some(next) = next_filled(&lines, at) {
+                if next > at
+                    && !list_match(lines[next]).is_some_and(|item| continues_list(&item, &first))
+                {
+                    break;
+                }
+                at = next;
                 let current = lines[at];
                 let item = list_match(current);
                 match item {
-                    Some(item) if item.depth > 0 || item.ordered == first.ordered => {
-                        items.push((item.marker, item.depth));
+                    Some(item) if continues_list(&item, &first) => {
+                        items.push((numbering.marker(&item), item.depth));
                         texts.push(item.text);
                     }
-                    None if !current.trim().is_empty()
-                        && current.starts_with(char::is_whitespace)
-                        && !texts.is_empty() =>
-                    {
+                    None if current.starts_with(char::is_whitespace) && !texts.is_empty() => {
                         if let Some(last) = texts.last_mut() {
                             last.push(' ');
                             last.push_str(current.trim());
@@ -762,6 +788,34 @@ mod tests {
             started.elapsed()
         );
         assert_eq!(spans, vec![span(&source)]);
+    }
+
+    fn markers(source: &str) -> Vec<Vec<String>> {
+        parse_markdown(source)
+            .into_iter()
+            .filter_map(|block| match block {
+                Block::List { items, .. } => {
+                    Some(items.into_iter().map(|item| item.marker).collect())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn numbered_lists_keep_counting() {
+        assert_eq!(markers("1. a\n\n2. b\n\n\n3. c"), [["1.", "2.", "3."]]);
+        assert_eq!(markers("1. a\n1. b\n1. c"), [["1.", "2.", "3."]]);
+        assert_eq!(markers("4. a\n5. b"), [["4.", "5."]]);
+        assert_eq!(
+            markers("1. a\n   - x\n   - y\n2. b\n   1. z\n3. c"),
+            [["1.", "•", "•", "2.", "1.", "3."]]
+        );
+        assert_eq!(markers("1. a\n\ntext\n\n2. b"), [["1."], ["2."]]);
+        assert_eq!(
+            markers("- a\n\n1. b"),
+            [vec!["•".to_owned()], vec!["1.".to_owned()]]
+        );
     }
 
     #[test]
