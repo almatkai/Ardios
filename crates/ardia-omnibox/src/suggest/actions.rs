@@ -76,6 +76,12 @@ fn fuzzy_score(q: &str, tokens: &[&str], name: &ActionName) -> f64 {
     score - words.len() as f64
 }
 
+pub(super) fn named_from_start(query: &str, action: &CommandAction) -> bool {
+    let q = query.trim().to_lowercase();
+    let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
+    q.chars().count() >= 2 && action_names(action).iter().any(|n| n.lower.starts_with(&q))
+}
+
 pub fn match_actions<'a>(
     query: &str,
     actions: &'a [CommandAction],

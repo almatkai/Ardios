@@ -1,6 +1,6 @@
 mod actions;
-use actions::match_command_actions;
 pub use actions::{PreparedAction, match_actions};
+use actions::{match_command_actions, named_from_start};
 mod groups;
 pub use groups::{GroupMatch, matching_groups};
 mod history;
@@ -1081,6 +1081,7 @@ fn suggest(
         })
     });
     let shown_inline = inline_page.filter(|_| !site_tab_leads);
+    let mut named_action_leads = false;
     let below_site_tab = completed_row
         .as_ref()
         .filter(|_| site_tab_leads)
@@ -1127,6 +1128,12 @@ fn suggest(
         }
     } else if let Some(t) = tab_leads {
         tag(matching_tab(t), Some(SuggestionVia::MatchingTab))
+    } else if let Some((action, _, _)) = other
+        .first()
+        .filter(|(action, score, _)| *score >= 50.0 && named_from_start(query, action))
+    {
+        named_action_leads = true;
+        action_row(action)
     } else {
         search.clone()
     };
@@ -1171,6 +1178,7 @@ fn suggest(
     );
     let actions = other
         .iter()
+        .skip(usize::from(named_action_leads))
         .filter(|(_, score, _)| *score >= 50.0)
         .map(|hit| hit.0);
     for action in options
@@ -1179,7 +1187,7 @@ fn suggest(
         .chain(exact.iter().skip(1).map(|hit| hit.0))
         .chain(options.group_actions)
         .chain(actions)
-        .take(action_limit - usize::from(exact_action.is_some()))
+        .take(action_limit - usize::from(exact_action.is_some() || named_action_leads))
     {
         out.push(action_row(action));
     }
@@ -1561,6 +1569,41 @@ mod tests {
         let result = build_suggestions("link", &index, &[], &options);
         assert_eq!(result.items[0], action_row(&command));
         assert!(result.completion.is_empty());
+    }
+
+    #[test]
+    fn a_command_named_from_the_start_leads_the_search_row() {
+        let engines = built_in_engines();
+        let mut options = SuggestOptions::new(&engines[0], NOW);
+        let command = |id: &str, title: &str| CommandAction {
+            id: id.into(),
+            title: title.into(),
+            keywords: crate::bar_keywords::keyword_strings(id),
+            hint: None,
+            icon: None,
+        };
+        let commands = [
+            command("showEasels", "Show Easels"),
+            command("newEasel", "New Easel"),
+        ];
+        options.actions = &commands;
+        let empty = SuggestionIndex::build(vec![], vec![]);
+        for query in ["ea", "eas", "Easel", "new e"] {
+            let result = build_suggestions(query, &empty, &[], &options);
+            assert_eq!(result.items[0], action_row(&commands[1]), "{query}");
+            assert!(
+                matches!(&result.items[1], Suggestion::Search { .. }),
+                "{query}"
+            );
+            let rows = result
+                .items
+                .iter()
+                .filter(|row| **row == action_row(&commands[1]))
+                .count();
+            assert_eq!(rows, 1, "{query}");
+        }
+        let result = build_suggestions("sel", &empty, &[], &options);
+        assert!(matches!(&result.items[0], Suggestion::Search { .. }));
     }
 
     #[test]

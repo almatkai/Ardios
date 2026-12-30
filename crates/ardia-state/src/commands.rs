@@ -672,7 +672,6 @@ pub const COMMANDS: &[CommandSpec] = &[
         .symbol("paintbrush")
         .window_off(),
     spec(Command::ShowEasels, "Show Easels")
-        .bar("Easels")
         .symbol("paintbrush")
         .window_off(),
     spec(Command::ShowArchive, "Show Archive")
