@@ -189,11 +189,11 @@ impl Host {
 
     pub fn invite(&self) -> Result<Invited, LinkError> {
         self.decline();
-        let text = self.server.invite().encode();
+        let invitation = self.server.invite();
         *self.invited.lock() = Some(Instant::now());
         Ok(Invited {
-            code: Code::of(&text)?,
-            text,
+            code: Code::of(&invitation.encode_short())?,
+            text: invitation.encode(),
         })
     }
 

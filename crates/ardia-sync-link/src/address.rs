@@ -1,4 +1,5 @@
 use crate::error::LinkError;
+use crate::short;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use iroh::{EndpointAddr, PublicKey, RelayUrl, TransportAddr};
@@ -111,13 +112,21 @@ impl Invitation {
         Zeroizing::new(format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(&*json)))
     }
 
+    pub fn encode_short(&self) -> Zeroizing<String> {
+        short::encode(self).unwrap_or_else(|| self.encode())
+    }
+
     pub fn looks_like_one(text: &str) -> bool {
-        text.trim().starts_with(PREFIX)
+        let text = text.trim();
+        text.starts_with(PREFIX) || text.starts_with(short::PREFIX)
     }
 
     pub fn decode(text: &str) -> Result<Invitation, LinkError> {
+        let text = text.trim();
+        if let Some(body) = text.strip_prefix(short::PREFIX) {
+            return short::decode(body);
+        }
         let body = text
-            .trim()
             .strip_prefix(PREFIX)
             .filter(|body| body.len() <= LONGEST)
             .ok_or(LinkError::BadInvitation)?;

@@ -1,7 +1,7 @@
 mod control;
 mod settings;
 
-use ardia_sync_link::{LinkError, Server};
+use ardia_sync_link::{Invitation, LinkError, Server};
 use control::{Ask, Tell};
 use settings::Settings;
 use std::process::ExitCode;
@@ -91,7 +91,8 @@ async fn invite(settings: &Settings) -> Result<(), String> {
     loop {
         match line.tell().await? {
             Tell::Invitation(code) => {
-                println!("{}", qr(&code)?);
+                let short = Invitation::decode(&code).map_err(|e| e.to_string())?;
+                println!("{}", qr(&short.encode_short())?);
                 println!("In Ardios: Settings › Sync › Use My Own Server, then scan this code.");
                 println!("Or paste this. It works once, for 2 minutes:\n\n{code}\n");
             }

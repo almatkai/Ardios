@@ -232,6 +232,7 @@ private fun SyncConnectSteps(
 ) {
     val context = LocalContext.current
     var scanning by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val canScan = remember(context) { offersSyncCodeScan(context) }
     val scheme = MaterialTheme.colorScheme
     SettingsHero(
@@ -278,6 +279,15 @@ private fun SyncConnectSteps(
                                     Spacer(Modifier.width(6.dp))
                                     Text("Scan Code", style = MaterialType.labelMedium, maxLines = 1)
                                 }
+                            }
+                            GlassButton(
+                                onClick = { typing = true },
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            ) {
+                                Symbol(ArdiaSymbols.docOnDoc, size = 16.dp, tint = scheme.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Enter Code", style = MaterialType.labelMedium, maxLines = 1)
                             }
                             GlassButton(
                                 onClick = onEnterPhrase,
@@ -353,7 +363,17 @@ private fun SyncConnectSteps(
         }
     }
     Problem(state.problem)
-    if (scanning) SyncCodeScanner(sync, onDone = { scanning = false })
+    if (scanning) {
+        SyncCodeScanner(
+            sync,
+            onDone = { scanning = false },
+            onType = {
+                scanning = false
+                typing = true
+            },
+        )
+    }
+    if (typing) SyncCodeEntry(sync, onDone = { typing = false })
 }
 
 @Composable
@@ -511,6 +531,7 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
     var confirmStop by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val pairing = state.pairing ?: return
     val scheme = MaterialTheme.colorScheme
     val busy = state.cycling || state.connecting
@@ -642,7 +663,17 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             )
         }
     }
-    if (scanning) SyncCodeScanner(sync, onDone = { scanning = false })
+    if (scanning) {
+        SyncCodeScanner(
+            sync,
+            onDone = { scanning = false },
+            onType = {
+                scanning = false
+                typing = true
+            },
+        )
+    }
+    if (typing) SyncCodeEntry(sync, onDone = { typing = false })
     if (confirmStop) {
         GlassDialog(
             onDismissRequest = { confirmStop = false },

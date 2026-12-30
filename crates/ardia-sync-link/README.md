@@ -51,3 +51,6 @@ open a port on your router: with the relay on, both sides dial out.
 - The server never asks a client to prove its address with a QUIC retry. A phone knocks by every path at once (Wi-Fi, VPN,
   relay), the proof is tied to one of them, and more than half the connections failed.
 - Segmentation offload is off. Some Android networks refuse it, which cost the first packets and a second on every connection.
+- An invitation is written two ways. The picture holds the short one (`ARDIOS-LINK:2:`, packed bytes and the four most
+  useful addresses), because a computer with many IPv6 addresses made a picture phones couldn't read. Copy Code still gives
+  the long one (`ardios-link:1:`), so 0.4.1-nightly.1 can paste it. A device reads both.
