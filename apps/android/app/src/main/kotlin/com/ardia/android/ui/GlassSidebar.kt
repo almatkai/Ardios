@@ -117,6 +117,7 @@ import com.ardia.mobile.SyncView
 import com.ardia.mobile.Tab
 import com.ardia.mobile.TabAction
 import com.ardia.mobile.TabGroup
+import com.ardia.mobile.TabPatch
 import com.ardia.mobile.TabSpaces
 import com.ardia.mobile.ViewPinnedSection
 import com.ardia.mobile.ViewPinnedTab
@@ -693,7 +694,9 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
 
 private fun Browser.keepUnpinned(link: SideLink, pins: SidePins, space: BarSpace) {
     val spaceId = pins.spaceId ?: space.id.takeIf { snapshot.value.spaces.isSplit() }
-    unpinnedPage(link, lineOf(space), pins.keys, spaceId, snapshot.value.selectedId)?.let { store.apply(TabAction.Open(it)) }
+    val page = unpinnedPage(link, lineOf(space), pins.keys, spaceId, snapshot.value.selectedId) ?: return
+    val opened = store.apply(TabAction.Open(page))?.opened ?: return
+    if (link.icon != null) store.apply(TabAction.Update(opened.id, TabPatch(url = null, title = null, faviconUrl = link.icon, themeColor = null, snapshotFile = null, pinnedKey = null)))
 }
 
 object PinWords {
