@@ -252,7 +252,7 @@ private fun syncedWebUrl(url: String): String? {
     }
 }
 
-internal fun unpinnedPage(link: SideLink, line: List<Tab>, pins: Set<String>, spaceId: String?): OpenRequest? {
+internal fun unpinnedPage(link: SideLink, line: List<Tab>, pins: Set<String>, spaceId: String?, selectedId: String?): OpenRequest? {
     val url = syncedWebUrl(link.url) ?: return null
     if (line.any { it.pinnedKey == link.key || it.url == url && it.pinnedKey !in pins }) return null
     return OpenRequest(
@@ -260,7 +260,7 @@ internal fun unpinnedPage(link: SideLink, line: List<Tab>, pins: Set<String>, sp
         title = link.title.trim().ifEmpty { null },
         origin = TabOrigin.SYNC,
         isPrivate = false,
-        after = line.maxByOrNull { it.position }?.id,
+        after = (line.firstOrNull { it.id == selectedId } ?: line.maxByOrNull { it.lastActiveMs })?.id,
         selecting = false,
         spaceId = spaceId,
         received = null,

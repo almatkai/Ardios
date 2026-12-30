@@ -693,7 +693,7 @@ private fun Browser.landPin(sync: AndroidSync?, pins: SidePins, space: BarSpace,
 
 private fun Browser.keepUnpinned(link: SideLink, pins: SidePins, space: BarSpace) {
     val spaceId = pins.spaceId ?: space.id.takeIf { snapshot.value.spaces.isSplit() }
-    unpinnedPage(link, lineOf(space), pins.keys, spaceId)?.let { store.apply(TabAction.Open(it)) }
+    unpinnedPage(link, lineOf(space), pins.keys, spaceId, snapshot.value.selectedId)?.let { store.apply(TabAction.Open(it)) }
 }
 
 object PinWords {

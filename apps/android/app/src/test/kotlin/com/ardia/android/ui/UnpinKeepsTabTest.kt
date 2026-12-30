@@ -52,7 +52,7 @@ class UnpinKeepsTabTest {
     private fun rows(space: String, pins: Set<String>) = sideCells(line(space), emptyList(), pins).map { (it as SideCell.Open).tab.url }
 
     private fun unpin(space: String, pinsLeft: Set<String> = emptySet()) {
-        unpinnedPage(link, line(space), pinsLeft + link.key, space)?.let(::apply)
+        unpinnedPage(link, line(space), pinsLeft + link.key, space, tabs.snapshot().selectedId)?.let(::apply)
     }
 
     @Test
@@ -63,6 +63,15 @@ class UnpinKeepsTabTest {
         assertEquals("Site", line("home").last().title)
         assertNull(line("home").last().pinnedKey)
         assertEquals(current.id, tabs.snapshot().selectedId)
+    }
+
+    @Test
+    fun theUnpinnedTabStandsRightAfterTheOneOnScreen() {
+        val current = open("https://current.example/", "home")
+        open("https://later.example/", "home")
+        tabs.apply(TabAction.Select(current.id), System.currentTimeMillis())
+        unpin("home")
+        assertEquals(listOf(current.url, link.url, "https://later.example/"), rows("home", emptySet()))
     }
 
     @Test
@@ -104,6 +113,6 @@ class UnpinKeepsTabTest {
 
     @Test
     fun aLinkThePhoneCannotOpenLeavesNoTab() {
-        assertNull(unpinnedPage(link.copy(url = "ardia://settings"), emptyList(), emptySet(), "home"))
+        assertNull(unpinnedPage(link.copy(url = "ardia://settings"), emptyList(), emptySet(), "home", null))
     }
 }
