@@ -234,6 +234,7 @@ pub fn rail(
         .panels
         .get(plan.active)
         .map(|panel| crate::chrome_slots::Portal::new(panel.view.clone()));
+    let tabbed = plan.panels.len() > 1;
     let lit = plan.lit(crate::chrome_slots::highlighted());
     let element = div()
         .id(SharedString::from(format!("dock-rail-{}", edge.as_str())))
@@ -261,7 +262,7 @@ pub fn rail(
                 },
             );
         })
-        .child(header(plan, host, window, p))
+        .when(tabbed, |rail| rail.child(header(plan, host, window, p)))
         .child(
             div()
                 .flex_1()
@@ -269,6 +270,7 @@ pub fn rail(
                 .min_w_0()
                 .overflow_hidden()
                 .rounded_b(px(radius))
+                .when(!tabbed, |body| body.rounded_t(px(radius)))
                 .children(body),
         )
         .child(splitter(edge, p))

@@ -19,9 +19,26 @@ The Agent starts hidden. Open it with the toolbar button, **⌘⌥A**, or **Agen
 command bar. Hiding it hides only its panel; a chat in flight keeps going, and **Agent: Stop** ends
 it.
 
-The ⋯ menu holds **Conversations** (every chat, newest first, up to 50; open one to carry on where
-you left off, or remove it), **Providers**, and **Made things** (everything it installed, applied or
-saved, with Remove). **New** starts a fresh chat.
+The clock at the top lists every chat (newest first, up to 50; open one to carry on where you left
+off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers** and **Made Things**
+(everything it installed, applied or saved, with a way to remove it).
+
+## Choosing a provider and a model
+
+The button at the bottom left of the message box shows who answers next, like **Claude Code · Sonnet**.
+Click it to switch to another provider or model; the choice is kept for later. Claude Code offers its
+own model names, Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`),
+and an API key's list comes from the provider. Any other name can be typed. A custom command picks its
+model in the command itself.
+
+## Watching it work
+
+While a turn runs, a line under it says what is happening (Thinking, Writing, Making the files,
+Reading x.com, Waiting for your OK) and for how long, each step shows up as it starts, and the answer
+appears word by word. Codex and some custom commands print their answer only at the end. The chat
+scrolls along until you scroll up. When the turn is done its steps fold into one line: click it to see
+them, and click a step for its details. Below the answer is who wrote it and how long it took. If a
+turn fails, **Try Again** asks the same thing once more.
 
 ## Acting in the browser
 
@@ -29,7 +46,8 @@ Only **Claude Code** can act. Each message runs one Claude Code process in strea
 Agent's own instructions and one tool, `browser_act`, served by `ardia mcp` for this copy of Ardios:
 
 ```
-claude -p --verbose --input-format stream-json --output-format stream-json --tools "" \
+claude -p --verbose --input-format stream-json --output-format stream-json \
+  --include-partial-messages --tools "" \
   --mcp-config '{"mcpServers":{"ardia":{"command":"ardia","args":["mcp","--data-dir","<data dir>"]}}}' \
   --strict-mcp-config --disallowed-tools mcp__ardia__browser_repl \
   --permission-prompt-tool stdio --permission-mode manual --setting-sources= \
@@ -57,8 +75,8 @@ the page elements earlier results showed, never at what the model or the page sa
   Delete, Подтвердить and the like), a click on an
   element it can't name, Enter outside a search field, `find`, uploads, downloads, accepting a
   dialog, closing a tab, opening a window, and anything touching cookies, storage, the clipboard or
-  sign-in. The card shows the site, the element, the text it would send and why it asks. **No**
-  tells the model not to try another way.
+  sign-in. The card shows the site, the element, the text it would send and why it asks. **Don't
+  Allow** tells the model not to try another way.
 - **Never:** running JavaScript in the page, init scripts, saving files to disk, the REPL, and any
   command the gate doesn't know.
 
@@ -147,7 +165,7 @@ Agent only writes and deletes inside those two folders, and only deletes files i
 | Command | Shortcut | What it does |
 | --- | --- | --- |
 | Agent: Show or Hide | ⌘⌥A | Shows or hides the panel |
-| Agent: Stop | | Stops the chat turn or request in flight, and answers **No** to a waiting card |
+| Agent: Stop | | Stops the chat turn or request in flight, and answers **Don't Allow** to a waiting card |
 
 ## Trying it without spending anything
 
