@@ -29,7 +29,7 @@ const PHONE_HISTORY: &str = "https://phone-history.example/";
 const PHONE_BOOKMARK: &str = "https://phone-bookmark.example/";
 const PHONE_LOGIN: (&str, &str, &str) = ("https://phone-login.example", "bea", "phone secret");
 
-fn open_tab(mac: &Node, url: &str) -> TabId {
+pub(super) fn open_tab(mac: &Node, url: &str) -> TabId {
     let window = mac
         .store
         .dispatch(Action::OpenWindow {
@@ -73,7 +73,7 @@ fn seed_mac(mac: &Node) {
         .push((origin.into(), user.into(), password.into()));
 }
 
-fn mac_cycles(mac: &Node, n: usize) {
+pub(super) fn mac_cycles(mac: &Node, n: usize) {
     for _ in 0..n {
         install_fake(&mac.engine, mac.fake.clone());
         mac.engine.run_cycle_now(false, true);
@@ -100,13 +100,13 @@ fn phone_browsing() -> LocalBrowsing {
     }
 }
 
-struct Phone {
-    engine: PhoneEngine,
+pub(super) struct Phone {
+    pub(super) engine: PhoneEngine,
     entropy: Vec<u8>,
 }
 
 impl Phone {
-    fn pair(mac: &Node, folder: &Path, device: &str) -> Phone {
+    pub(super) fn pair(mac: &Node, folder: &Path, device: &str) -> Phone {
         let words = mac.engine.recovery_words().unwrap().join(" ");
         let entropy = ardia_mobile_sync::keys::entropy_of(&words).unwrap();
         let store: Arc<dyn LocalStore> = Arc::new(MemoryStore::new());
@@ -127,19 +127,19 @@ impl Phone {
         }
     }
 
-    fn cycle(&mut self) -> CycleOutcome {
+    pub(super) fn cycle(&mut self) -> CycleOutcome {
         let outcome = self.engine.cycle(&phone_browsing(), false, None).unwrap();
         assert_eq!(outcome.status, ChainStatus::Ok);
         outcome
     }
 
-    fn view(&mut self) -> View {
+    pub(super) fn view(&mut self) -> View {
         self.engine.forget_view();
         self.cycle().snapshot.unwrap().view
     }
 }
 
-fn paired_mac() -> (tempfile::TempDir, Node) {
+pub(super) fn paired_mac() -> (tempfile::TempDir, Node) {
     let folder = tempfile::tempdir().unwrap();
     let mac = node("Ann's MacBook Pro");
     enable_all_types(&mac.engine);
@@ -327,7 +327,7 @@ fn the_macs_rust_sync_applies_what_the_phone_wrote() {
     );
 }
 
-fn main_window(mac: &Node) -> ardia_state::WindowId {
+pub(super) fn main_window(mac: &Node) -> ardia_state::WindowId {
     mac.store
         .snapshot()
         .main_window_for(Some(&ProfileId::default_profile()))
@@ -347,7 +347,7 @@ fn add_person(mac: &Node, name: &str) -> (ProfileId, String) {
     (space, person)
 }
 
-fn link_of(mac: &Node, profile: &ProfileId) -> String {
+pub(super) fn link_of(mac: &Node, profile: &ProfileId) -> String {
     mac.engine.doc.lock().profiles[profile.as_str()]
         .sync_id
         .clone()

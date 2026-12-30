@@ -9,10 +9,13 @@ import com.ardia.android.core.CoreStore
 import com.ardia.android.spaces.BarProfile
 import com.ardia.android.spaces.BarSpace
 import com.ardia.android.spaces.PagePin
+import com.ardia.android.spaces.PhonePin
 import com.ardia.android.spaces.PhonePins
 import com.ardia.android.spaces.SpaceKeeper
 import com.ardia.android.spaces.SpaceRules
 import com.ardia.android.spaces.SyncedSpace
+import com.ardia.android.spaces.syncedHome
+import com.ardia.android.spaces.syncedTwin
 import com.ardia.android.filtering.AndroidBlocking
 import com.ardia.android.media.NowPlaying
 import com.ardia.android.media.carryEngineMediaSettings
@@ -637,6 +640,23 @@ class Browser(
         val shown = shownPageState.value?.id
         moved.forEach(::forgetPage)
         if (shown in moved && shown != null && surfaceState.value == Surface.Browsing) showTab(shown)
+    }
+
+    private var sharingPins = false
+
+    fun sharePhonePins(pinTab: suspend (PhonePin, String) -> String?) {
+        if (sharingPins) return
+        sharingPins = true
+        scope.launch {
+            try {
+                phonePins.share(
+                    keyFor = { pin -> syncedHome(pin, syncedProfiles, spaces.lineup.value)?.let { syncedTwin(pin, it, syncedProfiles) ?: pinTab(pin, it) } },
+                    moved = { own, key -> store.snapshot.value.open.filter { it.pinnedKey == own }.forEach { tieToPin(it.id, key) } },
+                )
+            } finally {
+                sharingPins = false
+            }
+        }
     }
 
     private fun followOtherDevice(id: String) {

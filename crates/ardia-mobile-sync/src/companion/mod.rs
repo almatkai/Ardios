@@ -14,6 +14,7 @@ pub use cycle::{
     BookmarkInput, CycleInput, CycleOutput, Mutation, ProfileKey, Received, Removal, RemovalsDone,
     SendInput,
 };
+pub use pinned::{ViewPinned, ViewPinnedSection};
 pub use pinning::{PinInput, PinPlace, Pinned};
 pub use saves::LoginInput;
 pub use send_state::{SendPublished, SendState};

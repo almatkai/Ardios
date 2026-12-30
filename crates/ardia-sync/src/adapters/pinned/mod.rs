@@ -5,6 +5,7 @@ pub mod extract;
 mod homes;
 pub mod open_tabs;
 pub mod small;
+pub mod unpinned;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -203,6 +204,7 @@ pub const ROW: i64 = 1;
 pub const TILE: i64 = 0;
 pub const PIN_HOME: &str = "pgh:";
 pub const PIN_LETTERS: &str = "plet:";
+pub const UNPINNED: &str = "unpin:";
 pub const TILE_FOLDER: &str = "tilefold:";
 pub const FOLDER_NAME: &str = "tilefold:n:";
 
@@ -449,7 +451,8 @@ pub fn adapters(
 ) -> Vec<Box<dyn Adapter>> {
     let mut list: Vec<Box<dyn Adapter>> = Vec::new();
     if synced_pinned {
-        let area: [Box<dyn Adapter>; 7] = [
+        let area: [Box<dyn Adapter>; 8] = [
+            Box::new(unpinned::UnpinnedAdapter::new(cx, profile)),
             Box::new(small::TileFoldersAdapter::new(cx, profile)),
             Box::new(small::RowsAdapter::new(cx, profile)),
             Box::new(small::OrderAdapter::new(cx, profile)),

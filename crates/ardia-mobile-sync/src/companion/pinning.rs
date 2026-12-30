@@ -2,7 +2,7 @@ use super::adapters::is_web_url;
 use super::cycle::Mutation;
 use super::legacy::from_legacy_url;
 use super::state::{Companion, CompanionError};
-use super::view::{live_profiles, visible};
+use super::view::{data_owner, live_profiles, visible};
 use crate::clock;
 use crate::host::Host;
 use crate::js;
@@ -15,6 +15,8 @@ const TAB: &str = "pin:t:";
 const GROUP: &str = "pin:g:";
 const ROW: &str = "pinrow:";
 const ORDER: &str = "pord:g:";
+const UNPINNED: &str = "unpin:";
+const SHARES_FAVORITES: &str = "pta:";
 const LEFT_BEHIND: [&str; 3] = ["tilefold:", "pinn:t:", "pgh:"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +41,16 @@ pub struct Pinned {
 }
 
 type Writes = Vec<(String, Value)>;
+
+struct Before {
+    name: String,
+    queued: usize,
+    records: Vec<(String, Option<SyncRecord>)>,
+}
+
+fn scope_of(profile: &str) -> String {
+    format!("p:{profile}")
+}
 
 fn live<'a>(scope: &'a ScopeState, key: &str) -> Option<&'a Value> {
     scope
@@ -110,9 +122,28 @@ fn placing(scope: &ScopeState, key: &str, input: &PinInput) -> Writes {
         );
     }
     let mut writes = vec![(format!("{ROW}{key}"), row), (format!("{TAB}{key}"), value)];
+    if live(scope, &format!("{UNPINNED}{key}")).is_some() {
+        writes.push((format!("{UNPINNED}{key}"), Value::Null));
+    }
     writes.extend(left_behind(scope, key));
     writes.extend(groups_kept_in_place(scope, key));
     writes
+}
+
+fn removing(scope: &ScopeState, key: &str) -> Writes {
+    let mut writes: Writes = [TAB, ROW]
+        .iter()
+        .map(|prefix| format!("{prefix}{key}"))
+        .filter(|k| live(scope, k).is_some())
+        .map(|k| (k, Value::Null))
+        .collect();
+    writes.extend(left_behind(scope, key));
+    writes.extend(groups_kept_in_place(scope, key));
+    writes
+}
+
+fn is_favorite(scope: &ScopeState, key: &str) -> bool {
+    live(scope, &format!("{TAB}{key}")).is_some_and(is_loose) && !is_row(scope, key)
 }
 
 fn row_before(scope: &ScopeState, key: &str) -> Option<String> {
@@ -179,9 +210,28 @@ impl Companion {
         } else {
             same_page(scope, &input.url).unwrap_or_else(|| input.key.clone())
         };
-        let writes = placing(scope, &key, input);
+        let was_favorite = is_favorite(scope, &key);
+        let mut input = input.clone();
+        if let Some(value) = live(scope, &format!("{TAB}{key}")) {
+            js::str_or(js::field(value, "u"), "").clone_into(&mut input.url);
+            js::str_or(js::field(value, "ti"), "").clone_into(&mut input.title);
+        }
+        let mut writes = vec![(scope_of(&input.profile), placing(scope, &key, &input))];
+        for (name, scope) in self.favorites_siblings(&input.profile)? {
+            let known = live(scope, &format!("{TAB}{key}")).is_some();
+            let theirs = is_favorite(scope, &key);
+            match input.place {
+                PinPlace::Favorites if !known || theirs => {
+                    writes.push((name, placing(scope, &key, &input)));
+                }
+                PinPlace::Pinned if was_favorite && theirs => {
+                    writes.push((name, removing(scope, &key)));
+                }
+                _ => {}
+            }
+        }
         Ok(Pinned {
-            mutation: self.write_pins(&input.profile, writes, host, now)?,
+            mutation: self.write_scopes(writes, host, now)?,
             key,
         })
     }
@@ -196,15 +246,20 @@ impl Companion {
         let Some(scope) = self.pin_scope(profile)? else {
             return Ok(Mutation::REFUSED);
         };
-        let mut writes: Writes = [TAB, ROW]
-            .iter()
-            .map(|prefix| format!("{prefix}{key}"))
-            .filter(|k| live(scope, k).is_some())
-            .map(|k| (k, Value::Null))
-            .collect();
-        writes.extend(left_behind(scope, key));
-        writes.extend(groups_kept_in_place(scope, key));
-        self.write_pins(profile, writes, host, now)
+        let mut own = removing(scope, key);
+        if live(scope, &format!("{TAB}{key}")).is_some() {
+            own.push((format!("{UNPINNED}{key}"), json!(1)));
+        }
+        let mut writes = vec![(scope_of(profile), own)];
+        if is_favorite(scope, key) {
+            writes.extend(
+                self.favorites_siblings(profile)?
+                    .into_iter()
+                    .filter(|(_, scope)| is_favorite(scope, key))
+                    .map(|(name, scope)| (name, removing(scope, key))),
+            );
+        }
+        self.write_scopes(writes, host, now)
     }
 
     pub fn show_person(
@@ -227,67 +282,102 @@ impl Companion {
         if live(app, &key) == Some(&value) {
             return Ok(Mutation::saved(true));
         }
-        self.write_scope(APP, vec![(key, value)], host, now)
+        self.write_scopes(vec![(APP.to_owned(), vec![(key, value)])], host, now)
     }
 
     fn pin_scope(&self, profile: &str) -> Result<Option<&ScopeState>, CompanionError> {
         let c = self.state().ok_or(CompanionError::NotLoaded)?;
         Ok(c.scopes
-            .get(&format!("p:{profile}"))
+            .get(&scope_of(profile))
             .filter(|s| s.joined && live_profiles(c.scopes.get("app")).contains_key(profile)))
     }
 
-    fn write_pins(
-        &mut self,
+    fn favorites_siblings(
+        &self,
         profile: &str,
-        writes: Writes,
-        host: &dyn Host,
-        now: Millis,
-    ) -> Result<Mutation, CompanionError> {
-        if writes.is_empty() {
-            return Ok(Mutation::saved(true));
+    ) -> Result<Vec<(String, &ScopeState)>, CompanionError> {
+        let c = self.state().ok_or(CompanionError::NotLoaded)?;
+        let app = c.scopes.get(APP);
+        let shares = |id: &str| {
+            app.and_then(|app| live(app, &format!("{SHARES_FAVORITES}{id}")))
+                .and_then(|v| js::field(v, "on"))
+                .and_then(Value::as_bool)
+                == Some(true)
+        };
+        if !shares(profile) {
+            return Ok(Vec::new());
         }
-        self.write_scope(&format!("p:{profile}"), writes, host, now)
+        let owner = data_owner(app, profile);
+        Ok(live_profiles(app)
+            .keys()
+            .filter(|id| {
+                id.as_str() != profile
+                    && shares(id.as_str())
+                    && data_owner(app, id.as_str()) == owner
+            })
+            .filter_map(|id| {
+                let name = scope_of(id);
+                let scope = c.scopes.get(&name).filter(|s| s.joined)?;
+                Some((name, scope))
+            })
+            .collect())
     }
 
-    fn write_scope(
+    fn write_scopes(
         &mut self,
-        name: &str,
-        writes: Writes,
+        writes: Vec<(String, Writes)>,
         host: &dyn Host,
         now: Millis,
     ) -> Result<Mutation, CompanionError> {
+        if writes.iter().all(|(_, keys)| keys.is_empty()) {
+            return Ok(Mutation::saved(true));
+        }
         let c = self.state_mut()?;
-        let mut clock = clock::clock(&c.device, c.clock.as_deref(), now);
-        let Some(scope) = c.scopes.get_mut(name) else {
+        if writes.iter().any(|(name, _)| !c.scopes.contains_key(name)) {
             return Ok(Mutation::REFUSED);
-        };
-        let queued = scope.outbox.len();
-        let before: Vec<(String, Option<SyncRecord>)> = writes
-            .iter()
-            .map(|(k, _)| (k.clone(), scope.records.get(k).cloned()))
-            .collect();
-        for (k, v) in writes {
-            let h = clock.tick();
-            let origin = (c.device.clone(), scope.seq + 1);
-            scope.put_record(
-                &k,
-                SyncRecord {
-                    h: h.clone(),
-                    v: v.clone(),
-                    o: origin,
-                },
-            );
-            scope.outbox.push(Op { k, h, v });
+        }
+        let mut clock = clock::clock(&c.device, c.clock.as_deref(), now);
+        let mut undo: Vec<Before> = Vec::new();
+        for (name, writes) in writes {
+            let Some(scope) = c.scopes.get_mut(&name) else {
+                continue;
+            };
+            undo.push(Before {
+                queued: scope.outbox.len(),
+                records: writes
+                    .iter()
+                    .map(|(k, _)| (k.clone(), scope.records.get(k).cloned()))
+                    .collect(),
+                name,
+            });
+            for (k, v) in writes {
+                let h = clock.tick();
+                let origin = (c.device.clone(), scope.seq + 1);
+                scope.put_record(
+                    &k,
+                    SyncRecord {
+                        h: h.clone(),
+                        v: v.clone(),
+                        o: origin,
+                    },
+                );
+                scope.outbox.push(Op { k, h, v });
+            }
         }
         c.clock = Some(clock.last());
         let saved = self.save(true, host);
-        if !saved && let Some(scope) = self.state_mut()?.scopes.get_mut(name) {
-            scope.outbox.truncate(queued);
-            for (key, record) in before {
-                match record {
-                    Some(record) => scope.put_record(&key, record),
-                    None => scope.drop_record(&key),
+        if !saved {
+            let c = self.state_mut()?;
+            for before in undo {
+                let Some(scope) = c.scopes.get_mut(&before.name) else {
+                    continue;
+                };
+                scope.outbox.truncate(before.queued);
+                for (key, record) in before.records {
+                    match record {
+                        Some(record) => scope.put_record(&key, record),
+                        None => scope.drop_record(&key),
+                    }
                 }
             }
         }
