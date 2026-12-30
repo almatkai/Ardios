@@ -64,7 +64,7 @@ export function ResultCard(props: { result: Result; open: string | null; setOpen
         </div>
       ) : null}
       {checked.access.length || checked.warnings.length ? (
-        <div class="flex flex-col gap-1 p-2 rounded-lg bg-background">
+        <div class="flex flex-col gap-1 p-2 rounded-lg bg-surface-hover">
           {checked.access.map((line, index) => (
             <div key={`a${index}`} class="text-xs">
               {line}
@@ -115,7 +115,7 @@ export function ResultCard(props: { result: Result; open: string | null; setOpen
       {target === "extension" && !result.applied ? <div class="text-xs text-muted">Check what it asks for above. Install loads it unpacked from its folder.</div> : null}
       {target === "plugin" && !result.applied ? <div class="text-xs text-muted">Save writes it to your plugins folder. It stays off until you turn it on in Settings › Plugins.</div> : null}
       <Composer
-        placeholder="Ask for a change, like “add a dark mode”"
+        placeholder="Ask for a change…"
         value={props.refine}
         onChange={(value: string) => props.setRefine(value)}
         onSend={submit}

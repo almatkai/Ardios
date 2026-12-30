@@ -25,7 +25,7 @@ off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers*
 
 ## Choosing a provider and a model
 
-The button at the bottom left of the message box shows who answers next, like **Claude Code · Sonnet**.
+The button at the bottom left of the message box shows who answers next, like **Claude Code** and **Sonnet**.
 Click it to switch to another provider or model; the choice is kept for later. Claude Code offers its
 own model names, Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`),
 and an API key's list comes from the provider. Any other name can be typed. A custom command picks its

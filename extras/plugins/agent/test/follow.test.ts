@@ -64,3 +64,12 @@ test("a growing answer is followed until the reader scrolls up, and again once t
   assert.equal(followNonce(7, growing), followNonce(7, settled));
   assert.equal(followViewport(growing, at(300, 400)).stuck, true);
 });
+
+test("an answer that grows by a single line is followed too", () => {
+  const at = (scrollTop: number, contentHeight: number) => ({ scrollTop, contentHeight, viewportHeight: 100 });
+  const bottom = followViewport(FOLLOWING, at(100, 200));
+  const line = followViewport(bottom, at(100, 222));
+  assert.notEqual(followNonce(7, line), followNonce(7, bottom));
+  const settled = followViewport(line, at(122, 222));
+  assert.equal(followNonce(7, settled), followNonce(7, line));
+});

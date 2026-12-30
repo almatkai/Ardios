@@ -126,7 +126,12 @@ export function modelLabel(provider: Provider, list: ModelList | undefined): str
   return offeredModels(provider, list).find((choice) => choice.id === id)?.label ?? id;
 }
 
-export function choiceLabel(provider: Provider, list: ModelList | undefined): string {
+export function chosenModel(provider: Provider, list: ModelList | undefined): string {
   const model = modelLabel(provider, list);
-  return model && model !== DEFAULT_CHOICE.label ? `${provider.name} · ${model}` : provider.name;
+  return model === DEFAULT_CHOICE.label ? "" : model;
+}
+
+export function choiceLabel(provider: Provider, list: ModelList | undefined): string {
+  const model = chosenModel(provider, list);
+  return model ? `${provider.name} · ${model}` : provider.name;
 }

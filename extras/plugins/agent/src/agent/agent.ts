@@ -212,6 +212,15 @@ export class Agent {
     this.updateAgentTurn((turn) => ({ ...turn, text: "", steps: [...turn.steps, step] }));
   }
 
+  private unsay(error: string): void {
+    const said = error.trim();
+    if (!said) return;
+    this.updateAgentTurn((turn) => {
+      const text = turn.text.trim();
+      return text === said || text.endsWith(`\n\n${said}`) ? { ...turn, text: text.slice(0, -said.length).trimEnd() } : turn;
+    });
+  }
+
   async again(): Promise<void> {
     const turns = this.view.turns;
     const at = turns.map((turn) => turn.role).lastIndexOf("you");
@@ -347,6 +356,7 @@ export class Agent {
       return;
     }
     if (!ended.ok) {
+      this.unsay(ended.text);
       this.changed({ problem: signedOut(ended.text) ? PROBLEMS.signedOut : failed(ended.text || "Claude Code couldn't finish this turn.") });
       return;
     }

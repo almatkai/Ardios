@@ -117,3 +117,19 @@ test("another provider's answer streams too", async () => {
   }
   assert.equal(world.agent.view.busy, false);
 });
+
+test("an error Claude Code also says as an answer shows up once, on the card", async () => {
+  const said = "Not logged in · Please run /login";
+  const world = await agentWorld({
+    runs: [
+      { steps: [{ say: said }], end: { type: "result", subtype: "success", is_error: true, result: said } },
+      { steps: [{ say: "It's a feed." }, { say: "Overloaded" }], end: { type: "result", subtype: "success", is_error: true, result: "Overloaded" } },
+    ],
+  });
+  await world.agent.send("what's here?");
+  assert.equal(world.agent.view.problem?.kind, "signed-out");
+  assert.deepEqual(world.agent.view.turns.map((each) => each.role), ["you"]);
+  await world.agent.again();
+  assert.equal(world.agent.view.problem?.text, "Overloaded");
+  assert.equal(world.agent.view.turns.at(-1)!.text, "It's a feed.");
+});

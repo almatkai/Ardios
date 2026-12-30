@@ -1,6 +1,6 @@
 import { Favicon, Icon, TextInput } from "ardia/widgets";
 import { maker } from "../runtime.ts";
-import { SHOWN_CHOICES, choiceLabel, matchingModels, offeredModels } from "../models.ts";
+import { SHOWN_CHOICES, chosenModel, matchingModels, offeredModels } from "../models.ts";
 import { KINDS, isCli } from "../providers.ts";
 import type { Provider } from "../providers.ts";
 import { siteOf } from "../targets.ts";
@@ -19,7 +19,7 @@ function ContextChip(props: { tab: PageTab }) {
   const text = !tab ? "No tab is open" : hidden ? "Private window. The Agent can't see this tab" : !site ? "The Agent sees web pages only" : tab.title ? `${site} · ${tab.title}` : site;
   return (
     <div class="flex flex-row items-center gap-2 px-3 pt-3 min-w-0">
-      {site && tab ? <Favicon url={tab.url} favicon={tab.favicon ?? undefined} title={tab.title} size={14} class="shrink-0" /> : <Icon name={hidden ? "eye.slash" : "globe"} size={13} color="muted" />}
+      {site && tab?.favicon ? <Favicon url={tab.url} favicon={tab.favicon} title={tab.title} size={14} class="shrink-0" /> : <Icon name={hidden ? "eye.slash" : "globe"} size={13} color="muted" />}
       <div class="flex-1 min-w-0 text-xs text-muted truncate">{text}</div>
     </div>
   );
@@ -31,7 +31,7 @@ function SendButton(props: { busy: boolean; ready: boolean; onSend: () => void; 
   if (busy) {
     return (
       <div class="flex items-center justify-center size-7 rounded-full bg-foreground cursor-pointer shrink-0 hover:opacity-80" onClick={() => onStop?.()}>
-        <div class="size-[10px] rounded-xs bg-background" />
+        <div class="size-[10px] rounded-xs bg-elevated" />
       </div>
     );
   }
@@ -55,6 +55,7 @@ export function Composer(props: {
 }) {
   const ready = !props.busy && props.value.trim() !== "";
   const provider = selectedProvider();
+  const model = provider ? chosenModel(provider, maker.view.models[provider.id]) : "";
   const { picker } = props;
   return (
     <div class="flex flex-col rounded-2xl bg-surface border border-border shrink-0">
@@ -69,7 +70,8 @@ export function Composer(props: {
             }}
           >
             <ProviderMark kind={provider.kind} />
-            <div class="min-w-0 text-xs font-medium truncate">{choiceLabel(provider, maker.view.models[provider.id])}</div>
+            <div class="min-w-0 text-xs font-medium truncate">{provider.name}</div>
+            {model ? <div class="max-w-[120px] text-xs text-muted shrink-0 truncate">{model}</div> : null}
             <Icon name={picker.open ? "chevron.down" : "chevron.up"} size={9} color="muted" />
           </div>
         ) : (
