@@ -393,7 +393,7 @@ fn check(domain: Domain) {
     let workers = if domain == Domain::Pinned { 12 } else { 4 };
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(workers));
     let (distinct, limit) = match domain {
-        Domain::Pinned => (21_576, 28_118),
+        Domain::Pinned => (21_612, 28_118),
         Domain::Bookmarks => (11_633, 16_421),
         Domain::SettingsTabs => (3_538, 5_727),
     };

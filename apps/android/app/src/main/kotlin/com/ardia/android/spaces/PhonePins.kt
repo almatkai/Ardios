@@ -34,6 +34,15 @@ class PhonePins(saved: String?, private val save: (String) -> Unit) {
 
     fun unpin(key: String) = put(state.value.filter { it.key != key })
 
+    suspend fun share(keyFor: suspend (PhonePin) -> String?, moved: (String, String) -> Unit) {
+        state.value.map { it.key }.forEach { own ->
+            val pin = state.value.firstOrNull { it.key == own } ?: return@forEach
+            val key = keyFor(pin) ?: return@forEach
+            moved(own, key)
+            unpin(own)
+        }
+    }
+
     fun dropSpaces(gone: Set<String>, heirs: Map<String, String> = emptyMap()) = put(
         state.value.mapNotNull { pin ->
             if (pin.spaceId !in gone) pin else heirs[pin.spaceId]?.takeIf { pin.place == PinPlace.FAVORITES }?.let { pin.copy(spaceId = it) }

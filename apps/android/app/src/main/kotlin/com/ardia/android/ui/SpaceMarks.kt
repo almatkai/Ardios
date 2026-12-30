@@ -129,7 +129,10 @@ fun NoteSyncedSpaces(browser: Browser) {
     LaunchedEffect(browser, sync) { browser.spaces.tellProfile = sync::showPerson }
     LaunchedEffect(browser, loaded, state.isEnabled, profiles, rules) {
         when {
-            state.isEnabled && profiles != null -> browser.noteSynced(profiles, rules?.let { SpaceRules(it.tabsFollow, it.lookFollows) } ?: SpaceRules())
+            state.isEnabled && profiles != null -> {
+                browser.noteSynced(profiles, rules?.let { SpaceRules(it.tabsFollow, it.lookFollows) } ?: SpaceRules())
+                browser.sharePhonePins { pin, space -> sync.pinTab(pin.url, pin.title, pin.place, space) }
+            }
             loaded && !state.isEnabled -> browser.noteSynced(emptyList(), browser.spaces.book.value.rules)
         }
     }

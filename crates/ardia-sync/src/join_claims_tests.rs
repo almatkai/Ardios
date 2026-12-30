@@ -192,7 +192,7 @@ fn a_computer_joining_one_that_syncs_open_tabs_keeps_one_of_each_tab_both_had() 
 fn every_profile_adapter_keyed_by_this_computers_ids_waits_until_the_scope_joins() {
     use super::adapters::pinned::open_tabs::OPEN_TABS;
     use super::adapters::pinned::{
-        GROUP_LOOK, PIN_HOME, PIN_LETTERS, PIN_ORDER, PIN_ROW, TILE_FOLDER,
+        GROUP_LOOK, PIN_HOME, PIN_LETTERS, PIN_ORDER, PIN_ROW, TILE_FOLDER, UNPINNED,
     };
     use super::adapters::{self, BOOKMARK, DEVICE_TABS, HISTORY, SEND, extensions::EXTENSION};
     use ardia_state::actions::ProfilePatch;
@@ -205,6 +205,7 @@ fn every_profile_adapter_keyed_by_this_computers_ids_waits_until_the_scope_joins
         PIN_HOME,
         PIN_LETTERS,
         OPEN_TABS,
+        UNPINNED,
     ];
     let shared_ids = [
         BOOKMARK,

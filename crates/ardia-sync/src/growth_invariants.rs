@@ -309,7 +309,7 @@ pub(super) fn enable_all_types(engine: &SyncEngine) {
     }
 }
 
-fn pair(a: &Node, b: &Node, folder: &Path) {
+pub(super) fn pair(a: &Node, b: &Node, folder: &Path) {
     let path = folder.to_string_lossy().into_owned();
     enable_all_types(&a.engine);
     enable_all_types(&b.engine);
@@ -1666,6 +1666,7 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
     .map(str::to_owned)
     .collect();
     let expected_profile: BTreeSet<String> = [
+        "unpin:",
         "tilefold:",
         "pinrow:",
         "pord:g:",
@@ -1825,6 +1826,7 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
             json!({ "u": "https://pin.example.com/", "t": "Pin", "pos": "V" }),
         ),
         ("plet:t1".into(), json!({ "l": "P" })),
+        ("unpin:t9".into(), json!(1)),
         (
             "otab:t:o1".into(),
             json!({ "u": "https://otab.example.com/", "t": "Open", "pos": "V", "a": now_ts }),
