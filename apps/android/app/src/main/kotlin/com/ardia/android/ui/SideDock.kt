@@ -87,17 +87,22 @@ object DockSize {
     fun widthOf(choice: Float, window: Float): Float = when {
         choice == HALF -> window / 2
         choice <= RAIL -> choice
-        else -> choice.coerceIn(LEAST, most(window))
+        else -> fit(choice, window)
     }
 
     fun landing(width: Float, window: Float): Float = when {
         width < HIDDEN_UNDER -> HIDDEN
         width < RAIL_UNDER -> RAIL
         abs(width - window / 2) < HINGE_PULL -> HALF
-        else -> width.coerceIn(LEAST, most(window)).roundToInt().toFloat()
+        else -> fit(width, window).roundToInt().toFloat()
     }
 
     fun gapBeside(width: Float): Float = minOf(GAP, width * GAP_SHARE)
+
+    private fun fit(width: Float, window: Float): Float {
+        val most = most(window).coerceAtLeast(0f)
+        return width.coerceIn(minOf(LEAST, most), most)
+    }
 }
 
 @Stable
