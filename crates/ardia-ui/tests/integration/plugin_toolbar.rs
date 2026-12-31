@@ -459,6 +459,48 @@ fn a_labelled_trailing_control_is_never_cut_off(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn trailing_controls_never_cover_the_address_in_a_tiny_toolbar(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    for control in [28., 76.] {
+        let handle = cx.update(|cx| {
+            chrome_slots::register(
+                Contribution::new(
+                    "tools",
+                    SlotId::ToolbarTrailing,
+                    Composition::Append,
+                    move |_, _| {
+                        div()
+                            .w(gpui::px(control))
+                            .h(gpui::px(24.))
+                            .flex_none()
+                            .into_any_element()
+                    },
+                ),
+                cx,
+            )
+        });
+        for width in (270..=500).step_by(10) {
+            cx.simulate_window_resize(
+                browser.handle.into(),
+                gpui::size(gpui::px(width as f32), gpui::px(600.)),
+            );
+            for layout in [TabLayout::Top, TabLayout::Sidebar] {
+                set_toolbar(&browser, cx, layout, false);
+                browser.settle(cx);
+                let scroll = browser.drawn(cx, "plugin-toolbar-scroll");
+                let field = browser.drawn(cx, "url-field");
+                assert!(
+                    field.right() <= scroll.left() && scroll.size.width >= gpui::px(28.),
+                    "{control} {width} {layout:?}: {field:?} {scroll:?}"
+                );
+            }
+        }
+        assert!(cx.update(|cx| handle.dispose(cx)));
+    }
+}
+
+#[gpui::test]
 fn a_closing_panel_draws_plugin_results_without_accepting_clicks(cx: &mut TestAppContext) {
     use ardia_ui::sidebar::motion_clock;
     let browser = open(cx);

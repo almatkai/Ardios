@@ -1,6 +1,6 @@
 use super::{
     Bar, EXTENSION_GLYPH, PaneBadges, ToolbarAction, ToolbarPlan, Trailing, TrailingItems,
-    action_button, note_press, pane_owns_incognito, trailing_layout,
+    action_button, items_width, note_press, pane_owns_incognito, trailing_layout,
 };
 use crate::chrome_slots::{self, SlotId};
 use crate::msg::Msg;
@@ -85,11 +85,12 @@ impl ToolbarPlan {
             }
             self.reserve_trailing(row, c.layout.frame.radius, minimum, leading, extra);
             if extra > 0 {
-                self.widen_trailing(controls_width(window), minimum + leading);
+                let slots = items_width(row, self.items.count() + extra);
+                self.widen_trailing(controls_width(window) - slots, minimum + leading);
             }
         }
         if leading > 0. && self.field_width < minimum + leading {
-            let end = self.field_left + self.field_width;
+            let end = self.card_width - self.trailing.field_right;
             if end >= row.button + minimum {
                 self.fold_navigation(row, minimum + leading, end);
             }
@@ -97,9 +98,9 @@ impl ToolbarPlan {
         self.reserve_leading(leading, minimum);
     }
 
-    fn widen_trailing(&mut self, wanted: f32, minimum: f32) {
+    fn widen_trailing(&mut self, surplus: f32, minimum: f32) {
         let spare = (self.field_width - minimum).max(0.);
-        let wider = (wanted - self.trailing.items_width).clamp(0., spare);
+        let wider = surplus.clamp(0., spare);
         self.trailing.items_width += wider;
         self.trailing.field_right += wider;
         self.field_width -= wider;
@@ -117,7 +118,7 @@ impl ToolbarPlan {
             return;
         }
         let count = self.items.count();
-        let end = self.field_left + self.field_width + self.trailing.field_right;
+        let end = self.card_width;
         let full = trailing_layout(row, count + extra, radius);
         let mut single = trailing_layout(row, count + 1, radius);
         let available = end - row.button - minimum;
@@ -141,7 +142,7 @@ impl ToolbarPlan {
             let pitch = row.extension_button + row.item_gap;
             let more = ((room - single.field_right) / pitch).floor() as usize;
             self.trailing = trailing_layout(row, count + 1 + more, radius);
-        } else if count == 0 && end >= minimum + row.button + single.field_right {
+        } else if count == 0 {
             self.navigation_left = Some(0.);
             self.field_left = row.button;
             self.trailing = single;

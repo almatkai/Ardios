@@ -1281,6 +1281,7 @@ pub fn sidebar_field_accessories(
 }
 
 pub struct ToolbarPlan {
+    card_width: f32,
     leading_extra: f32,
     toggle_end: f32,
     navigation_left: Option<f32>,
@@ -1315,6 +1316,7 @@ pub fn plan(
         .unwrap_or_else(|| trailing_items(casting, actions, slots));
     let trailing = trailing_layout(row, items.count(), card_radius);
     let mut plan = ToolbarPlan {
+        card_width,
         leading_extra: 0.,
         toggle_end: if sidebar_toggle {
             toolbar::ICON_CENTERS[0] + row.button / 2.0
