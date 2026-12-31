@@ -77,6 +77,14 @@ for (const step of steps) {
   if (step.hang) {
     await new Promise(() => {});
   }
+  if (step.think) {
+    say({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } }, session_id: session });
+    continue;
+  }
+  if (Array.isArray(step.deltas)) {
+    for (const text of step.deltas) say({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }, session_id: session });
+    continue;
+  }
   if (typeof step.say === "string") {
     last = step.say;
     say({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: step.say }] }, session_id: session });

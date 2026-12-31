@@ -1,4 +1,7 @@
 import { byteLength } from "./bytes.ts";
+import { fixedModels, modelsFromApi, modelsFromCli, modelsPlan } from "./models.ts";
+import type { ModelChoice, ModelList } from "./models.ts";
+import { replyReader } from "./streaming.ts";
 import { Cancel, Cancelled, Leases, Turns } from "./session.ts";
 import { parseBundle } from "./protocol.ts";
 import type { Bundle } from "./protocol.ts";
@@ -24,6 +27,7 @@ import {
   secretName,
   testAnswer,
   testRequest,
+  modelsRequest,
   versionPlan,
 } from "./providers.ts";
 import type { Provider, ProviderKind } from "./providers.ts";
@@ -105,6 +109,7 @@ export type View = {
   providers: Provider[];
   keyHints: Record<string, string>;
   status: Record<string, ProviderStatus>;
+  models: Record<string, ModelList>;
   selected: string | null;
   busy: string | null;
   progress: string;
@@ -155,6 +160,7 @@ export class Maker {
     providers: [],
     keyHints: {},
     status: {},
+    models: {},
     selected: null,
     busy: null,
     progress: "",
@@ -243,6 +249,72 @@ export class Maker {
     await this.host.kv.set(SELECTED_KEY, id);
   }
 
+  async setModel(id: string, model: string): Promise<void> {
+    const chosen = model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200);
+    const provider = this.provider(id);
+    if (!provider || provider.model === chosen) return;
+    try {
+      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? { ...each, model: chosen } : each)));
+    } catch (error) {
+      this.changed({ error: `Couldn't save the model: ${messageOf(error)}` });
+    }
+  }
+
+  private setModels(id: string, list: ModelList): void {
+    this.changed({ models: { ...this.view.models, [id]: list } });
+  }
+
+  private forgetModels(id: string): void {
+    const models = { ...this.view.models };
+    delete models[id];
+    this.changed({ models });
+  }
+
+  async loadModels(id: string): Promise<void> {
+    const provider = this.provider(id);
+    const known = this.view.models[id];
+    if (!provider || (known && known.state !== "error")) return;
+    const fixed = fixedModels(provider.kind);
+    if (fixed) {
+      this.setModels(id, { state: "ready", choices: fixed, error: "" });
+      return;
+    }
+    const loading: ModelList = { state: "loading", choices: [], error: "" };
+    this.setModels(id, loading);
+    const cancel = new Cancel();
+    this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
+    let list: ModelList;
+    try {
+      const choices = await this.fetchModels(provider, cancel);
+      list = choices.length ? { state: "ready", choices, error: "" } : { state: "error", choices: [], error: `${provider.name} didn't list any models.` };
+    } catch (error) {
+      list = { state: "error", choices: [], error: messageOf(error) };
+    } finally {
+      cancel.cancel();
+    }
+    if (this.view.models[id] === loading) this.setModels(id, list);
+  }
+
+  private async fetchModels(provider: Provider, cancel: Cancel): Promise<ModelChoice[]> {
+    const plan = modelsPlan(provider.kind);
+    if (plan) {
+      try {
+        const run = await this.host.processes.run({ ...plan, stdin: null, env: { NO_COLOR: "1", TERM: "dumb" } }, cancel);
+        if (run.code !== 0) throw new ProviderError(firstLine(run.stderr) || `${plan.command} couldn't list its models.`);
+        return modelsFromCli(provider.kind, run.stdout);
+      } catch (error) {
+        throw new ProviderError(missingProblem(provider, messageOf(error)));
+      }
+    }
+    const key = await this.host.secrets.get(secretName(provider));
+    try {
+      const reply = await this.host.net.request(modelsRequest(provider, key), TEST_TIMEOUT_MS, cancel);
+      return modelsFromApi(provider, reply.status, reply.body);
+    } catch (error) {
+      throw new ProviderError(redact(messageOf(error), key));
+    }
+  }
+
   private provider(id: string | null): Provider | null {
     return this.view.providers.find((provider) => provider.id === id) ?? null;
   }
@@ -314,6 +386,7 @@ export class Maker {
       const exists = this.view.providers.some((each) => each.id === id);
       const providers = exists ? this.view.providers.map((each) => (each.id === id ? provider : each)) : [...this.view.providers, provider];
       await this.persistProviders(providers);
+      this.forgetModels(id);
       const keyHints = { ...this.view.keyHints };
       if (!isCli(provider.kind)) keyHints[id] = keyHint(key || (draft.removeKey ? null : storedKey || null));
       const selected = this.view.selected ?? id;
@@ -438,8 +511,10 @@ export class Maker {
     }, WATCH_MS);
   }
 
-  private async ask(provider: Provider, system: string, prompt: string, cancel: Cancel, token: number): Promise<string> {
-    const progress = (received: number) => {
+  private async ask(provider: Provider, system: string, prompt: string, cancel: Cancel, token: number, onText: (text: string) => void = () => {}): Promise<string> {
+    const read = replyReader(provider, onText);
+    const progress = (received: number, data: string) => {
+      read(data);
       if (this.turns.live(token)) this.changed({ progress: `Receiving the answer… ${sizeLabel(received)}` });
     };
     if (isCli(provider.kind)) {
@@ -513,10 +588,10 @@ export class Maker {
     }
   }
 
-  async answer(system: string, prompt: string, cancel: Cancel): Promise<string> {
+  async answer(system: string, prompt: string, cancel: Cancel, onText: (text: string) => void = () => {}): Promise<string> {
     const provider = this.provider(this.view.selected);
     if (!provider) throw new ProviderError("Add a provider first, under Providers.");
-    return this.ask(provider, system, prompt, cancel, -1);
+    return this.ask(provider, system, prompt, cancel, -1, onText);
   }
 
   async showResult(bundle: Bundle, target: Target, site: string | null, madeBy: string): Promise<Result | null> {
@@ -591,6 +666,7 @@ export class Maker {
       const preview = await this.preview(checked, entry, site);
       if (!this.turns.live(token)) return;
       const result: Result = {
+        ...(current?.madeBy ? { madeBy: current.madeBy } : {}),
         checked,
         entryId: entry?.id ?? null,
         ...preview,

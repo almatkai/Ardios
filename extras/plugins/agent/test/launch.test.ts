@@ -15,6 +15,7 @@ test("launch args match the pinned flags", () => {
     "stream-json",
     "--output-format",
     "stream-json",
+    "--include-partial-messages",
     "--tools",
     "",
     "--mcp-config",

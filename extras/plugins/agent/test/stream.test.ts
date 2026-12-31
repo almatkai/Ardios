@@ -52,6 +52,12 @@ test("parseLine reads every event the agent needs", () => {
   ]);
   assert.deepEqual(parseLine("not json {"), [{ kind: "noise" }]);
   assert.deepEqual(parseLine(JSON.stringify({ type: "stream_event" })), [{ kind: "noise" }]);
+  const streamed = (event: unknown) => parseLine(JSON.stringify({ type: "stream_event", event }));
+  assert.deepEqual(streamed({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hi" } }), [{ kind: "delta", text: "Hi" }]);
+  assert.deepEqual(streamed({ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "hm" } }), [{ kind: "thinking" }]);
+  assert.deepEqual(streamed({ type: "content_block_start", content_block: { type: "thinking" } }), [{ kind: "thinking" }]);
+  assert.deepEqual(streamed({ type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: "{" } }), [{ kind: "noise" }]);
+  assert.deepEqual(streamed({ type: "message_stop" }), [{ kind: "noise" }]);
   assert.deepEqual(parseLine(JSON.stringify({ type: "control_request", request_id: "r2", request: { subtype: "hook_callback" } })), [{ kind: "noise" }]);
 });
 

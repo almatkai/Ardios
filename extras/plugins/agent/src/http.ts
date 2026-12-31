@@ -18,7 +18,7 @@ const MAX_EARLY = 4096;
 type Open = {
   status: number;
   body: string;
-  progress: (received: number) => void;
+  progress: (received: number, data: string) => void;
   resolve: (reply: HttpReply) => void;
   reject: (error: Error) => void;
 };
@@ -76,7 +76,7 @@ export class NetHub {
       open.reject(new Error("The answer is over 16 MB."));
       return;
     }
-    open.progress(open.body.length);
+    open.progress(open.body.length, data);
   }
 
   private finish(id: number, open: Open, error: string | null): void {
@@ -94,7 +94,7 @@ export class NetHub {
     request: HttpRequest,
     timeoutMs: number,
     cancel: Cancel,
-    progress: (received: number) => void = () => {},
+    progress: (received: number, data: string) => void = () => {},
   ): Promise<HttpReply> {
     cancel.check();
     this.pending += 1;

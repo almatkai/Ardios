@@ -17,6 +17,7 @@ export function launchArgs(launch: Launch): string[] {
     "stream-json",
     "--output-format",
     "stream-json",
+    "--include-partial-messages",
     "--tools",
     "",
     "--mcp-config",

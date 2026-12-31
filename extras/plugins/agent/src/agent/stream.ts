@@ -3,6 +3,8 @@ export type ArdiaStatus = "connected" | "pending" | "failed" | "missing";
 export type AgentEvent =
   | { kind: "init"; sessionId: string; ardia: ArdiaStatus }
   | { kind: "text"; text: string }
+  | { kind: "delta"; text: string }
+  | { kind: "thinking" }
   | { kind: "tool"; id: string; name: string; input: unknown }
   | { kind: "toolResult"; id: string; text: string; isError: boolean }
   | { kind: "ask"; requestId: string; toolName: string; input: unknown; toolUseId?: string }
@@ -58,6 +60,15 @@ export function parseLine(line: string): AgentEvent[] {
     case "system":
       if (event.subtype !== "init") return NOISE;
       return [{ kind: "init", sessionId: text(event.session_id), ardia: ardiaStatus(event.mcp_servers) }];
+    case "stream_event": {
+      const part = record(event.event);
+      if (!part) return NOISE;
+      if (part.type === "content_block_start") return record(part.content_block)?.type === "thinking" ? [{ kind: "thinking" }] : NOISE;
+      if (part.type !== "content_block_delta") return NOISE;
+      const delta = record(part.delta);
+      if (delta?.type === "thinking_delta") return [{ kind: "thinking" }];
+      return delta?.type === "text_delta" && text(delta.text) ? [{ kind: "delta", text: text(delta.text) }] : NOISE;
+    }
     case "assistant": {
       const out: AgentEvent[] = [];
       for (const block of blocks(event.message)) {

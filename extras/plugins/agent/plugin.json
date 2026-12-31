@@ -41,7 +41,9 @@
         "title": "Agent",
         "edge": "right",
         "view": "src/panel.tsx",
-        "hidden": true
+        "hidden": true,
+        "header": false,
+        "edgeHandle": true
       }
     ],
     "slots": [
@@ -54,7 +56,7 @@
     "commands": [
       {
         "id": "agent.toggle",
-        "title": "Agent: Show or Hide"
+        "title": "Ask AI: Show or Hide the Agent"
       },
       {
         "id": "agent.stop",

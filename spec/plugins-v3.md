@@ -282,7 +282,7 @@ contribution, muting the slot or entering Safe Mode restores the underlying view
 | `sidebar.tabRow`, `sidebar.groupRow` | Tab ID or group ID | Tab row or group header. Replacing a header preserves its member tabs. |
 | `tabStrip.root`, `tabStrip.leading`, `tabStrip.trailing` | — | Horizontal strip or one button-sized area at either end. System caption controls remain separate. |
 | `tabStrip.tab` | Tab ID | Tab face, including pinned tabs and split members. |
-| `toolbar.root`, `toolbar.leading`, `toolbar.omnibox`, `toolbar.trailing`, `toolbar.extensions` | Tab ID when present | Toolbar, navigation, displayed address, trailing actions or extensions. Trailing controls use the nonsplit toolbar and scroll horizontally when space is limited. |
+| `toolbar.root`, `toolbar.leading`, `toolbar.omnibox`, `toolbar.trailing`, `toolbar.extensions` | Tab ID when present | Toolbar, navigation, displayed address, trailing actions or extensions. Trailing controls use the nonsplit toolbar, take the width they need while the address keeps its minimum, and scroll horizontally when space is limited. |
 | `omnibox.popup`, `omnibox.input` | — | Command panel and editable field. Native focus and keyboard handling stay with Ardia. |
 | `omnibox.resultRow` | Zero-based decimal position | One suggestion row. The key carries no search text. |
 | `content.root`, `content.overlay` | Tab ID | Individual pane or whole page overlay for the active tab. |
@@ -368,6 +368,8 @@ sidebar drops. OS menus and system gestures remain under platform control.
 - Standard native widgets in `ardia/widgets`: `TextInput`, `LiquidGlass`, `VirtualList`, `Markdown`,
   `TabViewport`, `NativeSlot`, `DockArea`, `WebView`, `Canvas`, `Favicon`, `Modal`, `Animated`,
   `PinnedTile`, `TabRow`, `StripTab`, `PinnedFolder`, `TabGroup`, and `TabHoverCard`.
+- Text in a toolbar slot takes the toolbar's own ink, light or dark with the site's colour. Give an
+  `Icon` there `color="current"` to match the text around it.
 - `PinnedTile`, `TabRow`, and `StripTab` draw a tab exactly as the sidebar's pinned grid, the
   vertical tab list, and the horizontal tab strip do, from plain data instead of a live tab id, so
   a plugin can show tabs that are closed, archived, saved, remote, or made up. They take the
