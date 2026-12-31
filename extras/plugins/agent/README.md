@@ -16,8 +16,9 @@ turn the plugin on.
 ## Opening it
 
 The Agent starts hidden. Open it with the **Ask AI** toolbar button, its shortcut, or by typing `ai` in the
-command bar and picking **Ask AI: Show or Hide the Agent**. Hiding it hides only its panel; a chat in
-flight keeps going, and **Agent: Stop** ends it.
+command bar and picking **Ask AI: Show or Hide the Agent**. Or move the pointer to the right edge of the
+window and click the thin line that shows there. Hiding it hides only its panel; a chat in flight keeps
+going, and **Agent: Stop** ends it.
 
 The clock at the top lists every chat (newest first, up to 50; open one to carry on where you left
 off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers** and **Made Things**

@@ -42,7 +42,8 @@
         "edge": "right",
         "view": "src/panel.tsx",
         "hidden": true,
-        "header": false
+        "header": false,
+        "edgeHandle": true
       }
     ],
     "slots": [
