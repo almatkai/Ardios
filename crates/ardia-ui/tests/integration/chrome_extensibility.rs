@@ -336,6 +336,7 @@ fn sidebar_tab_row_wrap_badges_every_row_and_keeps_default_rendering(cx: &mut Te
 struct Panel {
     name: &'static str,
     kept: u32,
+    focus: gpui::FocusHandle,
 }
 
 impl Render for Panel {
@@ -344,6 +345,7 @@ impl Render for Panel {
         div()
             .debug_selector(move || format!("panel:{name}"))
             .size_full()
+            .track_focus(&self.focus)
             .child(format!("{} {}", self.name, self.kept))
     }
 }
@@ -428,7 +430,11 @@ fn panel_starting(
     starts_hidden: bool,
 ) -> (Entity<Panel>, chrome_slots::SlotHandle) {
     cx.update(|cx| {
-        let view = cx.new(|_| Panel { name, kept: 0 });
+        let view = cx.new(|cx| Panel {
+            name,
+            kept: 0,
+            focus: cx.focus_handle(),
+        });
         let handle = chrome_slots::register_dock_panel(
             edge,
             DockPanel {
@@ -2055,6 +2061,7 @@ fn set_visible(opened: &Opened, cx: &mut TestAppContext, panel: &str, visible: b
 fn hiding_one_dock_panel_keeps_its_neighbour_and_an_empty_rail_draws_nothing(
     cx: &mut TestAppContext,
 ) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let (_, chat) = panel(cx, DockEdge::Right, "chat");
     let (_, notes) = panel(cx, DockEdge::Right, "notes");
@@ -2078,6 +2085,7 @@ fn hiding_one_dock_panel_keeps_its_neighbour_and_an_empty_rail_draws_nothing(
 
 #[gpui::test]
 fn a_dock_panel_that_starts_hidden_draws_only_once_shown(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
@@ -2096,6 +2104,7 @@ fn tick(opened: &Opened, cx: &mut TestAppContext, ms: u64) {
 
 #[gpui::test]
 fn a_shown_side_panel_slides_in_and_a_hidden_one_slides_out(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
@@ -2145,9 +2154,10 @@ fn a_shown_side_panel_slides_in_and_a_hidden_one_slides_out(cx: &mut TestAppCont
 
 #[gpui::test]
 fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
-    let opened = Opened::open(cx, |_| {});
+    let _clock = crate::common::SteppedClock::start();
+    let opened = Opened::open(cx, |host| host.enable_page_slots());
     let stock = opened.card(cx);
-    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    let (panel, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
     set_visible(&opened, cx, "agent", true);
     click(&opened, cx, "dock-float-out-agent");
@@ -2163,6 +2173,15 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     );
 
     let start = opened.drawn(cx, "dock-float-whole-agent").center();
+    click(&opened, cx, "panel:agent");
+    let typing = |cx: &mut TestAppContext| {
+        let focus = panel.read_with(cx, |panel, _| panel.focus.clone());
+        opened
+            .handle
+            .update(cx, |_, window, _| focus.is_focused(window))
+            .expect("the window is open")
+    };
+    assert!(typing(cx));
     let mut visual = opened.visual(cx);
     visual.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
     for by in [10.0, 70.0] {
@@ -2179,6 +2198,7 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     );
     cx.run_until_parked();
     opened.settle(cx);
+    assert!(typing(cx), "moving the window leaves the keyboard in it");
     let after = opened.drawn(cx, "dock-float-agent");
     assert!(
         after.left() < before.left() && after.top() > before.top() && after.size == before.size,
@@ -2262,6 +2282,7 @@ fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppCon
 fn moving_the_last_panel_off_an_edge_leaves_no_blank_rail_and_a_removed_panel_stays_gone(
     cx: &mut TestAppContext,
 ) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     opened.settle(cx);
     let stock = opened.card(cx);

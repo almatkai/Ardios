@@ -3,9 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ardia_state::WindowId;
-use ardia_state::docks::{
-    DockEdge, DockOp, Docks, FloatFrame, MIN_FLOAT_HEIGHT, MIN_FLOAT_WIDTH,
-};
+use ardia_state::docks::{DockEdge, DockOp, Docks, FloatFrame, MIN_FLOAT_HEIGHT, MIN_FLOAT_WIDTH};
 use gpui::{
     AnyElement, App, DragMoveEvent, IntoElement, ParentElement, Pixels, Point, SharedString,
     Styled, Window, div, prelude::*,
@@ -232,19 +230,19 @@ fn grip(plan: &FloatPlan, part: Part) -> AnyElement {
         Part::Top => base.left_0().right_0().top_0().h(thin).cursor_ns_resize(),
         Part::TopLeft => base.left_0().top_0().size(corner).cursor_nwse_resize(),
         Part::TopRight => base.right_0().top_0().size(corner).cursor_nesw_resize(),
-        Part::Bottom => base.left_0().right_0().bottom_0().h(thin).cursor_ns_resize(),
-        Part::BottomLeft => base
+        Part::Bottom => base
             .left_0()
-            .bottom_0()
-            .size(corner)
-            .cursor_nesw_resize(),
-        Part::BottomRight => base
             .right_0()
             .bottom_0()
-            .size(corner)
-            .cursor_nwse_resize(),
+            .h(thin)
+            .cursor_ns_resize(),
+        Part::BottomLeft => base.left_0().bottom_0().size(corner).cursor_nesw_resize(),
+        Part::BottomRight => base.right_0().bottom_0().size(corner).cursor_nwse_resize(),
     };
     placed
+        .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+            window.prevent_default()
+        })
         .on_drag(FloatDrag::new(plan, part), |drag, _, window, cx| {
             drag.grabbed.set(Some(window.mouse_position()));
             cx.new(|_| EmptyDrag)
@@ -330,6 +328,7 @@ pub fn window(
         .flex_col()
         .text_color(p.text)
         .child(crate::content::web_slot::page_hole(radius))
+        .child(div().absolute().inset_0().rounded(px(radius)).bg(p.card))
         .on_drag_move(move |event: &DragMoveEvent<FloatDrag>, _, cx: &mut App| {
             let drag = event.drag(cx);
             if drag.handle != handle {
