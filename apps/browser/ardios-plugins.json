@@ -7,15 +7,15 @@
       "title": "Agent",
       "blurb": "Chat with your AI about the page, let it read and act in Ardios, and make extensions, Boosts and plugins.",
       "icon": "sparkles",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "installsOff": true,
-      "release": "https://github.com/almatkai/ardia/releases/download/agent-v0.1.0",
+      "release": "https://github.com/almatkai/ardia/releases/download/agent-v0.2.0",
       "artifacts": {
         "any": {
-          "file": "agent-plugin-0.1.0-any.tar.gz",
-          "sha256": "b0b7e25ec85f78bf50bb968a3f0578f65d62430eea375973bf18adfc582bb614",
-          "version": "0.1.0",
-          "release": "https://github.com/almatkai/ardia/releases/download/agent-v0.1.0"
+          "file": "agent-plugin-0.2.0-any.tar.gz",
+          "sha256": "bbc9d5e5517c065960d593795531ec32ba2c101c871bd979208fc347e860e556",
+          "version": "0.2.0",
+          "release": "https://github.com/almatkai/ardia/releases/download/agent-v0.2.0"
         }
       }
     }
