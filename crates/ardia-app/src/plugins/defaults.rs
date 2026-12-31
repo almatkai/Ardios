@@ -30,6 +30,7 @@ pub const CONFIG_SETTING_KEYS: &[&str] = &[
     "tabSwitcherProfiles",
     "tabSwitcherView",
     "undoReopensClosedTab",
+    "pageScreenshots",
     "warnBeforeMovingTabsToProfile",
     "shareTabsAcrossWindows",
     "tabReorderHaptics",

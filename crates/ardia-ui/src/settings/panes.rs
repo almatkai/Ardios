@@ -2322,7 +2322,7 @@ fn other_keys(
 
 fn resolve_shortcuts(view: &SettingsWindowView) -> Vec<ResolvedShortcut> {
     let platform = Platform::current();
-    let sources = ardia_state::shortcuts::default_sources(platform, &view.state.profile_order);
+    let sources = view.state.shortcut_sources(platform);
     let overrides = &view.state.settings.shortcuts;
     let map = crate::keybindings::resolve_bindings_on(&sources, overrides, &view.shift_layer);
     let paths = menu_paths();
@@ -2336,6 +2336,7 @@ fn resolve_shortcuts(view: &SettingsWindowView) -> Vec<ResolvedShortcut> {
         })
         .collect();
     let mut listed: Vec<ListedShortcut> = command_rows(platform)
+        .filter(|(_, id, _)| view.state.settings.turned_off_id(id).is_none())
         .filter(|(_, id, _)| {
             paths.contains_key(menu_anchor(id)) || (paths.is_empty() && !id.starts_with("std:"))
         })
@@ -3963,7 +3964,7 @@ fn resolve_key_hits(view: &SettingsWindowView) -> Vec<KeyHit> {
     let Some(combo) = ardia_state::shortcuts::Shortcut::parse_search(&view.query, platform) else {
         return Vec::new();
     };
-    let sources = ardia_state::shortcuts::default_sources(platform, &view.state.profile_order);
+    let sources = view.state.shortcut_sources(platform);
     let map = crate::keybindings::resolve_bindings_on(
         &sources,
         &view.state.settings.shortcuts,

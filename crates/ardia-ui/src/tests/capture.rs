@@ -130,6 +130,17 @@ fn the_capture_shortcut_asks_to_start_on_the_active_tab(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn with_screenshots_off_their_keys_no_longer_start_a_capture(cx: &mut TestAppContext) {
+    let browser = Browser::open_on(cx, ardia_state::platform::Platform::Mac);
+    for (on, started) in [(true, 1), (false, 0), (true, 1)] {
+        super::support::setting(&browser, cx, "pageScreenshots", on);
+        capture_calls(&browser);
+        browser.keys(cx, "shift-cmd-2");
+        assert_eq!(capture_calls(&browser).len(), started, "on: {on}");
+    }
+}
+
+#[gpui::test]
 fn a_drag_over_the_page_copies_that_area_in_page_points(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let pane = capture_up(&browser, cx);
