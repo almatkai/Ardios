@@ -141,6 +141,7 @@ fn a_page_in_a_dock_and_the_page_beside_it_both_take_clicks(cx: &mut TestAppCont
                 owner: "plugin:side".into(),
                 starts_hidden: false,
                 own_header: false,
+                edge_handle: false,
                 view,
             },
             cx,

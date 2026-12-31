@@ -31,6 +31,7 @@ pub struct DockDecl {
     pub export: String,
     pub hidden: bool,
     pub header: bool,
+    pub edge_handle: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -313,6 +314,7 @@ fn read_docks(contributes: &Map<String, Value>, problems: &mut Vec<String>) -> V
             };
             let hidden = flag("hidden", false);
             let header = flag("header", true);
+            let edge_handle = flag("edgeHandle", false);
             (problems.len() == before).then(|| DockDecl {
                 id: id.to_owned(),
                 title: title.to_owned(),
@@ -321,6 +323,7 @@ fn read_docks(contributes: &Map<String, Value>, problems: &mut Vec<String>) -> V
                 export,
                 hidden,
                 header,
+                edge_handle,
             })
         })
         .collect()

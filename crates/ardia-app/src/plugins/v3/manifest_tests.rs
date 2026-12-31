@@ -281,6 +281,25 @@ fn a_dock_that_does_not_start_hidden_keeps_its_old_capability_hash() {
 }
 
 #[test]
+fn a_dock_can_have_a_handle_at_the_edge_without_asking_for_approval_again() {
+    let with = |handle: &str| {
+        format!(
+            r#"{{"manifest":3,"id":"agent","name":"Agent","main":"m.ts","capabilities":{{"chrome":true}},
+                "contributes":{{"docks":[{{"id":"agent.panel","title":"Agent","edge":"right","view":"panel.tsx"{handle}}}]}}}}"#
+        )
+    };
+    let plain = parse(&with("")).unwrap();
+    let handled = parse(&with(r#","edgeHandle":true"#)).unwrap();
+    assert!(!plain.docks[0].edge_handle && handled.docks[0].edge_handle);
+    assert_eq!(plain.capability_hash(), handled.capability_hash());
+    let problems = parse(&with(r#","edgeHandle":1"#)).unwrap_err().join("\n");
+    assert!(
+        problems.contains("contributes.docks[0].edgeHandle must be true or false"),
+        "{problems}"
+    );
+}
+
+#[test]
 fn a_dock_can_bring_its_own_header_without_asking_for_approval_again() {
     let with = |header: &str| {
         format!(

@@ -21,6 +21,7 @@ pub const OUTER_EDGE_DWELL_DEBOUNCE: Duration = Duration::from_millis(300);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SidebarEdgeWatch {
     pub hold: f32,
+    pub top: f32,
     pub trailing: bool,
     pub while_pressed: bool,
 }

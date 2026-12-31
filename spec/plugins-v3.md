@@ -68,6 +68,13 @@ top 44 pt of its view, except where a press lands on a `TextInput` or an element
 `onMouseDown`. The key doesn't change what the user approved. An older Ardia ignores it, draws its
 usual header above the view and leaves the slot empty.
 
+A right dock with `"edgeHandle": true` can be opened from the right edge of the window. While its panel
+isn't shown, moving the pointer to that edge, beside the page, shows a thin line at the pointer's height,
+and a click on it opens the panel the way it was last shown, as a side panel or a floating window. The
+line fades when the pointer leaves. It doesn't show in a full-screen page, while the page holds the
+pointer, or while the sidebar is on the right. The key doesn't change what the user approved, and an
+older Ardia ignores it.
+
 ## Plugin settings and grants
 
 Settings › Plugins lists every installed plugin (official and your own) as one row with one On/Off
@@ -144,7 +151,7 @@ a lost file never undoes your Off.
 | `ardia/cdp` | `attach(tabId)`, `send`, `detach`; events `event`, `detached`. |
 | `ardia/theme` | `current`, `isDark`; event `changed`. |
 | `ardia/shortcuts` | `register(command, keys, { when })`, `unregister`; event `fired`. Chords must start with Cmd, Ctrl, Alt or a function key. |
-| `ardia/chrome` | `slots`, `registerSlot`, `registerDock` (`hidden?: boolean`, `header?: boolean`), `unregister`, `showDock` / `hideDock` / `toggleDock` / `dockShown(id, { windowId? })` for its own dock panels (each resolves to whether the panel is in front: shown, selected on its rail and not collapsed; `toggleDock` brings a panel that isn't in front forward and hides one that is; per window, the focused one by default; hiding one panel leaves the others on that edge), `commands`, `notify`; event `command`. |
+| `ardia/chrome` | `slots`, `registerSlot`, `registerDock` (`hidden?: boolean`, `header?: boolean`, `edgeHandle?: boolean`), `unregister`, `showDock` / `hideDock` / `toggleDock` / `dockShown(id, { windowId? })` for its own dock panels (each resolves to whether the panel is in front: shown, selected on its rail and not collapsed; `toggleDock` brings a panel that isn't in front forward and hides one that is; per window, the focused one by default; hiding one panel leaves the others on that edge), `commands`, `notify`; event `command`. |
 
 ## Document files
 

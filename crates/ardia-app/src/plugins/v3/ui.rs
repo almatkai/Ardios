@@ -42,6 +42,7 @@ pub struct DockMount {
     pub edge: DockEdge,
     pub hidden: bool,
     pub header: bool,
+    pub edge_handle: bool,
 }
 
 pub type DockInfoReply = Box<dyn FnOnce(Option<DockPanelInfo>) + Send>;
@@ -257,6 +258,7 @@ impl UiState {
                     edge,
                     hidden,
                     header,
+                    edge_handle,
                 } = *mount;
                 let (owner, shown) = mount_view(view, cx);
                 let panel = DockPanel {
@@ -266,6 +268,7 @@ impl UiState {
                     view: shown.clone().into(),
                     starts_hidden: hidden,
                     own_header: !header,
+                    edge_handle,
                 };
                 let outcome = chrome_slots::register_dock_panel_checked(edge, panel, cx)
                     .map(|handle| self.keep(owner, handle, Some(shown), Some(id)));

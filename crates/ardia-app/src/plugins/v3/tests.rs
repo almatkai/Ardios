@@ -1489,6 +1489,7 @@ fn replacing_a_dock_panel_keeps_one_view_mounted(cx: &mut TestAppContext) {
                 edge: ardia_state::docks::DockEdge::Right,
                 hidden: false,
                 header: true,
+                edge_handle: false,
             }),
             None,
         )
@@ -3136,6 +3137,7 @@ fn the_ui_answers_dock_panel_info_from_the_live_slot_table(cx: &mut TestAppConte
                     edge: ardia_state::docks::DockEdge::Right,
                     hidden: true,
                     header: true,
+                    edge_handle: false,
                 }),
                 None,
             ),

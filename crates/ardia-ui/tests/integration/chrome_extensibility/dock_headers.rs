@@ -97,6 +97,7 @@ fn register(
                 view,
                 starts_hidden: false,
                 own_header,
+                edge_handle: false,
             },
             cx,
         )

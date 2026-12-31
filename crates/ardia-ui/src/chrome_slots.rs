@@ -203,6 +203,7 @@ pub struct DockPanel {
     pub view: AnyView,
     pub starts_hidden: bool,
     pub own_header: bool,
+    pub edge_handle: bool,
 }
 
 #[derive(Clone)]
@@ -1062,6 +1063,31 @@ pub fn shown_dock_handles_in(
     .unwrap_or_default()
 }
 
+pub fn dock_panel_with_handle(
+    docks: &ardia_state::docks::Docks,
+    edge: DockEdge,
+    private: bool,
+) -> Option<(u64, DockPanel)> {
+    with_table(|table| {
+        if table.muted[SlotId::dock(edge).index()] {
+            return None;
+        }
+        DockEdge::ALL
+            .into_iter()
+            .flat_map(|home| {
+                table.panels[edge_index(home)]
+                    .iter()
+                    .map(move |entry| (home, entry))
+            })
+            .filter(|(_, entry)| entry.panel.edge_handle && table.heard(entry.id))
+            .filter(|(_, entry)| !private || table.allows_private(&entry.panel.owner))
+            .filter(|(_, entry)| !docks.is_removed(&entry.panel.id))
+            .find(|(home, entry)| docks.edge_of(&entry.panel.id).unwrap_or(*home) == edge)
+            .map(|(_, entry)| (entry.id, entry.panel.clone()))
+    })
+    .flatten()
+}
+
 pub fn live_dock_handles(private: bool) -> Vec<u64> {
     with_table(|table| {
         DockEdge::ALL
@@ -1679,6 +1705,7 @@ mod tests {
                     view,
                     starts_hidden: false,
                     own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );
@@ -1709,6 +1736,7 @@ mod tests {
             view: cx.new(|_| Blank).into(),
             starts_hidden: false,
             own_header: false,
+            edge_handle: false,
         }
     }
 
@@ -2030,6 +2058,7 @@ mod tests {
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
                     own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );
@@ -2042,6 +2071,7 @@ mod tests {
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
                     own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );

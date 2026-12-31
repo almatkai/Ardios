@@ -98,6 +98,7 @@ pub fn dock_mount(ctx: &Arc<PluginCtx>, options: &Map<String, Value>) -> Result<
     };
     let hidden = flag("hidden", false)?;
     let header = flag("header", true)?;
+    let edge_handle = flag("edgeHandle", false)?;
     Ok(DockMount {
         view: view_of(ctx, options)?,
         id: id.to_owned(),
@@ -105,6 +106,7 @@ pub fn dock_mount(ctx: &Arc<PluginCtx>, options: &Map<String, Value>) -> Result<
         edge,
         hidden,
         header,
+        edge_handle,
     })
 }
 
@@ -210,7 +212,7 @@ pub fn module(ctx: &Arc<PluginCtx>) -> HostModule {
             Signature::new()
                 .param(
                     "options",
-                    "{ id: string; title: string; edge: \"left\" | \"right\" | \"top\" | \"bottom\"; view: string; export?: string; props?: unknown; hidden?: boolean; header?: boolean }",
+                    "{ id: string; title: string; edge: \"left\" | \"right\" | \"top\" | \"bottom\"; view: string; export?: string; props?: unknown; hidden?: boolean; header?: boolean; edgeHandle?: boolean }",
                 )
                 .returns("number"),
             move |args, responder| {

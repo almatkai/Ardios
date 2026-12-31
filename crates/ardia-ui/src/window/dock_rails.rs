@@ -480,6 +480,7 @@ mod tests {
                 view: cx.new(|_| Blank).into(),
                 starts_hidden: false,
                 own_header: false,
+                edge_handle: false,
             };
             let handle = chrome_slots::register_dock_panel(DockEdge::Right, panel, cx);
             let row = chrome_slots::dock_panels(cx)[0].id;

@@ -405,6 +405,7 @@ impl Manager {
                     edge: dock.edge,
                     hidden: dock.hidden,
                     header: dock.header,
+                    edge_handle: dock.edge_handle,
                 }),
                 None,
             ));

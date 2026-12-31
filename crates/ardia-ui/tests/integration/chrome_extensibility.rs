@@ -29,6 +29,8 @@ use gpui::{
 };
 use serde_json::json;
 
+#[path = "chrome_extensibility/dock_handle.rs"]
+mod dock_handle;
 #[path = "chrome_extensibility/dock_headers.rs"]
 mod dock_headers;
 #[path = "chrome_extensibility/sidebar.rs"]
@@ -446,6 +448,7 @@ fn panel_starting(
                 view: view.clone().into(),
                 starts_hidden,
                 own_header: false,
+                edge_handle: false,
             },
             cx,
         );
@@ -3127,6 +3130,7 @@ fn a_background_tab_in_a_dock_viewport_shows_its_site_prompt_under_stock_chrome(
                 view: view.into(),
                 starts_hidden: false,
                 own_header: false,
+                edge_handle: false,
             },
             cx,
         )
