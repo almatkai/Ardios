@@ -246,6 +246,9 @@ impl Materializer<'_> {
         }
         let handlers = node.handlers;
         let generation = self.snapshot.generation;
+        if handlers.click.is_some() || handlers.mouse_down.is_some() {
+            element = crate::press::claims(element);
+        }
         if let Some(handler) = handlers.mouse_down {
             let sink = self.sink.clone();
             element =

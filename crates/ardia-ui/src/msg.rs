@@ -203,6 +203,7 @@ pub enum Msg {
     HoverTab(Option<TabId>),
     EdgeHover(bool),
     EdgeLeftOuterEdge,
+    DockEdge(Option<f32>),
     PaneHover(Option<TabId>),
     PeekHover(bool),
     MenuBarHover(bool),

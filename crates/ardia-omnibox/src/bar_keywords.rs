@@ -136,11 +136,18 @@ pub const BAR_KEYWORDS: &[(&str, &[&str])] = &[
     ("showHistory", &["show history"]),
     (
         "newEasel",
-        &["whiteboard", "excalidraw", "drawing", "canvas", "sketch"],
+        &[
+            "easel",
+            "whiteboard",
+            "excalidraw",
+            "drawing",
+            "canvas",
+            "sketch",
+        ],
     ),
     (
         "showEasels",
-        &["easels", "whiteboards", "excalidraw", "drawings"],
+        &["all easels", "whiteboards", "excalidraw", "drawings"],
     ),
     (
         "showArchive",

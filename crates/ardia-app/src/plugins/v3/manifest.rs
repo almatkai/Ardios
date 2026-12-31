@@ -30,6 +30,8 @@ pub struct DockDecl {
     pub view: String,
     pub export: String,
     pub hidden: bool,
+    pub header: bool,
+    pub edge_handle: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -302,14 +304,17 @@ fn read_docks(contributes: &Map<String, Value>, problems: &mut Vec<String>) -> V
             }
             let view = entry_field(item, "view", &at, problems);
             let export = export_field(item, &at, problems);
-            let hidden = match item.get("hidden") {
-                None => false,
-                Some(Value::Bool(hidden)) => *hidden,
+            let mut flag = |key: &str, default: bool| match item.get(key) {
+                None => default,
+                Some(Value::Bool(set)) => *set,
                 Some(_) => {
-                    problems.push(format!("{at}.hidden must be true or false"));
-                    false
+                    problems.push(format!("{at}.{key} must be true or false"));
+                    default
                 }
             };
+            let hidden = flag("hidden", false);
+            let header = flag("header", true);
+            let edge_handle = flag("edgeHandle", false);
             (problems.len() == before).then(|| DockDecl {
                 id: id.to_owned(),
                 title: title.to_owned(),
@@ -317,6 +322,8 @@ fn read_docks(contributes: &Map<String, Value>, problems: &mut Vec<String>) -> V
                 view,
                 export,
                 hidden,
+                header,
+                edge_handle,
             })
         })
         .collect()

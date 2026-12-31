@@ -1488,6 +1488,8 @@ fn replacing_a_dock_panel_keeps_one_view_mounted(cx: &mut TestAppContext) {
                 title: title.into(),
                 edge: ardia_state::docks::DockEdge::Right,
                 hidden: false,
+                header: true,
+                edge_handle: false,
             }),
             None,
         )
@@ -2986,6 +2988,39 @@ fn dock_plugin(world: &World, id: &str, hidden: bool, main: &str) {
     );
 }
 
+#[gpui::test]
+fn a_dock_says_whether_it_brings_its_own_header(cx: &mut TestAppContext) {
+    let world = World::new();
+    let state = std::rc::Rc::new(std::cell::RefCell::new(UiState::new(true)));
+    for (id, header) in [("own", json!(false)), ("stock", json!(true))] {
+        world.plugin(
+            id,
+            json!({
+                "manifest": 3, "id": id, "name": id,
+                "capabilities": { "chrome": true },
+                "contributes": { "docks": [{
+                    "id": id, "title": id, "edge": "right", "view": "panel.tsx", "header": header
+                }] }
+            }),
+            &[("panel.tsx", "export default () => null;")],
+        );
+        world.approve(id);
+    }
+    cx.update(|cx| {
+        for op in world.sink.take() {
+            state.borrow_mut().apply(op, cx);
+        }
+    });
+    let shown = cx.update(|_| {
+        ardia_ui::chrome_slots::shown_dock_panels(&ardia_state::docks::Docks::default())
+    });
+    let own: Vec<(&str, bool)> = shown
+        .iter()
+        .map(|(_, panel)| (panel.id.as_ref(), panel.own_header))
+        .collect();
+    assert_eq!(own, [("own", true), ("stock", false)]);
+}
+
 const DOCK_OUTCOME: &str = r#"
 import { dockShown, hideDock, showDock, toggleDock } from "ardia/chrome";
 import { get, set } from "ardia/storage";
@@ -3101,6 +3136,8 @@ fn the_ui_answers_dock_panel_info_from_the_live_slot_table(cx: &mut TestAppConte
                     title: "Agent".into(),
                     edge: ardia_state::docks::DockEdge::Right,
                     hidden: true,
+                    header: true,
+                    edge_handle: false,
                 }),
                 None,
             ),

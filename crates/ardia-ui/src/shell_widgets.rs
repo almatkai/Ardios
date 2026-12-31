@@ -457,7 +457,7 @@ impl NativeWidget for TextInputWidget {
             }
         });
         styled(
-            div()
+            ardia_shell::press::claims(div())
                 .debug_selector(|| "shell-text-input".to_owned())
                 .flex()
                 .items_center()

@@ -202,6 +202,8 @@ pub struct DockPanel {
     pub owner: SharedString,
     pub view: AnyView,
     pub starts_hidden: bool,
+    pub own_header: bool,
+    pub edge_handle: bool,
 }
 
 #[derive(Clone)]
@@ -1061,6 +1063,45 @@ pub fn shown_dock_handles_in(
     .unwrap_or_default()
 }
 
+pub fn dock_panel_with_handle(
+    docks: &ardia_state::docks::Docks,
+    edge: DockEdge,
+    private: bool,
+) -> Option<(u64, DockPanel)> {
+    with_table(|table| {
+        if table.muted[SlotId::dock(edge).index()] {
+            return None;
+        }
+        DockEdge::ALL
+            .into_iter()
+            .flat_map(|home| {
+                table.panels[edge_index(home)]
+                    .iter()
+                    .map(move |entry| (home, entry))
+            })
+            .filter(|(_, entry)| entry.panel.edge_handle && table.heard(entry.id))
+            .filter(|(_, entry)| !private || table.allows_private(&entry.panel.owner))
+            .filter(|(_, entry)| !docks.is_removed(&entry.panel.id))
+            .find(|(home, entry)| docks.edge_of(&entry.panel.id).unwrap_or(*home) == edge)
+            .map(|(_, entry)| (entry.id, entry.panel.clone()))
+    })
+    .flatten()
+}
+
+pub fn live_dock_handles(private: bool) -> Vec<u64> {
+    with_table(|table| {
+        DockEdge::ALL
+            .into_iter()
+            .filter(|edge| !table.muted[SlotId::dock(*edge).index()])
+            .flat_map(|edge| table.panels[edge_index(edge)].iter())
+            .filter(|entry| table.heard(entry.id))
+            .filter(|entry| !private || table.allows_private(&entry.panel.owner))
+            .map(|entry| entry.id)
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 pub fn highlight_outline() -> gpui::Hsla {
     crate::primitives::theme_bridge::hsla(ardia_theme::tokens::DARK.form_accent)
 }
@@ -1403,6 +1444,8 @@ fn take_from_portal(name: Option<&str>) -> Option<AnyElement> {
     })
 }
 
+pub const DOCK_CONTROLS: &str = "dock.controls";
+
 pub struct NativeSlot {
     name: Option<SharedString>,
     child: Option<AnyElement>,
@@ -1436,7 +1479,7 @@ impl Element for NativeSlot {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let found = take_from_portal(self.name.as_deref());
-        if found.is_none() {
+        if found.is_none() && self.name.as_deref() != Some(DOCK_CONTROLS) {
             ardia_telemetry::counts::count("chrome_native_slots_left_empty");
         }
         let mut container = div().relative().flex().flex_col();
@@ -1661,6 +1704,8 @@ mod tests {
                     owner: "p".into(),
                     view,
                     starts_hidden: false,
+                    own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );
@@ -1690,6 +1735,8 @@ mod tests {
             owner: "p".into(),
             view: cx.new(|_| Blank).into(),
             starts_hidden: false,
+            own_header: false,
+            edge_handle: false,
         }
     }
 
@@ -2010,6 +2057,8 @@ mod tests {
                     owner: "plugin:granted".into(),
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
+                    own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );
@@ -2021,6 +2070,8 @@ mod tests {
                     owner: "plugin:withheld".into(),
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
+                    own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             );

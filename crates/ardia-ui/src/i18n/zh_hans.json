@@ -1,5 +1,7 @@
 {
  "It carries its own CSS, which can load pictures and fonts from other sites. Add it only if you trust whoever sent it.": "它带有自己的 CSS，可能会从其他网站加载图片和字体。仅在你信任发送者时才添加。",
+ "Open in Side Panel": "在侧边面板中打开",
+ "Float Over the Page": "浮动显示在网页上方",
  "JavaScript (off)": "JavaScript（已关闭）",
  "Share as File…": "以文件形式分享…",
  "Open Shared File…": "打开分享文件…",
