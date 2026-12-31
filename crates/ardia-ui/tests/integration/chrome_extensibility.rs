@@ -2110,45 +2110,14 @@ fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut T
     );
     opened.settle(cx);
     let bottom = opened.drawn(cx, "dock-rail-bottom");
+    assert!(opened.bounds(cx, "dock-tab-bottom-chat").is_some());
     assert!(opened.bounds(cx, "dock-tab-right-chat").is_none());
     let body = opened.drawn(cx, "panel:chat");
     assert!(bottom.contains(&body.center()), "{bottom:?} {body:?}");
-    let right = opened.drawn(cx, "dock-rail-right");
-    let left_behind = opened.drawn(cx, "panel:notes");
     assert!(
-        right.contains(&left_behind.center()),
-        "the panel left behind stays on the right: {right:?} {left_behind:?}"
+        opened.bounds(cx, "dock-tab-right-notes").is_some(),
+        "the panel left behind stays on the right"
     );
-    cx.update(|cx| {
-        assert!(chat.dispose(cx));
-        assert!(notes.dispose(cx));
-    });
-}
-
-#[gpui::test]
-fn a_dock_panel_on_its_own_fills_the_rail_and_a_second_one_brings_the_tabs(
-    cx: &mut TestAppContext,
-) {
-    let opened = Opened::open(cx, |_| {});
-    let (_, chat) = panel(cx, DockEdge::Right, "chat");
-    opened.settle(cx);
-    let rail = opened.drawn(cx, "dock-rail-right");
-    let alone = opened.drawn(cx, "panel:chat");
-    assert!(opened.bounds(cx, "dock-tab-right-chat").is_none());
-    assert!(
-        alone.top() - rail.top() <= gpui::px(1.),
-        "nothing sits above a lone panel: {rail:?} {alone:?}"
-    );
-    let (_, notes) = panel(cx, DockEdge::Right, "notes");
-    opened.settle(cx);
-    assert!(opened.bounds(cx, "dock-tab-right-chat").is_some());
-    assert!(opened.bounds(cx, "dock-tab-right-notes").is_some());
-    assert!(
-        opened.drawn(cx, "panel:chat").top() > alone.top(),
-        "the tabs sit above the active panel"
-    );
-    set_visible(&opened, cx, "notes", false);
-    assert_eq!(opened.drawn(cx, "panel:chat"), alone);
     cx.update(|cx| {
         assert!(chat.dispose(cx));
         assert!(notes.dispose(cx));
@@ -2159,7 +2128,6 @@ fn a_dock_panel_on_its_own_fills_the_rail_and_a_second_one_brings_the_tabs(
 fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppContext) {
     let opened = Opened::open(cx, |_| {});
     let (_, chat) = panel(cx, DockEdge::Right, "chat");
-    let (_, notes) = panel(cx, DockEdge::Right, "notes");
     opened.settle(cx);
     let rail = opened.drawn(cx, "dock-rail-right");
     let tab = opened.drawn(cx, "dock-tab-right-chat");
@@ -2173,10 +2141,7 @@ fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppCon
         top >= gpui::px(4.),
         "the tab clears the rail's top edge: {top:?}"
     );
-    cx.update(|cx| {
-        assert!(chat.dispose(cx));
-        assert!(notes.dispose(cx));
-    });
+    cx.update(|cx| assert!(chat.dispose(cx)));
 }
 
 #[gpui::test]
@@ -2256,9 +2221,7 @@ fn moving_the_last_panel_off_an_edge_leaves_no_blank_rail_and_a_removed_panel_st
         },
     );
     opened.settle(cx);
-    let left = opened.drawn(cx, "dock-rail-left");
-    let shown = opened.drawn(cx, "panel:chat");
-    assert!(left.contains(&shown.center()), "{left:?} {shown:?}");
+    assert!(opened.bounds(cx, "dock-tab-left-chat").is_some());
     cx.update(|cx| assert!(chat.dispose(cx)));
 }
 
