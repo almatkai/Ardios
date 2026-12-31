@@ -468,7 +468,7 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
             caption_corner: wants_corner(
                 if strip.is_some() {
                     crate::window::caption_buttons::Spot::Strip
-                } else if arc {
+                } else if toolbar_place != ToolbarPlace::AbovePage {
                     crate::window::caption_buttons::Spot::Bare
                 } else {
                     crate::window::caption_buttons::Spot::BareToolbar
@@ -578,7 +578,9 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
         controls: on_screen_spot,
         caption_corner: wants_corner(
             match on_screen_spot {
-                None if arc => crate::window::caption_buttons::Spot::Bare,
+                None if toolbar_place != ToolbarPlace::AbovePage => {
+                    crate::window::caption_buttons::Spot::Bare
+                }
                 None => crate::window::caption_buttons::Spot::BareToolbar,
                 Some(_) if arc => crate::window::caption_buttons::Spot::ArcSidebar,
                 Some(_) => crate::window::caption_buttons::Spot::DiaSidebar,
@@ -1091,7 +1093,12 @@ mod tests {
                 assert_eq!(minimal.strip, toolbar.strip, "{case}");
                 assert_eq!(minimal.lights, toolbar.lights, "{case}");
                 assert_eq!(minimal.controls, toolbar.controls, "{case}");
-                assert_eq!(minimal.caption_corner, toolbar.caption_corner, "{case}");
+                let rests_on_page = platform != Platform::Mac && minimal.strip.is_none();
+                assert_eq!(
+                    minimal.caption_corner,
+                    toolbar.caption_corner.filter(|_| !rests_on_page),
+                    "{case}"
+                );
                 assert_eq!(minimal.frame, toolbar.frame, "{case}");
                 assert_eq!(
                     minimal.shows_strip_peek(false),
