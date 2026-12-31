@@ -459,6 +459,63 @@ fn a_labelled_trailing_control_is_never_cut_off(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn plugin_controls_take_the_ink_of_the_toolbar_they_sit_on(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    let seen = Rc::new(RefCell::new(std::collections::HashMap::new()));
+    let handles = cx.update(|cx| {
+        [SlotId::ToolbarLeading, SlotId::ToolbarTrailing].map(|slot| {
+            let seen = Rc::clone(&seen);
+            chrome_slots::register(
+                Contribution::new("tools", slot, Composition::Append, move |_, _| {
+                    let seen = Rc::clone(&seen);
+                    gpui::canvas(
+                        |_, _, _| {},
+                        move |_, (), window, _| {
+                            seen.borrow_mut().insert(slot, window.text_style().color);
+                        },
+                    )
+                    .size(gpui::px(24.))
+                    .flex_none()
+                    .into_any_element()
+                }),
+                cx,
+            )
+        })
+    });
+    browser.settle(cx);
+    let plain = seen.borrow().clone();
+    assert_eq!(plain.len(), 2);
+    let site = |hex: u32| {
+        let [_, r, g, b] = hex.to_be_bytes().map(|part| f32::from(part) / 255.);
+        ardia_theme::RgbaColor { r, g, b, a: 1. }
+    };
+    for color in [site(0x0b57d0), site(0xffe08a)] {
+        browser.act(
+            cx,
+            Action::UpdatePage {
+                tab: browser.active(),
+                update: ardia_state::actions::PageUpdate {
+                    theme_color: Some(Some(color)),
+                    ..Default::default()
+                },
+            },
+        );
+        browser.settle(cx);
+        let ink = ardia_ui::content::toolbar::site_ink(color).icon;
+        for (slot, shown) in seen.borrow().iter() {
+            assert_eq!(*shown, ink, "{slot:?} on {color:?}");
+        }
+    }
+    assert_ne!(*seen.borrow(), plain);
+    cx.update(|cx| {
+        for handle in handles {
+            assert!(handle.dispose(cx));
+        }
+    });
+}
+
+#[gpui::test]
 fn trailing_controls_never_cover_the_address_in_a_tiny_toolbar(cx: &mut TestAppContext) {
     let _clock = crate::common::SteppedClock::start();
     let browser = open(cx);

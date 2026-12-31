@@ -1,6 +1,6 @@
 use super::{
     Bar, EXTENSION_GLYPH, PaneBadges, ToolbarAction, ToolbarPlan, Trailing, TrailingItems,
-    action_button, items_width, note_press, pane_owns_incognito, trailing_layout,
+    action_button, ink_for, items_width, note_press, pane_owns_incognito, trailing_layout,
 };
 use crate::chrome_slots::{self, SlotId};
 use crate::msg::Msg;
@@ -172,6 +172,7 @@ pub(super) fn leading(
                 .h_full()
                 .w(px(plan.field_left))
                 .overflow_hidden()
+                .text_color(ink_for(c, tab).icon)
                 .child(chrome_slots::compose(
                     SlotId::ToolbarLeading,
                     window_id,
@@ -227,6 +228,7 @@ pub(super) fn trailing(
         .map(window_menu::guard)
         .debug_selector(|| "plugin-toolbar-scroll".into())
         .flex()
+        .text_color(bar.ink.icon)
         .overflow_x_scroll()
         .on_scroll(|_, _, cx| cx.stop_propagation())
         .w(px(layout.items_width))
