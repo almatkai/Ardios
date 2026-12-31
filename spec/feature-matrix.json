@@ -997,6 +997,13 @@
       "iphone": "desktop-only:desktop-windowing",
       "android": "desktop-only:desktop-windowing"
     },
+    "pageScreenshots": {
+      "macos": "implemented",
+      "windows": "tracked:#12460",
+      "linux": "tracked:#12460",
+      "iphone": "desktop-only:desktop-pointer-and-keyboard-ux",
+      "android": "desktop-only:desktop-pointer-and-keyboard-ux"
+    },
     "pageScrollBars": {
       "macos": "implemented",
       "windows": "tracked:#12394",

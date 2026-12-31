@@ -416,6 +416,7 @@ settings! {
     swipe_wall_haptics: "swipeWallHaptics" => bool = true, any, true;
     swipe_between_tabs: "swipeBetweenTabs" => bool = true, any, true;
     undo_reopens_closed_tab: "undoReopensClosedTab" => bool = false, any, true;
+    page_screenshots: "pageScreenshots" => bool = true, any, false;
     warn_before_moving_tabs_to_profile: "warnBeforeMovingTabsToProfile" => bool = true, any, true;
     share_tabs_across_windows: "shareTabsAcrossWindows" => bool = false, any, false;
     extend_website_color: "extendWebsiteColor" => bool = true, any, true;
@@ -874,7 +875,7 @@ mod tests {
         keys.dedup();
         assert_eq!(keys.len(), SETTINGS.len());
         assert_eq!(Settings::from_value(Some(&Value::Object(fields))), defaults);
-        assert_eq!(SETTINGS.len(), 180);
+        assert_eq!(SETTINGS.len(), 181);
         assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 19);
     }
 

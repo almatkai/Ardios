@@ -483,6 +483,15 @@
   "synced": true
  },
  {
+  "key": "pageScreenshots",
+  "schema": {
+   "type": "boolean"
+  },
+  "default": true,
+  "writable": true,
+  "synced": false
+ },
+ {
   "key": "warnBeforeMovingTabsToProfile",
   "schema": {
    "type": "boolean"

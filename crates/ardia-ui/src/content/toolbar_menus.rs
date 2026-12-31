@@ -146,7 +146,7 @@ pub fn url_bar_menu(
         )
         .entry();
     let mut first = vec![copy];
-    if may_copy_screenshot(state, tab) {
+    if state.settings.page_screenshots && may_copy_screenshot(state, tab) {
         first.push(
             MenuItem::new("copyScreenshot", "Copy Screenshot")
                 .icon(Icon::CameraViewfinder)

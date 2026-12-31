@@ -418,6 +418,7 @@ impl CommandPanel {
                 {
                     let actions = base_actions(platform, self.incognito)
                         .into_iter()
+                        .filter(|action| state.settings.turned_off_id(&action.id).is_none())
                         .map(prepare)
                         .collect();
                     self.base_actions = Some((key, self.incognito, actions));
