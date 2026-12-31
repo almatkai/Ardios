@@ -18,7 +18,8 @@ use crate::primitives::icons::Icon;
 use crate::primitives::presence::inert;
 use crate::primitives::tokens::{THICK_HAIRLINE, space};
 use crate::scale::px;
-use crate::window::dock_rails::{HEADER, close_button, dispatch, header_button};
+use crate::window::dock_header;
+use crate::window::dock_rails::{HEADER, close_button, dispatch, header_button, title};
 use crate::window::layout::{ChromeLayout, Rect};
 use crate::window::place_at::PlaceAt;
 
@@ -249,7 +250,13 @@ fn grip(plan: &FloatPlan, part: Part) -> AnyElement {
         .into_any_element()
 }
 
-fn header(plan: &FloatPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palette) -> AnyElement {
+fn buttons(
+    plan: &FloatPlan,
+    host: &Arc<dyn UiHost>,
+    window: &WindowId,
+    p: &Palette,
+) -> [AnyElement; 2] {
+    let bare = plan.panel.own_header;
     let dock_icon = match plan.edge {
         DockEdge::Left => Icon::SidebarLeft,
         _ => Icon::SidebarRight,
@@ -258,6 +265,21 @@ fn header(plan: &FloatPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palet
         edge: plan.edge,
         panel: plan.panel.id.to_string(),
     };
+    [
+        header_button(
+            format!("dock-dock-{}", plan.panel.id),
+            dock_icon,
+            "Open in Side Panel",
+            (host, window),
+            dock,
+            p,
+            bare,
+        ),
+        close_button(plan.edge, &plan.panel.id, (host, window), p, bare),
+    ]
+}
+
+fn header(plan: &FloatPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palette) -> AnyElement {
     div()
         .flex_none()
         .relative()
@@ -271,23 +293,8 @@ fn header(plan: &FloatPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palet
         .border_b(px(THICK_HAIRLINE))
         .border_color(p.divider)
         .child(grip(plan, Part::Whole))
-        .child(
-            crate::primitives::tokens::typography::TextRole::BodyEmphasis
-                .apply(div())
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .child(plan.panel.title.clone()),
-        )
-        .child(header_button(
-            format!("dock-dock-{}", plan.panel.id),
-            dock_icon,
-            "Open in Side Panel",
-            (host, window),
-            dock,
-            p,
-        ))
-        .child(close_button(plan.edge, &plan.panel.id, (host, window), p))
+        .child(div().flex_1().min_w_0().child(title(&plan.panel, p)))
+        .children(buttons(plan, host, window, p))
         .into_any_element()
 }
 
@@ -302,6 +309,7 @@ pub fn window(
 ) -> AnyElement {
     let selector = format!("dock-float-{}", plan.panel.id);
     let handle = plan.handle;
+    let bare = plan.panel.own_header;
     let panel = plan.panel.id.to_string();
     let (drag_host, drag_window) = (Arc::clone(host), window.clone());
     let raise = {
@@ -355,7 +363,7 @@ pub fn window(
             );
         })
         .when(!front, |this| this.capture_any_mouse_down(raise))
-        .child(header(plan, host, window, p))
+        .when(!bare, |card| card.child(header(plan, host, window, p)))
         .child(
             div()
                 .relative()
@@ -364,7 +372,16 @@ pub fn window(
                 .min_w_0()
                 .overflow_hidden()
                 .rounded_b(px(radius))
-                .child(Portal::new(plan.panel.view.clone())),
+                .when(bare, |body| body.rounded_t(px(radius)))
+                .child(if bare {
+                    dock_header::body(
+                        &plan.panel,
+                        buttons(plan, host, window, p),
+                        Some(grip(plan, Part::Whole)),
+                    )
+                } else {
+                    Portal::new(plan.panel.view.clone()).into_any_element()
+                }),
         )
         .children(Part::EDGES.map(|part| grip(plan, part)))
         .into_any_element();

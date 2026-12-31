@@ -13,8 +13,10 @@ use crate::look::Palette;
 use crate::primitives::controls::IconButton;
 use crate::primitives::icons::Icon;
 use crate::primitives::presence::inert;
+use crate::primitives::tokens::typography::TextRole;
 use crate::primitives::tokens::{THICK_HAIRLINE, space};
 use crate::scale::px;
+use crate::window::dock_header;
 use crate::window::layout::{ChromeLayout, Rect};
 use crate::window::place_at::PlaceAt;
 
@@ -40,6 +42,13 @@ pub struct RailPlan {
 impl RailPlan {
     pub fn lit(&self, highlighted: Option<u64>) -> Option<u64> {
         highlighted.filter(|handle| self.handles.contains(handle))
+    }
+
+    pub fn bare(&self) -> Option<&DockPanel> {
+        match self.panels.as_slice() {
+            [panel] if panel.own_header => Some(panel),
+            _ => None,
+        }
     }
 }
 
@@ -209,18 +218,22 @@ pub(crate) fn header_button(
     (host, window): (&Arc<dyn UiHost>, &WindowId),
     op: DockOp,
     p: &Palette,
+    bare: bool,
 ) -> AnyElement {
     let (host, window) = (Arc::clone(host), window.clone());
+    let button = IconButton::new(SharedString::from(selector.clone()), icon, p);
+    let button = if bare {
+        dock_header::plain(button, p)
+    } else {
+        button.size(ardia_theme::tokens::icon_button::XS)
+    };
     div()
         .flex_none()
         .relative()
-        .debug_selector({
-            let selector = selector.clone();
-            move || selector
-        })
+        .debug_selector(move || selector)
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
-            IconButton::new(SharedString::from(selector), icon, p)
-                .size(ardia_theme::tokens::icon_button::XS)
+            button
                 .tooltip(tip, p)
                 .on_click(move |_, _, _| dispatch(&host, &window, op.clone())),
         )
@@ -232,6 +245,7 @@ pub(crate) fn close_button(
     panel: &SharedString,
     to: (&Arc<dyn UiHost>, &WindowId),
     p: &Palette,
+    bare: bool,
 ) -> AnyElement {
     let op = DockOp::SetVisible {
         edge,
@@ -245,6 +259,7 @@ pub(crate) fn close_button(
         to,
         op,
         p,
+        bare,
     )
 }
 
@@ -255,6 +270,7 @@ fn rail_buttons(
     p: &Palette,
 ) -> Option<[AnyElement; 2]> {
     let panel = plan.panels.get(plan.active)?;
+    let bare = plan.bare().is_some();
     let state = host.store().snapshot();
     let docks = &state.window(window.as_str())?.docks;
     let float = DockOp::Float {
@@ -269,8 +285,9 @@ fn rail_buttons(
             (host, window),
             float,
             p,
+            bare,
         ),
-        close_button(plan.edge, &panel.id, (host, window), p),
+        close_button(plan.edge, &panel.id, (host, window), p, bare),
     ])
 }
 
@@ -285,8 +302,27 @@ fn header(plan: &RailPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palett
         .px(px(TAB_INSET))
         .border_b(px(HEADER_RULE))
         .border_color(p.divider)
-        .child(tabs(plan, host, window, p))
+        .child(match plan.panels.as_slice() {
+            [panel] => div()
+                .flex_1()
+                .min_w_0()
+                .pl(px(space::S))
+                .child(title(panel, p))
+                .into_any_element(),
+            _ => tabs(plan, host, window, p),
+        })
         .children(rail_buttons(plan, host, window, p).into_iter().flatten())
+        .into_any_element()
+}
+
+pub(crate) fn title(panel: &DockPanel, p: &Palette) -> AnyElement {
+    let selector = format!("dock-title-{}", panel.id);
+    TextRole::BodyEmphasis
+        .apply(div())
+        .debug_selector(move || selector)
+        .truncate()
+        .text_color(p.text)
+        .child(panel.title.clone())
         .into_any_element()
 }
 
@@ -340,11 +376,19 @@ pub fn rail(
     let edge = plan.edge;
     let resize_host = Arc::clone(host);
     let resize_window = window.clone();
+    let bare = plan.bare().is_some();
     let body = plan
         .panels
         .get(plan.active)
         .filter(|_| !plan.vacant)
-        .map(|panel| crate::chrome_slots::Portal::new(panel.view.clone()));
+        .map(|panel| {
+            if bare {
+                let controls = rail_buttons(plan, host, window, p);
+                dock_header::body(panel, controls.into_iter().flatten(), None)
+            } else {
+                chrome_slots::Portal::new(panel.view.clone()).into_any_element()
+            }
+        });
     let lit = plan.lit(crate::chrome_slots::highlighted());
     let element = div()
         .id(SharedString::from(format!("dock-rail-{}", edge.as_str())))
@@ -372,7 +416,7 @@ pub fn rail(
                 },
             );
         })
-        .child(header(plan, host, window, p))
+        .when(!bare, |rail| rail.child(header(plan, host, window, p)))
         .child(
             div()
                 .flex_1()
@@ -380,6 +424,7 @@ pub fn rail(
                 .min_w_0()
                 .overflow_hidden()
                 .rounded_b(px(radius))
+                .when(bare, |body| body.rounded_t(px(radius)))
                 .children(body),
         )
         .child(splitter(edge, p))
@@ -434,6 +479,7 @@ mod tests {
                 owner: "plugin:p".into(),
                 view: cx.new(|_| Blank).into(),
                 starts_hidden: false,
+                own_header: false,
             };
             let handle = chrome_slots::register_dock_panel(DockEdge::Right, panel, cx);
             let row = chrome_slots::dock_panels(cx)[0].id;

@@ -279,3 +279,23 @@ fn a_dock_that_does_not_start_hidden_keeps_its_old_capability_hash() {
         "eeab64ffda1e06df4062cdc22eeb5bb3984b89df6ec38d342650de27cffa7f09"
     );
 }
+
+#[test]
+fn a_dock_can_bring_its_own_header_without_asking_for_approval_again() {
+    let with = |header: &str| {
+        format!(
+            r#"{{"manifest":3,"id":"agent","name":"Agent","main":"m.ts","capabilities":{{"chrome":true}},
+                "contributes":{{"docks":[{{"id":"agent.panel","title":"Agent","edge":"right","view":"panel.tsx"{header}}}]}}}}"#
+        )
+    };
+    let stock = parse(&with("")).unwrap();
+    let own = parse(&with(r#","header":false"#)).unwrap();
+    assert!(stock.docks[0].header);
+    assert!(!own.docks[0].header);
+    assert_eq!(stock.capability_hash(), own.capability_hash());
+    let problems = parse(&with(r#","header":"none""#)).unwrap_err().join("\n");
+    assert!(
+        problems.contains("contributes.docks[0].header must be true or false"),
+        "{problems}"
+    );
+}

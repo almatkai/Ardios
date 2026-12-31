@@ -195,7 +195,9 @@ impl ShellView {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
-                    if !this.focus.contains_focused(window, cx) {
+                    if crate::press::moves_panel() {
+                        window.prevent_default();
+                    } else if !this.focus.contains_focused(window, cx) {
                         window.focus(&this.focus, cx);
                     }
                 }),

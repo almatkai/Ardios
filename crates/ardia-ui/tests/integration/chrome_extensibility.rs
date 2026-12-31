@@ -29,6 +29,8 @@ use gpui::{
 };
 use serde_json::json;
 
+#[path = "chrome_extensibility/dock_headers.rs"]
+mod dock_headers;
 #[path = "chrome_extensibility/sidebar.rs"]
 mod sidebar_slots;
 #[path = "chrome_extensibility/surfaces.rs"]
@@ -443,6 +445,7 @@ fn panel_starting(
                 owner: "dock-test".into(),
                 view: view.clone().into(),
                 starts_hidden,
+                own_header: false,
             },
             cx,
         );
@@ -2243,12 +2246,12 @@ fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut T
     );
     opened.settle(cx);
     let bottom = opened.drawn(cx, "dock-rail-bottom");
-    assert!(opened.bounds(cx, "dock-tab-bottom-chat").is_some());
+    assert!(opened.bounds(cx, "dock-title-chat").is_some());
     assert!(opened.bounds(cx, "dock-tab-right-chat").is_none());
     let body = opened.drawn(cx, "panel:chat");
     assert!(bottom.contains(&body.center()), "{bottom:?} {body:?}");
     assert!(
-        opened.bounds(cx, "dock-tab-right-notes").is_some(),
+        opened.bounds(cx, "dock-title-notes").is_some(),
         "the panel left behind stays on the right"
     );
     cx.update(|cx| {
@@ -2261,6 +2264,7 @@ fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut T
 fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppContext) {
     let opened = Opened::open(cx, |_| {});
     let (_, chat) = panel(cx, DockEdge::Right, "chat");
+    let (_, notes) = panel(cx, DockEdge::Right, "notes");
     opened.settle(cx);
     let rail = opened.drawn(cx, "dock-rail-right");
     let tab = opened.drawn(cx, "dock-tab-right-chat");
@@ -2274,7 +2278,10 @@ fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppCon
         top >= gpui::px(4.),
         "the tab clears the rail's top edge: {top:?}"
     );
-    cx.update(|cx| assert!(chat.dispose(cx)));
+    cx.update(|cx| {
+        assert!(chat.dispose(cx));
+        assert!(notes.dispose(cx));
+    });
 }
 
 #[gpui::test]
@@ -2355,7 +2362,7 @@ fn moving_the_last_panel_off_an_edge_leaves_no_blank_rail_and_a_removed_panel_st
         },
     );
     opened.settle(cx);
-    assert!(opened.bounds(cx, "dock-tab-left-chat").is_some());
+    assert!(opened.bounds(cx, "dock-title-chat").is_some());
     cx.update(|cx| assert!(chat.dispose(cx)));
 }
 
@@ -3119,6 +3126,7 @@ fn a_background_tab_in_a_dock_viewport_shows_its_site_prompt_under_stock_chrome(
                 owner: "dock-test".into(),
                 view: view.into(),
                 starts_hidden: false,
+                own_header: false,
             },
             cx,
         )

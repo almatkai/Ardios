@@ -404,6 +404,7 @@ impl Manager {
                     title: dock.title.clone(),
                     edge: dock.edge,
                     hidden: dock.hidden,
+                    header: dock.header,
                 }),
                 None,
             ));

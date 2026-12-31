@@ -202,6 +202,7 @@ pub struct DockPanel {
     pub owner: SharedString,
     pub view: AnyView,
     pub starts_hidden: bool,
+    pub own_header: bool,
 }
 
 #[derive(Clone)]
@@ -1417,6 +1418,8 @@ fn take_from_portal(name: Option<&str>) -> Option<AnyElement> {
     })
 }
 
+pub const DOCK_CONTROLS: &str = "dock.controls";
+
 pub struct NativeSlot {
     name: Option<SharedString>,
     child: Option<AnyElement>,
@@ -1450,7 +1453,7 @@ impl Element for NativeSlot {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let found = take_from_portal(self.name.as_deref());
-        if found.is_none() {
+        if found.is_none() && self.name.as_deref() != Some(DOCK_CONTROLS) {
             ardia_telemetry::counts::count("chrome_native_slots_left_empty");
         }
         let mut container = div().relative().flex().flex_col();
@@ -1675,6 +1678,7 @@ mod tests {
                     owner: "p".into(),
                     view,
                     starts_hidden: false,
+                    own_header: false,
                 },
                 cx,
             );
@@ -1704,6 +1708,7 @@ mod tests {
             owner: "p".into(),
             view: cx.new(|_| Blank).into(),
             starts_hidden: false,
+            own_header: false,
         }
     }
 
@@ -2024,6 +2029,7 @@ mod tests {
                     owner: "plugin:granted".into(),
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
+                    own_header: false,
                 },
                 cx,
             );
@@ -2035,6 +2041,7 @@ mod tests {
                     owner: "plugin:withheld".into(),
                     view: cx.new(|_| Blank).into(),
                     starts_hidden: false,
+                    own_header: false,
                 },
                 cx,
             );
