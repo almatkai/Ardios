@@ -1061,6 +1061,20 @@ pub fn shown_dock_handles_in(
     .unwrap_or_default()
 }
 
+pub fn live_dock_handles(private: bool) -> Vec<u64> {
+    with_table(|table| {
+        DockEdge::ALL
+            .into_iter()
+            .filter(|edge| !table.muted[SlotId::dock(*edge).index()])
+            .flat_map(|edge| table.panels[edge_index(edge)].iter())
+            .filter(|entry| table.heard(entry.id))
+            .filter(|entry| !private || table.allows_private(&entry.panel.owner))
+            .map(|entry| entry.id)
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 pub fn highlight_outline() -> gpui::Hsla {
     crate::primitives::theme_bridge::hsla(ardia_theme::tokens::DARK.form_accent)
 }

@@ -52,6 +52,10 @@ over a config folder with the same id. The id must equal the folder name.
 `process`, `fs` and `net` take `true` or a list of what they use (shown under **What it gets**). The rest are
 `true`/`false`. `storage` and `theme` are always available. A plugin needs `main`, a dock or a slot.
 A dock with `"hidden": true` starts hidden: its rail stays away until the plugin shows it.
+Showing or hiding a left or right dock slides it; Reduce Motion places it at once. Every dock header
+can close its panel or open it as a floating window over the page, which the user drags, resizes and
+docks back. The place and size are saved per window, and `showDock`, `hideDock`, `toggleDock` and
+`dockShown` treat a floating panel the same as a docked one.
 
 ## Plugin settings and grants
 

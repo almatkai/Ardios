@@ -137,6 +137,7 @@ impl ChromeLayout {
     fn reserve_dock_room_with_side_room(
         &mut self,
         sizes: [f32; 4],
+        held: [f32; 4],
         side_room: f32,
     ) -> [Option<Rect>; 4] {
         let gap = self.frame.split_gap.max(0.0);
@@ -187,7 +188,7 @@ impl ChromeLayout {
             corner[1] += top;
         }
         let fit_h = |span| {
-            let [l, r] = fit([room(sizes[0]), room(sizes[1])], span);
+            let [l, r] = fit([room(held[0]), room(held[1])], span);
             [drop_empty(l), drop_empty(r)]
         };
         self.held.reserve_docks(side_room.max(0.0), fit_h);
@@ -199,12 +200,21 @@ impl ChromeLayout {
         dock_sizes: [f32; 4],
         side_room: f32,
     ) -> ([Option<Rect>; 4], Option<Rect>) {
+        self.reserve_sliding_docks(dock_sizes, dock_sizes, side_room)
+    }
+
+    pub(crate) fn reserve_sliding_docks(
+        &mut self,
+        dock_sizes: [f32; 4],
+        held_sizes: [f32; 4],
+        side_room: f32,
+    ) -> ([Option<Rect>; 4], Option<Rect>) {
         let side_room = if side_room.is_finite() {
             side_room.max(0.0)
         } else {
             0.0
         };
-        let rails = self.reserve_dock_room_with_side_room(dock_sizes, side_room);
+        let rails = self.reserve_dock_room_with_side_room(dock_sizes, held_sizes, side_room);
         let room = side_room.clamp(0.0, self.card.w);
         let undocked_room = side_room.clamp(0.0, self.held.undocked_width());
         self.reserve_side_panel_room_beside(room, undocked_room);

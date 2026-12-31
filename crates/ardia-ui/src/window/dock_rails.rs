@@ -10,6 +10,9 @@ use gpui::{
 use crate::UiHost;
 use crate::chrome_slots::{self, DockPanel, SlotId};
 use crate::look::Palette;
+use crate::primitives::controls::IconButton;
+use crate::primitives::icons::Icon;
+use crate::primitives::presence::inert;
 use crate::primitives::tokens::{THICK_HAIRLINE, space};
 use crate::scale::px;
 use crate::window::layout::{ChromeLayout, Rect};
@@ -25,9 +28,13 @@ pub const SPLITTER: f32 = 6.0;
 pub struct RailPlan {
     pub edge: DockEdge,
     pub rect: Option<Rect>,
+    pub rest: Option<Rect>,
     pub panels: Vec<DockPanel>,
     pub handles: Vec<u64>,
     pub active: usize,
+    pub shown: f32,
+    pub leaving: bool,
+    pub vacant: bool,
 }
 
 impl RailPlan {
@@ -54,7 +61,7 @@ pub fn plan(docks: &Docks, private: bool) -> Vec<RailPlan> {
             }
             let here: Vec<(u64, &DockPanel)> = shown
                 .iter()
-                .filter(|(at, _, _)| *at == edge)
+                .filter(|(at, _, panel)| *at == edge && !docks.is_floating(&panel.id))
                 .map(|(_, handle, panel)| (*handle, panel))
                 .collect();
             if here.is_empty() && !chrome_slots::contributed_in(slot, private) {
@@ -75,9 +82,13 @@ pub fn plan(docks: &Docks, private: bool) -> Vec<RailPlan> {
             Some(RailPlan {
                 edge,
                 rect: None,
+                rest: None,
                 panels,
                 handles,
                 active,
+                shown: 1.0,
+                leaving: false,
+                vacant: false,
             })
         })
         .collect()
@@ -93,7 +104,20 @@ pub fn reserve(
     for plan in plans.iter() {
         sizes[edge_slot(plan.edge)] = docks.rail(plan.edge).size_or(plan.edge) as f32;
     }
-    let (rects, side) = layout.reserve_docks_and_side_panels(sizes, side_room);
+    let mut settled = *layout;
+    let (rest, _) = settled.reserve_docks_and_side_panels(sizes, side_room);
+    let gap = layout.frame.split_gap.max(0.0);
+    let mut held = sizes;
+    for plan in plans.iter_mut() {
+        let slot = edge_slot(plan.edge);
+        plan.rest = rest[slot];
+        if plan.shown < 1.0 {
+            let width = plan.rest.map_or(0.0, |rect| rect.w);
+            sizes[slot] = ((width + gap) * plan.shown - gap).max(0.0);
+            held[slot] = 0.0;
+        }
+    }
+    let (rects, side) = layout.reserve_sliding_docks(sizes, held, side_room);
     for plan in plans.iter_mut() {
         plan.rect = rects[edge_slot(plan.edge)];
     }
@@ -120,7 +144,7 @@ impl Render for DragGhost {
     }
 }
 
-fn dispatch(host: &Arc<dyn UiHost>, window: &WindowId, op: DockOp) {
+pub(crate) fn dispatch(host: &Arc<dyn UiHost>, window: &WindowId, op: DockOp) {
     host.dispatch(Action::Dock {
         window: window.clone(),
         op,
@@ -178,8 +202,79 @@ fn splitter(edge: DockEdge, p: &Palette) -> AnyElement {
         .into_any_element()
 }
 
+pub(crate) fn header_button(
+    selector: String,
+    icon: Icon,
+    tip: &'static str,
+    (host, window): (&Arc<dyn UiHost>, &WindowId),
+    op: DockOp,
+    p: &Palette,
+) -> AnyElement {
+    let (host, window) = (Arc::clone(host), window.clone());
+    div()
+        .flex_none()
+        .relative()
+        .debug_selector({
+            let selector = selector.clone();
+            move || selector
+        })
+        .child(
+            IconButton::new(SharedString::from(selector), icon, p)
+                .size(ardia_theme::tokens::icon_button::XS)
+                .tooltip(tip, p)
+                .on_click(move |_, _, _| dispatch(&host, &window, op.clone())),
+        )
+        .into_any_element()
+}
+
+pub(crate) fn close_button(
+    edge: DockEdge,
+    panel: &SharedString,
+    to: (&Arc<dyn UiHost>, &WindowId),
+    p: &Palette,
+) -> AnyElement {
+    let op = DockOp::SetVisible {
+        edge,
+        panel: panel.to_string(),
+        visible: false,
+    };
+    header_button(
+        format!("dock-close-{panel}"),
+        Icon::XMark,
+        "Close",
+        to,
+        op,
+        p,
+    )
+}
+
+fn rail_buttons(
+    plan: &RailPlan,
+    host: &Arc<dyn UiHost>,
+    window: &WindowId,
+    p: &Palette,
+) -> Option<[AnyElement; 2]> {
+    let panel = plan.panels.get(plan.active)?;
+    let state = host.store().snapshot();
+    let docks = &state.window(window.as_str())?.docks;
+    let float = DockOp::Float {
+        panel: panel.id.to_string(),
+        frame: crate::window::dock_floats::first_frame(docks, &panel.id, plan.rest?),
+    };
+    Some([
+        header_button(
+            format!("dock-float-out-{}", panel.id),
+            Icon::PictureInPicture,
+            "Float Over the Page",
+            (host, window),
+            float,
+            p,
+        ),
+        close_button(plan.edge, &panel.id, (host, window), p),
+    ])
+}
+
 fn header(plan: &RailPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palette) -> AnyElement {
-    let edge = plan.edge;
     div()
         .flex_none()
         .h(px(HEADER))
@@ -190,6 +285,25 @@ fn header(plan: &RailPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palett
         .px(px(TAB_INSET))
         .border_b(px(HEADER_RULE))
         .border_color(p.divider)
+        .child(tabs(plan, host, window, p))
+        .children(
+            rail_buttons(plan, host, window, p)
+                .into_iter()
+                .flatten(),
+        )
+        .into_any_element()
+}
+
+fn tabs(plan: &RailPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palette) -> AnyElement {
+    let edge = plan.edge;
+    div()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(space::XXS))
         .children(plan.panels.iter().enumerate().map(|(index, panel)| {
             let selected = index == plan.active;
             let host = Arc::clone(host);
@@ -233,6 +347,7 @@ pub fn rail(
     let body = plan
         .panels
         .get(plan.active)
+        .filter(|_| !plan.vacant)
         .map(|panel| crate::chrome_slots::Portal::new(panel.view.clone()));
     let lit = plan.lit(crate::chrome_slots::highlighted());
     let element = div()
@@ -281,7 +396,26 @@ pub fn rail(
 
 pub fn placed(plan: &RailPlan, element: AnyElement) -> Option<AnyElement> {
     let rect = plan.rect?;
-    Some(div().place_at(rect).child(element).into_any_element())
+    let Some(rest) = plan.rest.filter(|_| plan.shown < 1.0) else {
+        return Some(div().place_at(rect).child(element).into_any_element());
+    };
+    let x = match plan.edge {
+        DockEdge::Left => rect.w - rest.w,
+        _ => 0.0,
+    };
+    let slid = div()
+        .place_at(rect)
+        .overflow_hidden()
+        .child(
+            div()
+                .place_at(Rect::new(x, 0.0, rest.w, rest.h))
+                .child(element),
+        );
+    Some(if plan.leaving {
+        inert(slid)
+    } else {
+        slid.into_any_element()
+    })
 }
 
 #[cfg(test)]

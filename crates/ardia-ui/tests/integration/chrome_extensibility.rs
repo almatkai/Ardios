@@ -2089,6 +2089,120 @@ fn a_dock_panel_that_starts_hidden_draws_only_once_shown(cx: &mut TestAppContext
     cx.update(|cx| assert!(agent.dispose(cx)));
 }
 
+fn tick(opened: &Opened, cx: &mut TestAppContext, ms: u64) {
+    ardia_ui::sidebar::motion_clock::advance(Duration::from_millis(ms));
+    opened.redraw(cx);
+}
+
+#[gpui::test]
+fn a_shown_side_panel_slides_in_and_a_hidden_one_slides_out(cx: &mut TestAppContext) {
+    let opened = Opened::open(cx, |_| {});
+    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    opened.settle(cx);
+    let stock = opened.card(cx);
+    let show = |cx: &mut TestAppContext, visible: bool| {
+        opened.act(
+            cx,
+            Action::Dock {
+                window: opened.window.clone(),
+                op: DockOp::SetVisible {
+                    edge: DockEdge::Right,
+                    panel: "agent".into(),
+                    visible,
+                },
+            },
+        );
+    };
+    show(cx, true);
+    let mut widths = vec![opened.card(cx).w];
+    for _ in 0..6 {
+        tick(&opened, cx, 16);
+        widths.push(opened.card(cx).w);
+    }
+    opened.settle(cx);
+    let open = opened.card(cx).w;
+    assert!(
+        widths.windows(2).all(|pair| pair[1] <= pair[0]),
+        "the page only gives way: {widths:?}"
+    );
+    assert!(
+        widths.iter().any(|w| *w < stock.w - 4.0 && *w > open + 4.0),
+        "the panel is seen part way in: {widths:?} to {open}"
+    );
+    let rail = opened.drawn(cx, "dock-rail-right");
+    show(cx, false);
+    tick(&opened, cx, 32);
+    let leaving = opened.drawn(cx, "dock-rail-right");
+    assert!(
+        leaving.left() > rail.left() && leaving.size.width == rail.size.width,
+        "it slides away at its own width: {rail:?} {leaving:?}"
+    );
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-rail-right").is_none());
+    assert_eq!(opened.card(cx), stock);
+    cx.update(|cx| assert!(agent.dispose(cx)));
+}
+
+#[gpui::test]
+fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
+    let opened = Opened::open(cx, |_| {});
+    let stock = opened.card(cx);
+    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    opened.settle(cx);
+    set_visible(&opened, cx, "agent", true);
+    click(&opened, cx, "dock-float-out-agent");
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-rail-right").is_none());
+    assert_eq!(opened.card(cx).w, stock.w, "the page gets its room back");
+    let before = opened.drawn(cx, "dock-float-agent");
+    assert!(before.contains(&opened.drawn(cx, "panel:agent").center()));
+    let page = opened.active();
+    assert!(
+        !opened.host.measured_page_holes_for(&page).is_empty(),
+        "the page is cut under the window"
+    );
+
+    let start = opened.drawn(cx, "dock-float-whole-agent").center();
+    let mut visual = opened.visual(cx);
+    visual.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    for by in [10.0, 70.0] {
+        visual.simulate_mouse_move(
+            point(start.x - px(by), start.y + px(by / 2.0)),
+            Some(gpui::MouseButton::Left),
+            Modifiers::none(),
+        );
+    }
+    visual.simulate_mouse_up(
+        point(start.x - px(70.0), start.y + px(35.0)),
+        gpui::MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    opened.settle(cx);
+    let after = opened.drawn(cx, "dock-float-agent");
+    assert!(
+        after.left() < before.left() && after.top() > before.top() && after.size == before.size,
+        "{before:?} {after:?}"
+    );
+
+    set_visible(&opened, cx, "agent", false);
+    assert!(opened.bounds(cx, "dock-float-agent").is_none());
+    set_visible(&opened, cx, "agent", true);
+    assert_eq!(
+        opened.drawn(cx, "dock-float-agent"),
+        after,
+        "it opens again where it was left"
+    );
+    click(&opened, cx, "dock-dock-agent");
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-float-agent").is_none());
+    assert!(opened.bounds(cx, "dock-rail-right").is_some());
+    click(&opened, cx, "dock-close-agent");
+    opened.settle(cx);
+    assert_eq!(opened.card(cx), stock);
+    cx.update(|cx| assert!(agent.dispose(cx)));
+}
+
 #[gpui::test]
 fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut TestAppContext) {
     let opened = Opened::open(cx, |_| {});

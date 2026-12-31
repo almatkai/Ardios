@@ -178,6 +178,7 @@ pub struct BrowserWindowView {
     pub(crate) ui: ChromeUi,
     pub(crate) dock: Motion,
     pub(super) dock_slide: Option<super::dock_motion::DockSlide>,
+    dock_stage: crate::window::dock_stage::DockStage,
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
     pub(crate) menu_bar: crate::window::menu_bar_peek::MenuBarPeek,
@@ -632,6 +633,7 @@ impl BrowserWindowView {
             ui: ChromeUi::default(),
             dock: Motion::rest(if shown { 1.0 } else { 0.0 }),
             dock_slide: None,
+            dock_stage: Default::default(),
             slide_frames: None,
             peek: Motion::rest(0.0),
             menu_bar: Default::default(),
@@ -5642,10 +5644,22 @@ impl BrowserWindowView {
                 layout.frame.split_gap,
             ) * panel_motion.appear
         });
-        let mut dock_plans = if page_full {
-            Vec::new()
+        let float_area = crate::window::dock_floats::area(&layout);
+        let crate::window::dock_stage::Staged {
+            rails: mut dock_plans,
+            floats: dock_floats,
+            sliding: docks_sliding,
+            moving: docks_moving,
+        } = if page_full {
+            self.dock_stage.forget()
         } else {
-            crate::window::dock_rails::plan(&browser.docks, private)
+            self.dock_stage.step(
+                crate::window::dock_rails::plan(&browser.docks, private),
+                crate::window::dock_floats::plan(&browser.docks, private, float_area),
+                crate::chrome_slots::live_dock_handles(private),
+                self.reduce_motion(cx),
+                now,
+            )
         };
         if stock_shown && !dock_plans.is_empty() {
             crate::window::dock_rails::reserve(
@@ -5654,6 +5668,9 @@ impl BrowserWindowView {
                 &mut layout,
                 extension_room,
             );
+            if docks_sliding && !panel_motion.moving {
+                layout.held.rest_side_panel(extension_room);
+            }
         } else {
             layout.reserve_side_panel_room(extension_room);
         }
@@ -5670,7 +5687,7 @@ impl BrowserWindowView {
             &mut layout,
             active_id.as_ref(),
             now,
-            side_panel.is_some() && panel_motion.moving,
+            (side_panel.is_some() && panel_motion.moving) || (stock_shown && docks_sliding),
             window,
         );
         self.pager_tint(window, cx, now);
@@ -5777,6 +5794,7 @@ impl BrowserWindowView {
             || swipe_motion
             || overlay_motion
             || panel_motion.moving
+            || docks_moving
             || share_moving
             || toolbar_moving
         {
@@ -6627,6 +6645,17 @@ impl BrowserWindowView {
                     panel_motion.appear,
                 ))
             })
+            .children(dock_floats.iter().enumerate().map(|(index, float)| {
+                crate::window::dock_floats::window(
+                    float,
+                    index + 1 == dock_floats.len(),
+                    float_area,
+                    &self.host,
+                    &self.window_id,
+                    &p,
+                    layout.frame.radius,
+                )
+            }))
             .children(finds.iter().map(|(tab, rect, live)| {
                 self.find_bar_on(&chrome, tab, *rect, find_plate, *live, true)
             }))
