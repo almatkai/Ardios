@@ -286,11 +286,7 @@ fn header(plan: &RailPlan, host: &Arc<dyn UiHost>, window: &WindowId, p: &Palett
         .border_b(px(HEADER_RULE))
         .border_color(p.divider)
         .child(tabs(plan, host, window, p))
-        .children(
-            rail_buttons(plan, host, window, p)
-                .into_iter()
-                .flatten(),
-        )
+        .children(rail_buttons(plan, host, window, p).into_iter().flatten())
         .into_any_element()
 }
 
@@ -403,14 +399,11 @@ pub fn placed(plan: &RailPlan, element: AnyElement) -> Option<AnyElement> {
         DockEdge::Left => rect.w - rest.w,
         _ => 0.0,
     };
-    let slid = div()
-        .place_at(rect)
-        .overflow_hidden()
-        .child(
-            div()
-                .place_at(Rect::new(x, 0.0, rest.w, rest.h))
-                .child(element),
-        );
+    let slid = div().place_at(rect).overflow_hidden().child(
+        div()
+            .place_at(Rect::new(x, 0.0, rest.w, rest.h))
+            .child(element),
+    );
     Some(if plan.leaving {
         inert(slid)
     } else {

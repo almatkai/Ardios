@@ -17,6 +17,7 @@ mod control_pill_hide;
 pub mod dock_floats;
 pub mod dock_motion;
 pub mod dock_rails;
+mod dock_room;
 pub mod dock_stage;
 pub mod extension_new_tab_keys;
 pub mod file_drop;
