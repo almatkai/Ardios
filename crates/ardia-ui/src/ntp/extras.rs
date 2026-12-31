@@ -14,7 +14,7 @@ use ardia_theme::motion::{duration, ease};
 use ardia_theme::tokens::{opacity, postcard, radius};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ElementId, Entity, FontWeight, Hsla, IntoElement,
-    ParentElement, RenderOnce, SharedString, Styled, Window, div, img, linear_color_stop,
+    ParentElement, RenderOnce, SharedString, Styled, Window, div, linear_color_stop,
     linear_gradient, prelude::*,
 };
 
@@ -33,7 +33,7 @@ use crate::primitives::tokens::space;
 use crate::window::chrome::Chrome;
 use crate::window::layout::Rect;
 use crate::window::overlay_layers::MODAL_PRIORITY;
-use crate::winter_icon::themed_app_icon_svg;
+use crate::winter_icon::{crisp_svg, themed_app_icon_svg};
 
 pub const SLOT_PAD: f32 = ardia_theme::tokens::space::M;
 pub const CHECK_IN_WIDTH: f32 = 282.0;
@@ -305,11 +305,10 @@ fn check_in(
         leaving.report = true;
         start_leaving(&click_ui, leaving, window, cx);
     })
-    .child(
-        img(themed_app_icon_svg(layer.accent, layer.dark))
-            .flex_none()
-            .size(px(CHECK_IN_ICON)),
-    )
+    .child(crisp_svg(CHECK_IN_ICON, {
+        let (accent, dark) = (layer.accent, layer.dark);
+        move |side| themed_app_icon_svg(accent, dark, side)
+    }))
     .child(
         div()
             .flex_1()
@@ -664,7 +663,9 @@ fn postage_stamp(accent: RgbaColor) -> AnyElement {
                 .border_color(frame)
                 .rounded(px(postcard::DETAIL_RADIUS))
                 .bg(hsla(RgbaColor::WHITE))
-                .child(img(themed_app_icon_svg(accent, false)).size(px(54.))),
+                .child(crisp_svg(54., move |side| {
+                    themed_app_icon_svg(accent, false, side)
+                })),
         )
         .child(
             div()

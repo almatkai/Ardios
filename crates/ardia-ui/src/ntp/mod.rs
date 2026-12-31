@@ -44,13 +44,18 @@ pub const HEADING_ICON_HEIGHT: f32 = 28.0;
 pub const HEADING_BLURB_WIDTH: f32 = 460.0;
 pub const INCOGNITO_BLURB: &str = "Pages you visit here aren't saved to your history. Cookies and site data are deleted when you close all Incognito windows.";
 
+const MARK_ASSET_SIZE: &str = r#"width="820" height="820""#;
+const MARK_IMAGE_SIZE: &str = r#"width="128" height="128""#;
+
 pub fn mark_image() -> Arc<Image> {
     static MARK: OnceLock<Arc<Image>> = OnceLock::new();
     Arc::clone(MARK.get_or_init(|| {
-        Arc::new(Image::from_bytes(
-            ImageFormat::Svg,
-            include_bytes!("../../assets/ardia-mark.svg").to_vec(),
-        ))
+        let drawn = include_str!("../../assets/ardia-mark.svg").replacen(
+            MARK_ASSET_SIZE,
+            MARK_IMAGE_SIZE,
+            1,
+        );
+        Arc::new(Image::from_bytes(ImageFormat::Svg, drawn.into_bytes()))
     }))
 }
 
@@ -75,12 +80,12 @@ impl From<MarkLayer> for WinterMarkLayer {
     }
 }
 
-pub fn mark_layer(color: ProfileColor, layer: MarkLayer) -> Arc<Image> {
-    themed_mark_layer(color.spec().swatch, false, layer)
+pub fn mark_layer(color: ProfileColor, layer: MarkLayer, side: u32) -> Arc<Image> {
+    themed_mark_layer(color.spec().swatch, false, layer, side)
 }
 
-pub fn themed_mark_layer(accent: RgbaColor, dark: bool, layer: MarkLayer) -> Arc<Image> {
-    crate::winter_icon::themed_mark_layer_svg(accent, dark, layer.into())
+pub fn themed_mark_layer(accent: RgbaColor, dark: bool, layer: MarkLayer, side: u32) -> Arc<Image> {
+    crate::winter_icon::themed_mark_layer_svg(accent, dark, layer.into(), side)
 }
 
 pub fn mark_color(family: ThemeFamily, incognito: bool) -> ProfileColor {
@@ -233,7 +238,7 @@ struct Mark {
 
 #[derive(Default)]
 struct MarkFrames {
-    pending: Option<WinterIconThemeKey>,
+    pending: Option<(WinterIconThemeKey, u32)>,
     shown: Option<[Arc<gpui::RenderImage>; 3]>,
 }
 
@@ -252,14 +257,17 @@ impl RenderOnce for Mark {
             cx,
             |_, _| MarkFrames::default(),
         );
-        let current = WinterIconThemeKey::from_rgba(self.accent, self.dark);
+        let current = (
+            WinterIconThemeKey::from_rgba(self.accent, self.dark),
+            crate::winter_icon::device_side(MARK_SIZE, window.scale_factor()),
+        );
         let pending = frames.read(cx).pending.filter(|key| *key != current);
-        for key in pending.into_iter().chain([current]) {
+        for (key, side) in pending.into_iter().chain([current]) {
             let layers = MarkLayer::PAINT_ORDER.map(|layer| {
-                themed_mark_layer(key.accent(), key.dark, layer).use_render_image(window, cx)
+                themed_mark_layer(key.accent(), key.dark, layer, side).use_render_image(window, cx)
             });
             let [Some(sun), Some(back), Some(front)] = layers else {
-                frames.update(cx, |state, _| state.pending = Some(key));
+                frames.update(cx, |state, _| state.pending = Some((key, side)));
                 break;
             };
             frames.update(cx, |state, _| {
@@ -562,15 +570,37 @@ mod tests {
     fn every_profile_colour_has_all_three_mark_layers() {
         for color in ProfileColor::ALL {
             for layer in MarkLayer::PAINT_ORDER {
-                let image = mark_layer(color, layer);
+                let image = mark_layer(color, layer, 100);
                 assert_eq!(image.format(), ImageFormat::Svg, "{color:?} {layer:?}");
                 assert!(image.bytes().starts_with(b"<svg "), "{color:?} {layer:?}");
             }
         }
-        let custom_light = themed_mark_layer(RgbaColor::hex(0x4E9F72), false, MarkLayer::Front);
-        let custom_dark = themed_mark_layer(RgbaColor::hex(0x4E9F72), true, MarkLayer::Front);
+        let custom_light =
+            themed_mark_layer(RgbaColor::hex(0x4E9F72), false, MarkLayer::Front, 100);
+        let custom_dark = themed_mark_layer(RgbaColor::hex(0x4E9F72), true, MarkLayer::Front, 100);
         assert_ne!(custom_light.bytes(), custom_dark.bytes());
-        assert!(!mark_image().bytes().is_empty());
+        let mark = String::from_utf8_lossy(mark_image().bytes()).into_owned();
+        assert!(mark.contains(MARK_IMAGE_SIZE) && !mark.contains(MARK_ASSET_SIZE));
+    }
+
+    #[test]
+    fn the_mark_is_rasterized_for_the_pixels_it_covers() {
+        let renderer = gpui::SvgRenderer::new(Arc::new(()));
+        for (scale, side) in [(1.0, 100), (1.25, 125), (1.5, 150), (2.0, 200)] {
+            assert_eq!(crate::winter_icon::device_side(MARK_SIZE, scale), side);
+            for layer in MarkLayer::PAINT_ORDER {
+                let image = mark_layer(ProfileColor::Blue, layer, side);
+                let drawn = renderer
+                    .render_single_frame(image.bytes(), 1.0)
+                    .expect("the mark draws");
+                let covered = gpui::DevicePixels(side as i32);
+                assert_eq!(
+                    drawn.size(0),
+                    gpui::size(covered, covered),
+                    "{layer:?} at {scale}"
+                );
+            }
+        }
     }
 
     #[test]
