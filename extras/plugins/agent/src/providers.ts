@@ -506,6 +506,20 @@ export function testRequest(provider: Provider, key: string | null): HttpRequest
   }
 }
 
+export function modelsRequest(provider: Provider, key: string | null): HttpRequest {
+  const request = testRequest(provider, key);
+  switch (provider.kind) {
+    case "anthropic":
+      return { ...request, url: request.url.replace(/limit=1$/, "limit=100") };
+    case "gemini-api":
+      return { ...request, url: request.url.replace(/pageSize=1$/, "pageSize=1000") };
+    case "openrouter":
+      return { ...request, url: request.url.replace(/\/key$/, "/models") };
+    default:
+      return request;
+  }
+}
+
 function parsedBody(body: string): unknown {
   try {
     return JSON.parse(body);
@@ -604,6 +618,15 @@ function collectChat(provider: Provider, events: { [key: string]: unknown }[]): 
   return out;
 }
 
+function collect(provider: Provider, events: { [key: string]: unknown }[]): Collected {
+  if (provider.kind === "anthropic") return collectAnthropic(provider, events);
+  return provider.kind === "gemini-api" ? collectGemini(provider, events) : collectChat(provider, events);
+}
+
+export function deltaText(provider: Provider, event: unknown): string {
+  return collect(provider, [fieldsOf(event)]).text;
+}
+
 export function apiAnswer(provider: Provider, status: number, body: string): string {
   const problem = statusProblem(provider, status, body);
   if (problem) throw new ProviderError(problem);
@@ -611,9 +634,7 @@ export function apiAnswer(provider: Provider, status: number, body: string): str
   const whole = trimmed.startsWith("{") || trimmed.startsWith("[") ? parsedBody(trimmed) : null;
   const raw = whole === null ? sseEvents(body) : Array.isArray(whole) ? whole : [whole];
   if (raw.length === 0) throw new ProviderError(`${provider.name} sent an answer Agent couldn't read.`);
-  const events = raw.map(fieldsOf);
-  const collected =
-    provider.kind === "anthropic" ? collectAnthropic(provider, events) : provider.kind === "gemini-api" ? collectGemini(provider, events) : collectChat(provider, events);
+  const collected = collect(provider, raw.map(fieldsOf));
   const cut = ["max_tokens", "MAX_TOKENS", "length"].includes(collected.stop);
   if (cut) throw new ProviderError(`${provider.name}'s answer was cut off at its length limit. Ask for something smaller.`);
   if (collected.stop === "refusal") throw new ProviderError(`${provider.name} declined this request.`);
