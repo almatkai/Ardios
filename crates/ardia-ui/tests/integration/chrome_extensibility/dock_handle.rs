@@ -77,6 +77,13 @@ fn the_right_edge_shows_a_thin_handle_and_only_a_click_opens_the_panel(cx: &mut 
     );
     assert_eq!(opened.card(cx), card);
 
+    move_to(&opened, cx, x, y + 150.0);
+    let along = opened.drawn(cx, HANDLE);
+    assert!(
+        along.contains(&point(px(x), px(y + 150.0))),
+        "it follows the pointer along the edge: {along:?}"
+    );
+
     move_to(&opened, cx, x - 200.0, y);
     assert!(!shown(&opened, cx), "it leaves with the pointer");
 

@@ -39,9 +39,9 @@ const ROOM_FOR_LINE: f32 = 6.0;
 const TAB_WIDTH: f32 = 8.0;
 const LINE: f32 = 2.0;
 const LINE_HEIGHT: f32 = 36.0;
-const LINE_HEIGHT_HOVERED: f32 = 44.0;
-const LINE_OPACITY: f32 = 0.55;
-const LINE_OPACITY_HOVERED: f32 = 0.85;
+const LINE_OPACITY: f32 = 0.45;
+const LINE_OPACITY_HOVERED: f32 = 0.6;
+const FOLLOW_REACH: f32 = 28.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct EdgePointer {
@@ -61,10 +61,15 @@ impl EdgePointer {
             EdgeSource::Strip => self.strip = at.is_some(),
             EdgeSource::Native => self.native = at.is_some(),
         }
-        if let Some(at) = at.filter(|_| !was) {
-            self.at = at;
+        let before = self.at;
+        if let Some(y) = at {
+            self.at = if was {
+                self.at.clamp(y - FOLLOW_REACH, y + FOLLOW_REACH)
+            } else {
+                y
+            };
         }
-        was != self.over()
+        was != self.over() || before != self.at
     }
 }
 
@@ -184,6 +189,8 @@ impl BrowserWindowView {
         let over = self.dock_handle.pointer.over();
         let wanted = over && self.app_in_front() && !cx.has_active_drag();
         if wanted == self.dock_handle.shown() {
+            window.refresh();
+            cx.notify();
             return;
         }
         if wanted {
@@ -282,13 +289,18 @@ impl BrowserWindowView {
             .input
             .edge_strip_over_pages;
         let opacity = self.dock_handle.motion.value(motion_clock::now());
+        let placed = place(
+            page,
+            layout.width,
+            self.dock_handle.pointer.at,
+            over_pages == EdgeStripOverPages::LeftToPage,
+        );
+        let held = self
+            .dock_handle
+            .pointer
+            .strip
+            .then(|| (placed.target.y, placed.target.bottom()));
         let line = (opacity > 0.0).then(|| {
-            let placed = place(
-                page,
-                layout.width,
-                self.dock_handle.pointer.at,
-                over_pages == EdgeStripOverPages::LeftToPage,
-            );
             let line = self.dock_handle_line(placed, &panel).opacity(opacity);
             if shown {
                 line.into_any_element()
@@ -311,13 +323,7 @@ impl BrowserWindowView {
             div()
                 .absolute()
                 .inset_0()
-                .child(watch(
-                    &self.emit,
-                    zone,
-                    strip,
-                    self.dock_handle.pointer.strip,
-                    over_pages,
-                ))
+                .child(watch(&self.emit, zone, strip, held, over_pages))
                 .children(line)
                 .into_any_element(),
         )
@@ -334,7 +340,6 @@ impl BrowserWindowView {
         let group = SharedString::from(selector.clone());
         let (host, window) = (Arc::clone(&self.host), self.window_id.clone());
         let id = panel.id.to_string();
-        let tall = (placed.target.h - LINE_HEIGHT_HOVERED) / 2.0;
         div()
             .id(group.clone())
             .debug_selector(move || selector)
@@ -358,9 +363,7 @@ impl BrowserWindowView {
                     .rounded(px(LINE / 2.0))
                     .bg(ink.opacity(LINE_OPACITY))
                     .group_hover(group, move |line| {
-                        line.top(px(tall))
-                            .h(px(LINE_HEIGHT_HOVERED))
-                            .bg(ink.opacity(LINE_OPACITY_HOVERED))
+                        line.bg(ink.opacity(LINE_OPACITY_HOVERED))
                     }),
             )
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
@@ -383,7 +386,7 @@ fn watch(
     emit: &Emit,
     zone: Zone,
     strip: Rect,
-    reported: bool,
+    held: Option<(f32, f32)>,
     over_pages: EdgeStripOverPages,
 ) -> AnyElement {
     let emit = emit.clone();
@@ -398,9 +401,13 @@ fn watch(
             }
         },
         move |_, _, window, _| {
-            let last = Rc::new(Cell::new(reported));
+            let last = Rc::new(Cell::new(held.is_some()));
             let report = move |at: Option<f32>, window: &mut Window, cx: &mut App| {
-                if last.replace(at.is_some()) != at.is_some() {
+                let entered_or_left = last.replace(at.is_some()) != at.is_some();
+                let beside_the_line = at
+                    .zip(held)
+                    .is_some_and(|(y, (top, bottom))| y < top || y >= bottom);
+                if entered_or_left || beside_the_line {
                     emit.send(Msg::DockEdge(at), window, cx);
                 }
             };
@@ -442,11 +449,13 @@ mod tests {
     };
 
     #[test]
-    fn the_handle_stays_where_the_pointer_first_met_the_edge() {
+    fn the_handle_meets_the_pointer_and_keeps_within_its_reach() {
         let mut pointer = EdgePointer::default();
         assert!(pointer.see(EdgeSource::Strip, Some(300.0)));
-        assert!(!pointer.see(EdgeSource::Native, Some(420.0)));
+        assert!(!pointer.see(EdgeSource::Native, Some(310.0)));
         assert_eq!(pointer.at, 300.0);
+        assert!(pointer.see(EdgeSource::Strip, Some(420.0)));
+        assert_eq!(pointer.at, 420.0 - FOLLOW_REACH);
         assert!(!pointer.see(EdgeSource::Strip, None));
         assert!(pointer.see(EdgeSource::Native, None) && !pointer.over());
         assert!(pointer.see(EdgeSource::Native, Some(500.0)));
