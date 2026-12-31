@@ -29,7 +29,8 @@ use windows::{
 };
 
 const FIRST_BUILD_WITH_CORNER_PREFERENCE: u32 = 22000;
-const REGION_CORNER_RADIUS: i32 = 16;
+const CORNER_RADIUS: i32 = 16;
+const REGION_CORNER_SLACK: i32 = 6;
 const REGION_RESIZE_EDGE: i32 = 5;
 const REGION_RESIZE_CORNER: i32 = 10;
 
@@ -232,7 +233,16 @@ pub(crate) fn scaled_for_dpi(value: i32, dpi: u32) -> i32 {
     value * dpi as i32 / USER_DEFAULT_SCREEN_DPI as i32
 }
 
-pub(crate) fn round_window_corners(hwnd: HWND) -> Result<()> {
+pub(crate) fn corner_radius(dpi: u32) -> i32 {
+    scaled_for_dpi(CORNER_RADIUS, dpi)
+}
+
+fn region_corner_radius(dpi: u32, smoothed: bool) -> i32 {
+    let slack = if smoothed { REGION_CORNER_SLACK } else { 0 };
+    scaled_for_dpi(CORNER_RADIUS - slack, dpi)
+}
+
+pub(crate) fn round_window_corners(hwnd: HWND, smoothed: bool) -> Result<()> {
     unsafe {
         let mut window = RECT::default();
         GetWindowRect(hwnd, &mut window)?;
@@ -242,7 +252,7 @@ pub(crate) fn round_window_corners(hwnd: HWND) -> Result<()> {
         ClientToScreen(hwnd, &mut origin).ok()?;
         let left = origin.x - window.left;
         let top = origin.y - window.top;
-        let diameter = 2 * scaled_for_dpi(REGION_CORNER_RADIUS, GetDpiForWindow(hwnd));
+        let diameter = 2 * region_corner_radius(GetDpiForWindow(hwnd), smoothed);
         let region = CreateRoundRectRgn(
             left,
             top,
@@ -912,9 +922,41 @@ mod tests {
     }
 
     #[test]
+    fn the_region_keeps_every_pixel_the_smooth_corner_touches() {
+        use windows::Win32::Graphics::Gdi::PtInRegion;
+        for dpi in [96, 120, 144, 168, 192, 240, 288] {
+            let radius = f64::from(corner_radius(dpi));
+            let diameter = 2 * region_corner_radius(dpi, true);
+            let side = 400;
+            let region =
+                unsafe { CreateRoundRectRgn(0, 0, side + 1, side + 1, diameter, diameter) };
+            for y in 0..radius as i32 {
+                for x in 0..radius as i32 {
+                    let nearest = (radius - f64::from(x + 1)).hypot(radius - f64::from(y + 1));
+                    if nearest >= radius {
+                        continue;
+                    }
+                    for (x, y) in [
+                        (x, y),
+                        (side - 1 - x, y),
+                        (x, side - 1 - y),
+                        (side - 1 - x, side - 1 - y),
+                    ] {
+                        assert!(
+                            unsafe { PtInRegion(region, x, y) }.as_bool(),
+                            "the region cuts the painted pixel {x},{y} at {dpi} dpi"
+                        );
+                    }
+                }
+            }
+            let _ = unsafe { DeleteObject(region.into()) };
+        }
+    }
+
+    #[test]
     fn a_real_app_window_takes_and_drops_a_rounded_region() {
         let window = app_window();
-        round_window_corners(window.0).expect("the window takes a rounded region");
+        round_window_corners(window.0, true).expect("the window takes a rounded region");
         use windows::Win32::Graphics::Gdi::{GetWindowRgnBox, RGN_ERROR};
         let mut bounds = RECT::default();
         assert_ne!(unsafe { GetWindowRgnBox(window.0, &mut bounds) }, RGN_ERROR);

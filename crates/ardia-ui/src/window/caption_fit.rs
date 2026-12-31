@@ -2,7 +2,8 @@ use ardia_state::shortcuts::Platform;
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::window::caption_buttons::{
-    Metrics, WindowFrame, corner_in_strip, corner_metrics, window_controls,
+    Metrics, WindowFrame, corner_controls_in, corner_in_strip, corner_keeps_to_its_bar,
+    corner_metrics_of, window_controls,
 };
 use crate::window::chrome::Chrome;
 use crate::window::ink_ground::inked;
@@ -55,12 +56,16 @@ fn fit_on_bar(corner: [f32; 2], bar: &CornerBar, m: Metrics) -> Option<[f32; 2]>
     Some([corner[0], corner[1].clamp(highest, lowest)])
 }
 
-pub(crate) fn linux_corner_on_its_bar(c: &Chrome, corner: [f32; 2]) -> Option<([f32; 2], f32)> {
+pub(crate) fn corner_on_its_bar(
+    c: &Chrome,
+    corner: [f32; 2],
+    metrics: Metrics,
+) -> Option<([f32; 2], f32)> {
     if corner_in_strip(c.layout) {
         return Some((corner, 1.0));
     }
     let bar = corner_bar(c);
-    fit_on_bar(corner, &bar, corner_metrics()).map(|corner| (corner, bar.fade))
+    fit_on_bar(corner, &bar, metrics).map(|corner| (corner, bar.fade))
 }
 
 pub fn window_controls_beside_card(
@@ -100,7 +105,10 @@ pub fn window_controls_beside_card(
 
 pub fn corner_holds_captions(c: &Chrome, platform: Platform) -> bool {
     c.layout.caption_corner.is_some_and(|corner| {
-        platform != Platform::Linux || linux_corner_on_its_bar(c, corner).is_some()
+        let frame = c.layout.window_frame.with_full_screen(false);
+        let shown = corner_controls_in(c.layout, platform, false, frame).len();
+        !corner_keeps_to_its_bar(platform)
+            || corner_on_its_bar(c, corner, corner_metrics_of(shown)).is_some()
     })
 }
 

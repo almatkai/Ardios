@@ -98,6 +98,7 @@ pub(crate) struct DirectXRenderPipelines {
     pub(crate) subpixel_sprites: PipelineState<SubpixelSprite>,
     pub(crate) poly_sprites: PipelineState<PolychromeSprite>,
     pub(crate) native_view_erases: PipelineState<NativeViewErase>,
+    pub(crate) window_corner_erases: PipelineState<Quad>,
 }
 
 pub(crate) struct DirectXGlobalElements {
@@ -481,6 +482,7 @@ impl DirectXRenderer {
         &mut self,
         scene: &Scene,
         background_appearance: WindowBackgroundAppearance,
+        corner_radius: f32,
         shows_native_view: &dyn Fn(NativeViewId) -> bool,
     ) -> Result<Option<RenderedFrame>> {
         if self.skip_draws || !crate::fast::device_recovery::can_draw(self) {
@@ -496,6 +498,7 @@ impl DirectXRenderer {
         self.fast_frame.erases_native_views = false;
         self.fast_frame.native_view_erases.clear();
         rendered?;
+        crate::window_corners::smooth(self, corner_radius)?;
         Ok(Some(RenderedFrame {
             generation: self.target_generation,
         }))
@@ -517,7 +520,7 @@ impl DirectXRenderer {
         scene: &Scene,
         background_appearance: WindowBackgroundAppearance,
     ) -> Result<bool> {
-        let Some(frame) = self.render_frame(scene, background_appearance, &|_| false)? else {
+        let Some(frame) = self.render_frame(scene, background_appearance, 0.0, &|_| false)? else {
             return Ok(false);
         };
         Ok(self.present_frame(frame)?.presented)
@@ -1347,6 +1350,13 @@ impl DirectXRenderPipelines {
             4,
             create_erase_blend_state(device)?,
         )?;
+        let window_corner_erases = PipelineState::new(
+            device,
+            "window_corner_erase_pipeline",
+            ShaderModule::Quad,
+            4,
+            create_erase_blend_state(device)?,
+        )?;
         let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
 
         Ok(Self {
@@ -1361,6 +1371,7 @@ impl DirectXRenderPipelines {
             subpixel_sprites,
             poly_sprites,
             native_view_erases,
+            window_corner_erases,
         })
     }
 
