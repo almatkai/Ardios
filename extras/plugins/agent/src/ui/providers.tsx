@@ -32,7 +32,7 @@ function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: 
   const { provider } = props;
   const line = statusLine(provider);
   const model = provider.model || (isCli(provider.kind) ? "default model" : KINDS[provider.kind].defaultModel);
-  const account = provider.configDir ? ` · ${tildePath(provider.configDir, maker.homeDir())}` : "";
+  const account = provider.configDir ? `${tildePath(provider.configDir, maker.homeDir())} · ` : "";
   const selected = maker.view.selected === provider.id;
   return (
     <Card tone={selected ? "accent" : "plain"}>
@@ -40,7 +40,7 @@ function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: 
         <ProviderMark kind={provider.kind} large />
         <div class="flex flex-col flex-1 min-w-0">
           <div class="text-sm font-semibold truncate">{provider.name}</div>
-          <div class="text-xs text-muted truncate">{provider.kind === "custom-cli" ? formatCommandLine(provider.command) : `${model}${account}`}</div>
+          <div class="text-xs text-muted truncate">{provider.kind === "custom-cli" ? formatCommandLine(provider.command) : `${account}${model}`}</div>
         </div>
         {selected ? <div class="text-xs text-accent font-medium shrink-0">In use</div> : <Button label="Use" onClick={() => void maker.select(provider.id)} />}
       </div>
