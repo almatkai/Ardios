@@ -109,7 +109,7 @@ fn fit(frame: Rect, area: Rect) -> Rect {
     )
 }
 
-pub fn first_frame(docks: &Docks, panel: &str, rail: Rect) -> FloatFrame {
+pub fn first_frame(docks: &Docks, panel: &str, edge: DockEdge, rail: Rect) -> FloatFrame {
     docks.float_frame(panel).unwrap_or_else(|| {
         let w = between(rail.w, MIN_FLOAT_WIDTH as f32, WIDEST_AT_FIRST);
         let h = between(
@@ -117,12 +117,11 @@ pub fn first_frame(docks: &Docks, panel: &str, rail: Rect) -> FloatFrame {
             MIN_FLOAT_HEIGHT as f32,
             TALLEST_AT_FIRST,
         );
-        frame_of(Rect::new(
-            rail.right() - w - FIRST_OFFSET,
-            rail.y + FIRST_OFFSET,
-            w,
-            h,
-        ))
+        let x = match edge {
+            DockEdge::Left => rail.x + FIRST_OFFSET,
+            _ => rail.right() - w - FIRST_OFFSET,
+        };
+        frame_of(Rect::new(x, rail.y + FIRST_OFFSET, w, h))
     })
 }
 
@@ -441,5 +440,16 @@ mod tests {
         let tiny = Rect::new(0.0, 0.0, 100.0, 80.0);
         let squeezed = fit(Rect::new(40.0, 40.0, 300.0, 300.0), tiny);
         assert!(squeezed.x == 0.0 && squeezed.y == 0.0);
+    }
+
+    #[test]
+    fn a_panel_first_floats_inward_from_the_edge_it_left() {
+        let docks = Docks::default();
+        let rail = Rect::new(210.0, 50.0, 180.0, 640.0);
+        let from_left = rect_of(first_frame(&docks, "agent", DockEdge::Left, rail));
+        assert_eq!(from_left.x, rail.x + FIRST_OFFSET);
+        let from_right = rect_of(first_frame(&docks, "agent", DockEdge::Right, rail));
+        assert_eq!(from_right.right(), rail.right() - FIRST_OFFSET);
+        assert_eq!(from_left.w, from_right.w);
     }
 }

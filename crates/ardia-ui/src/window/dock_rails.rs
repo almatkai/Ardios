@@ -259,7 +259,7 @@ fn rail_buttons(
     let docks = &state.window(window.as_str())?.docks;
     let float = DockOp::Float {
         panel: panel.id.to_string(),
-        frame: crate::window::dock_floats::first_frame(docks, &panel.id, plan.rest?),
+        frame: crate::window::dock_floats::first_frame(docks, &panel.id, plan.edge, plan.rest?),
     };
     Some([
         header_button(
