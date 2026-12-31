@@ -22,6 +22,7 @@ mod taskbar_icon;
 mod util;
 mod vsync;
 mod window;
+mod window_corners;
 mod window_frame;
 mod window_icon;
 mod wrapper;

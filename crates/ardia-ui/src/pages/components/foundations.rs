@@ -92,12 +92,10 @@ impl Gallery {
             .justify_around()
             .child(sample(
                 "Winter app icon",
-                gpui::img(crate::winter_icon::themed_app_icon_svg(
-                    look.theme.roles.accent,
-                    p.dark,
-                ))
-                .size(px(space::HUGE + space::XL))
-                .rounded(px(radius::card())),
+                crate::winter_icon::crisp_svg(space::HUGE + space::XL, {
+                    let (accent, dark) = (look.theme.roles.accent, p.dark);
+                    move |side| crate::winter_icon::themed_app_icon_svg(accent, dark, side)
+                }),
                 p,
             ))
             .child(sample(

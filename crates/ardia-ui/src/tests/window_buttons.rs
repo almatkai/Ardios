@@ -9,6 +9,8 @@ use super::support::{AnyWindow, Browser, OpenWindow};
 use crate::UiHost;
 use crate::window::caption_buttons::{corner_in_strip, draw_as};
 
+mod on_windows;
+
 const LIGHT: f32 = 14.0;
 const LIGHT_PITCH: f32 = 23.0;
 

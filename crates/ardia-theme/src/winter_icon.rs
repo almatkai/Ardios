@@ -238,26 +238,26 @@ impl WinterIconPalette {
     }
 
     pub fn render_svg(&self) -> String {
-        self.render_svg_with_size(1024)
+        self.render_svg_with_size(1024.0)
     }
 
-    pub fn render_svg_with_size(&self, size: u32) -> String {
+    pub fn render_svg_with_size(&self, size: f32) -> String {
         self.render_tile(size, TileParts::SQUIRCLE)
     }
 
     pub fn render_full_bleed_svg(&self, size: u32) -> String {
-        self.render_tile(size, TileParts::FULL_BLEED)
+        self.render_tile(size as f32, TileParts::FULL_BLEED)
     }
 
     pub fn render_plate_svg(&self, size: u32) -> String {
-        self.render_tile(size, TileParts::PLATE)
+        self.render_tile(size as f32, TileParts::PLATE)
     }
 
     pub fn render_marks_svg(&self, size: u32) -> String {
-        self.render_tile(size, TileParts::MARKS)
+        self.render_tile(size as f32, TileParts::MARKS)
     }
 
-    fn render_tile(&self, size: u32, parts: TileParts) -> String {
+    fn render_tile(&self, size: f32, parts: TileParts) -> String {
         let [p0, p1, p2] = &self.plate;
         let plate_hi = &self.plate_hi;
         let plate_lo = &self.plate_lo;
@@ -375,7 +375,7 @@ impl WinterIconPalette {
         )
     }
 
-    pub fn render_mark_layer_svg(&self, layer: WinterMarkLayer) -> String {
+    pub fn render_mark_layer_svg(&self, layer: WinterMarkLayer, size: f32) -> String {
         let (layer_defs, layer_body) = match layer {
             WinterMarkLayer::Sun => (self.sun_defs(), self.sun_elements()),
             WinterMarkLayer::Back => (self.back_defs(), self.back_elements()),
@@ -384,12 +384,13 @@ impl WinterIconPalette {
         let filter_defs = self.filter_defs(false);
         format!(
             concat!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}" width="256" height="256" fill="none">"##,
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}" width="{size}" height="{size}" fill="none">"##,
                 r##"<defs>{layer_defs}{filter_defs}</defs>"##,
                 r##"{layer_body}"##,
                 r##"</svg>"##,
             ),
             viewbox = MARK_VIEWBOX,
+            size = size,
             layer_defs = layer_defs,
             filter_defs = filter_defs,
             layer_body = layer_body,
@@ -627,14 +628,15 @@ mod tests {
     #[test]
     fn mark_layer_svgs_align_to_ntp_bounds_for_all_three_layers() {
         let palette = WinterIconPalette::from_theme(ProfileColor::Blue.spec().swatch, false);
-        let sun = palette.render_mark_layer_svg(WinterMarkLayer::Sun);
-        let back = palette.render_mark_layer_svg(WinterMarkLayer::Back);
-        let front = palette.render_mark_layer_svg(WinterMarkLayer::Front);
+        let sun = palette.render_mark_layer_svg(WinterMarkLayer::Sun, 62.5);
+        let back = palette.render_mark_layer_svg(WinterMarkLayer::Back, 62.5);
+        let front = palette.render_mark_layer_svg(WinterMarkLayer::Front, 62.5);
 
         for svg in [&sun, &back, &front] {
             assert!(svg.starts_with("<svg "));
             assert!(svg.ends_with("</svg>"));
             assert!(svg.contains(MARK_VIEWBOX));
+            assert!(svg.contains(r#"width="62.5" height="62.5""#));
             assert!(!svg.contains("tile-clip"));
         }
         assert!(sun.contains(SUN_PATH) && !sun.contains(FRONT_PATH));

@@ -2,7 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use ardia_theme::RgbaColor;
 use ardia_theme::winter_icon::{WinterIconPalette, WinterIconThemeKey, WinterMarkLayer};
-use gpui::{Image, ImageFormat};
+use gpui::{App, Image, ImageFormat, IntoElement, RenderOnce, Styled as _, Window, img, px};
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ColorType, ImageEncoder, RgbaImage};
 use parking_lot::Mutex;
@@ -10,7 +10,6 @@ use parking_lot::Mutex;
 const MAX_SVG_CACHE: usize = 32;
 const MAX_MARK_CACHE: usize = 48;
 const MAX_PNG_CACHE: usize = 32;
-const IN_APP_SVG_SIZE: u32 = 256;
 
 struct RingCache<K, V> {
     cap: usize,
@@ -63,8 +62,8 @@ pub fn trim_caches(aggressive: bool) -> usize {
         + png_cache().lock().trim_to(png_keep)
 }
 
-type SvgCache = Mutex<RingCache<WinterIconThemeKey, Arc<Image>>>;
-type MarkCache = Mutex<RingCache<(WinterIconThemeKey, WinterMarkLayer), Arc<Image>>>;
+type SvgCache = Mutex<RingCache<(WinterIconThemeKey, u32), Arc<Image>>>;
+type MarkCache = Mutex<RingCache<(WinterIconThemeKey, WinterMarkLayer, u32), Arc<Image>>>;
 type PngCache = Mutex<RingCache<(WinterIconThemeKey, u32), Arc<Vec<u8>>>>;
 
 fn svg_cache() -> &'static SvgCache {
@@ -82,25 +81,61 @@ fn png_cache() -> &'static PngCache {
     CACHE.get_or_init(|| Mutex::new(RingCache::new(MAX_PNG_CACHE)))
 }
 
-pub fn themed_app_icon_svg(accent: RgbaColor, dark: bool) -> Arc<Image> {
-    let key = WinterIconThemeKey::from_rgba(accent, dark);
+pub fn device_side(size: f32, scale_factor: f32) -> u32 {
+    (size * scale_factor).round().max(1.0) as u32
+}
+
+fn size_drawn_at(side: u32) -> f32 {
+    side as f32 / gpui::SMOOTH_SVG_SCALE_FACTOR
+}
+
+type DrawnAtSide = Box<dyn FnOnce(u32) -> Arc<Image>>;
+
+#[derive(IntoElement)]
+pub struct CrispSvg {
+    size: f32,
+    draw: DrawnAtSide,
+}
+
+pub fn crisp_svg(size: f32, draw: impl FnOnce(u32) -> Arc<Image> + 'static) -> CrispSvg {
+    CrispSvg {
+        size,
+        draw: Box::new(draw),
+    }
+}
+
+impl RenderOnce for CrispSvg {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        img((self.draw)(device_side(self.size, window.scale_factor())))
+            .flex_none()
+            .size(px(self.size))
+    }
+}
+
+pub fn themed_app_icon_svg(accent: RgbaColor, dark: bool, side: u32) -> Arc<Image> {
+    let key = (WinterIconThemeKey::from_rgba(accent, dark), side);
     if let Some(cached) = svg_cache().lock().get(&key) {
         return cached;
     }
-    let svg =
-        WinterIconPalette::from_theme(key.accent(), key.dark).render_svg_with_size(IN_APP_SVG_SIZE);
+    let svg = WinterIconPalette::from_theme(key.0.accent(), key.0.dark)
+        .render_svg_with_size(size_drawn_at(side));
     let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
     svg_cache().lock().insert(key, Arc::clone(&image));
     image
 }
 
-pub fn themed_mark_layer_svg(accent: RgbaColor, dark: bool, layer: WinterMarkLayer) -> Arc<Image> {
-    let key = (WinterIconThemeKey::from_rgba(accent, dark), layer);
+pub fn themed_mark_layer_svg(
+    accent: RgbaColor,
+    dark: bool,
+    layer: WinterMarkLayer,
+    side: u32,
+) -> Arc<Image> {
+    let key = (WinterIconThemeKey::from_rgba(accent, dark), layer, side);
     if let Some(cached) = mark_cache().lock().get(&key) {
         return cached;
     }
-    let svg =
-        WinterIconPalette::from_theme(key.0.accent(), key.0.dark).render_mark_layer_svg(layer);
+    let svg = WinterIconPalette::from_theme(key.0.accent(), key.0.dark)
+        .render_mark_layer_svg(layer, size_drawn_at(side));
     let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
     mark_cache().lock().insert(key, Arc::clone(&image));
     image
@@ -348,7 +383,7 @@ mod tests {
             WinterMarkLayer::Back,
             WinterMarkLayer::Front,
         ] {
-            let svg = palette.render_mark_layer_svg(layer);
+            let svg = palette.render_mark_layer_svg(layer, 128.0);
             let rendered = rasterize_svg_rgba(&svg, 128).expect("layer renders");
             let opaque = rendered.pixels().filter(|pixel| pixel[3] > 200).count();
             let soft = rendered
