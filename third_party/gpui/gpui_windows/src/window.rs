@@ -112,6 +112,7 @@ pub(crate) struct WindowsWindowInner {
     pub(crate) is_minimizable: bool,
     rounds_corners: bool,
     shaped_corners: Cell<bool>,
+    smooths_corners: bool,
     extends_frame: bool,
     pub(crate) executor: ForegroundExecutor,
     pub(crate) validation_number: usize,
@@ -320,6 +321,7 @@ impl WindowsWindowInner {
             is_minimizable: context.is_minimizable,
             rounds_corners: context.rounds_corners,
             shaped_corners: Cell::new(false),
+            smooths_corners: !context.disable_direct_composition,
             extends_frame: context.extends_frame,
             executor: context.executor.clone(),
             validation_number: context.validation_number,
@@ -336,6 +338,13 @@ impl WindowsWindowInner {
         self.shaped_corners.get()
     }
 
+    fn painted_corner_radius(&self) -> f32 {
+        if !self.smooths_corners || !self.corners_are_shaped() {
+            return 0.0;
+        }
+        crate::window_frame::corner_radius(unsafe { GetDpiForWindow(self.hwnd) }) as f32
+    }
+
     pub(crate) fn shape_corners(&self) {
         if !crate::window_frame::rounds_by_region(self.rounds_corners, self.hide_title_bar) {
             return;
@@ -350,7 +359,7 @@ impl WindowsWindowInner {
             }
             return;
         }
-        let shaped = crate::window_frame::round_window_corners(hwnd)
+        let shaped = crate::window_frame::round_window_corners(hwnd, self.smooths_corners)
             .context("failed to round the window corners")
             .log_err()
             .is_some();
@@ -1224,9 +1233,12 @@ impl PlatformWindow for WindowsWindow {
             .state
             .renderer
             .borrow_mut()
-            .render_frame(scene, self.state.background_appearance.get(), &|id| {
-                self.native_views.is_hosted(id)
-            })
+            .render_frame(
+                scene,
+                self.state.background_appearance.get(),
+                self.painted_corner_radius(),
+                &|id| self.native_views.is_hosted(id),
+            )
             .log_err();
         self.native_views.scene_drawn(scene);
         let presented = match rendered {
