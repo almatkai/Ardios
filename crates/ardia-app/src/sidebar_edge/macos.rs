@@ -419,7 +419,8 @@ impl Watcher {
         } else {
             x >= frame.min_x && x < frame.min_x + reach
         };
-        if !inside || !in_rows(y, frame) || !sidebar_side_at_screen_edge(frame, screen, trailing) {
+        let rows = rows_below(frame, f64::from(watched.watch.top));
+        if !inside || !in_rows(y, rows) || !sidebar_side_at_screen_edge(frame, screen, trailing) {
             return false;
         }
         !live
@@ -458,6 +459,7 @@ impl Watcher {
                 continue;
             };
             let trailing = entry.watch.trailing;
+            let top = f64::from(entry.watch.top);
             let window = entry.window.load();
             let placed = window.as_ref().and_then(|window| {
                 let screen = screen_frame(window)?;
@@ -465,7 +467,7 @@ impl Watcher {
                 (tracking
                     && shown(window)
                     && !full_screen(window)
-                    && in_rows(y, frame)
+                    && in_rows(y, rows_below(frame, top))
                     && sidebar_side_at_screen_edge(frame, screen, trailing))
                 .then_some((frame, screen))
             });
@@ -571,7 +573,7 @@ impl Watcher {
                 continue;
             };
             let at = Placement {
-                frame,
+                frame: rows_below(frame, f64::from(watch.top)),
                 screen,
                 hold: watch_hold(&watch),
                 strip: f64::from(ardia_theme::layout::PEEK_EDGE_STRIP * ardia_ui::scale::current()),
@@ -918,6 +920,7 @@ mod tests {
             };
             let watch = SidebarEdgeWatch {
                 hold: 3.,
+                top: 0.,
                 trailing: false,
                 while_pressed: false,
             };

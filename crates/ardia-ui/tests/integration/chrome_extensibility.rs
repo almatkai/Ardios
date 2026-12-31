@@ -29,6 +29,10 @@ use gpui::{
 };
 use serde_json::json;
 
+#[path = "chrome_extensibility/dock_handle.rs"]
+mod dock_handle;
+#[path = "chrome_extensibility/dock_headers.rs"]
+mod dock_headers;
 #[path = "chrome_extensibility/sidebar.rs"]
 mod sidebar_slots;
 #[path = "chrome_extensibility/surfaces.rs"]
@@ -336,6 +340,7 @@ fn sidebar_tab_row_wrap_badges_every_row_and_keeps_default_rendering(cx: &mut Te
 struct Panel {
     name: &'static str,
     kept: u32,
+    focus: gpui::FocusHandle,
 }
 
 impl Render for Panel {
@@ -344,6 +349,7 @@ impl Render for Panel {
         div()
             .debug_selector(move || format!("panel:{name}"))
             .size_full()
+            .track_focus(&self.focus)
             .child(format!("{} {}", self.name, self.kept))
     }
 }
@@ -428,7 +434,11 @@ fn panel_starting(
     starts_hidden: bool,
 ) -> (Entity<Panel>, chrome_slots::SlotHandle) {
     cx.update(|cx| {
-        let view = cx.new(|_| Panel { name, kept: 0 });
+        let view = cx.new(|cx| Panel {
+            name,
+            kept: 0,
+            focus: cx.focus_handle(),
+        });
         let handle = chrome_slots::register_dock_panel(
             edge,
             DockPanel {
@@ -437,6 +447,8 @@ fn panel_starting(
                 owner: "dock-test".into(),
                 view: view.clone().into(),
                 starts_hidden,
+                own_header: false,
+                edge_handle: false,
             },
             cx,
         );
@@ -2055,6 +2067,7 @@ fn set_visible(opened: &Opened, cx: &mut TestAppContext, panel: &str, visible: b
 fn hiding_one_dock_panel_keeps_its_neighbour_and_an_empty_rail_draws_nothing(
     cx: &mut TestAppContext,
 ) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let (_, chat) = panel(cx, DockEdge::Right, "chat");
     let (_, notes) = panel(cx, DockEdge::Right, "notes");
@@ -2078,6 +2091,7 @@ fn hiding_one_dock_panel_keeps_its_neighbour_and_an_empty_rail_draws_nothing(
 
 #[gpui::test]
 fn a_dock_panel_that_starts_hidden_draws_only_once_shown(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
@@ -2086,6 +2100,131 @@ fn a_dock_panel_that_starts_hidden_draws_only_once_shown(cx: &mut TestAppContext
     assert!(opened.bounds(cx, "panel:agent").is_some());
     set_visible(&opened, cx, "agent", false);
     assert!(opened.bounds(cx, "dock-rail-right").is_none());
+    cx.update(|cx| assert!(agent.dispose(cx)));
+}
+
+fn tick(opened: &Opened, cx: &mut TestAppContext, ms: u64) {
+    ardia_ui::sidebar::motion_clock::advance(Duration::from_millis(ms));
+    opened.redraw(cx);
+}
+
+#[gpui::test]
+fn a_shown_side_panel_slides_in_and_a_hidden_one_slides_out(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let opened = Opened::open(cx, |_| {});
+    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    opened.settle(cx);
+    let stock = opened.card(cx);
+    let show = |cx: &mut TestAppContext, visible: bool| {
+        opened.act(
+            cx,
+            Action::Dock {
+                window: opened.window.clone(),
+                op: DockOp::SetVisible {
+                    edge: DockEdge::Right,
+                    panel: "agent".into(),
+                    visible,
+                },
+            },
+        );
+    };
+    show(cx, true);
+    let mut widths = vec![opened.card(cx).w];
+    for _ in 0..6 {
+        tick(&opened, cx, 16);
+        widths.push(opened.card(cx).w);
+    }
+    opened.settle(cx);
+    let open = opened.card(cx).w;
+    assert!(
+        widths.windows(2).all(|pair| pair[1] <= pair[0]),
+        "the page only gives way: {widths:?}"
+    );
+    assert!(
+        widths.iter().any(|w| *w < stock.w - 4.0 && *w > open + 4.0),
+        "the panel is seen part way in: {widths:?} to {open}"
+    );
+    let rail = opened.drawn(cx, "dock-rail-right");
+    show(cx, false);
+    tick(&opened, cx, 32);
+    let leaving = opened.drawn(cx, "dock-rail-right");
+    assert!(
+        leaving.left() > rail.left() && leaving.size.width == rail.size.width,
+        "it slides away at its own width: {rail:?} {leaving:?}"
+    );
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-rail-right").is_none());
+    assert_eq!(opened.card(cx), stock);
+    cx.update(|cx| assert!(agent.dispose(cx)));
+}
+
+#[gpui::test]
+fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let opened = Opened::open(cx, |host| host.enable_page_slots());
+    opened.visual(cx).set_composites_visual_effects(true);
+    let stock = opened.card(cx);
+    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    opened.settle(cx);
+    set_visible(&opened, cx, "agent", true);
+    click(&opened, cx, "dock-float-out-agent");
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-rail-right").is_none());
+    assert_eq!(opened.card(cx).w, stock.w, "the page gets its room back");
+    let before = opened.drawn(cx, "dock-float-agent");
+    assert!(before.contains(&opened.drawn(cx, "panel:agent").center()));
+    let page = opened.active();
+    assert!(
+        !opened.host.measured_page_holes_for(&page).is_empty(),
+        "the page is cut under the window"
+    );
+
+    let start = opened.drawn(cx, "dock-float-whole-agent").center();
+    let mut visual = opened.visual(cx);
+    assert!(
+        visual.update(|window, _| window.painted_scene().visual_effect_regions.is_empty()),
+        "a live blur would leave the panel's corners square"
+    );
+    visual.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    assert!(
+        visual.update(|window, _| window.default_prevented()),
+        "taking hold of the window leaves the keyboard where it was"
+    );
+    for by in [10.0, 70.0] {
+        visual.simulate_mouse_move(
+            point(start.x - px(by), start.y + px(by / 2.0)),
+            Some(gpui::MouseButton::Left),
+            Modifiers::none(),
+        );
+    }
+    visual.simulate_mouse_up(
+        point(start.x - px(70.0), start.y + px(35.0)),
+        gpui::MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    opened.settle(cx);
+    let after = opened.drawn(cx, "dock-float-agent");
+    assert!(
+        after.left() < before.left() && after.top() > before.top() && after.size == before.size,
+        "{before:?} {after:?}"
+    );
+
+    set_visible(&opened, cx, "agent", false);
+    assert!(opened.bounds(cx, "dock-float-agent").is_none());
+    set_visible(&opened, cx, "agent", true);
+    assert_eq!(
+        opened.drawn(cx, "dock-float-agent"),
+        after,
+        "it opens again where it was left"
+    );
+    click(&opened, cx, "dock-dock-agent");
+    opened.settle(cx);
+    assert!(opened.bounds(cx, "dock-float-agent").is_none());
+    assert!(opened.bounds(cx, "dock-rail-right").is_some());
+    click(&opened, cx, "dock-close-agent");
+    opened.settle(cx);
+    assert_eq!(opened.card(cx), stock);
     cx.update(|cx| assert!(agent.dispose(cx)));
 }
 
@@ -2110,12 +2249,12 @@ fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut T
     );
     opened.settle(cx);
     let bottom = opened.drawn(cx, "dock-rail-bottom");
-    assert!(opened.bounds(cx, "dock-tab-bottom-chat").is_some());
+    assert!(opened.bounds(cx, "dock-title-chat").is_some());
     assert!(opened.bounds(cx, "dock-tab-right-chat").is_none());
     let body = opened.drawn(cx, "panel:chat");
     assert!(bottom.contains(&body.center()), "{bottom:?} {body:?}");
     assert!(
-        opened.bounds(cx, "dock-tab-right-notes").is_some(),
+        opened.bounds(cx, "dock-title-notes").is_some(),
         "the panel left behind stays on the right"
     );
     cx.update(|cx| {
@@ -2128,6 +2267,7 @@ fn a_dock_panel_moved_from_right_to_bottom_renders_in_the_bottom_rail(cx: &mut T
 fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppContext) {
     let opened = Opened::open(cx, |_| {});
     let (_, chat) = panel(cx, DockEdge::Right, "chat");
+    let (_, notes) = panel(cx, DockEdge::Right, "notes");
     opened.settle(cx);
     let rail = opened.drawn(cx, "dock-rail-right");
     let tab = opened.drawn(cx, "dock-tab-right-chat");
@@ -2141,13 +2281,17 @@ fn a_dock_tab_sits_as_far_from_the_rail_top_as_from_its_side(cx: &mut TestAppCon
         top >= gpui::px(4.),
         "the tab clears the rail's top edge: {top:?}"
     );
-    cx.update(|cx| assert!(chat.dispose(cx)));
+    cx.update(|cx| {
+        assert!(chat.dispose(cx));
+        assert!(notes.dispose(cx));
+    });
 }
 
 #[gpui::test]
 fn moving_the_last_panel_off_an_edge_leaves_no_blank_rail_and_a_removed_panel_stays_gone(
     cx: &mut TestAppContext,
 ) {
+    let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |_| {});
     opened.settle(cx);
     let stock = opened.card(cx);
@@ -2221,7 +2365,7 @@ fn moving_the_last_panel_off_an_edge_leaves_no_blank_rail_and_a_removed_panel_st
         },
     );
     opened.settle(cx);
-    assert!(opened.bounds(cx, "dock-tab-left-chat").is_some());
+    assert!(opened.bounds(cx, "dock-title-chat").is_some());
     cx.update(|cx| assert!(chat.dispose(cx)));
 }
 
@@ -2985,6 +3129,8 @@ fn a_background_tab_in_a_dock_viewport_shows_its_site_prompt_under_stock_chrome(
                 owner: "dock-test".into(),
                 view: view.into(),
                 starts_hidden: false,
+                own_header: false,
+                edge_handle: false,
             },
             cx,
         )

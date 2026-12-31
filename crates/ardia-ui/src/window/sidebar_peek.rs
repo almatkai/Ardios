@@ -163,7 +163,7 @@ impl BrowserWindowView {
         )
     }
 
-    fn app_in_front(&self) -> bool {
+    pub(super) fn app_in_front(&self) -> bool {
         crate::window::keeps_key_look() || self.host.app_active()
     }
 
@@ -458,6 +458,7 @@ impl BrowserWindowView {
         let native = SidebarEdgeWatch {
             hold: edge_watch_width(holding, dragging, hold_width, layout.frame.inset)
                 * crate::scale::current(),
+            top: 0.0,
             trailing: layout.trailing,
             while_pressed: holding || dragging,
         };

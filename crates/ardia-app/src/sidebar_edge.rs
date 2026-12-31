@@ -140,6 +140,13 @@ impl ScreenEdgeCrossing {
     }
 }
 
+pub fn rows_below(frame: Frame, top: f64) -> Frame {
+    Frame {
+        max_y: (frame.max_y - top.max(0.0)).max(frame.min_y),
+        ..frame
+    }
+}
+
 pub fn in_rows(y: f64, frame: Frame) -> bool {
     y >= frame.min_y && y < frame.max_y
 }
@@ -359,6 +366,20 @@ mod tests {
         assert!(!is_over(175.9, 300.0, at, false, None));
         let at_screen = placed(0.0, 3.0);
         assert!(!is_over(-1.0, 300.0, at_screen, false, None));
+    }
+
+    #[test]
+    fn a_watch_can_leave_out_the_rows_above_the_page() {
+        let whole = placed(200.0, 3.0);
+        let below = Placement {
+            frame: rows_below(whole.frame, 52.0),
+            trailing: true,
+            ..whole
+        };
+        assert!(is_over(1199.0, 747.0, below, false, None));
+        assert!(!is_over(1199.0, 749.0, below, false, None));
+        assert!(!is_over(1190.0, 300.0, below, false, None));
+        assert_eq!(rows_below(whole.frame, 5000.0).max_y, whole.frame.min_y);
     }
 
     #[test]

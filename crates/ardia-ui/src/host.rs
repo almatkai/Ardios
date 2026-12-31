@@ -1178,6 +1178,18 @@ pub trait UiHost: crate::primitives::favicon::SiteIcons + Send + Sync + 'static 
         let _ = (window, window_id, watch);
     }
 
+    fn watch_dock_edge(
+        &self,
+        window: &gpui::Window,
+        window_id: WindowId,
+        watch: Option<(
+            crate::sidebar::edge_peek::SidebarEdgeWatch,
+            crate::sidebar::edge_peek::SidebarEdgeSink,
+        )>,
+    ) {
+        let _ = (window, window_id, watch);
+    }
+
     fn cover_screen(&self, window: &gpui::Window) {
         let _ = window;
     }

@@ -2,6 +2,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::json;
 
+mod floating;
+
+pub use floating::{
+    FloatFrame, FloatingPanel, MAX_FLOAT_OFFSET, MIN_FLOAT_HEIGHT, MIN_FLOAT_WIDTH,
+};
+use floating::{floating_panels, remember_float};
+
 pub const MIN_DOCK_SIZE: u32 = 120;
 pub const MAX_DOCK_SIZE: u32 = 1600;
 pub const MAX_DOCK_PANELS: usize = 64;
@@ -287,6 +294,14 @@ impl DockRail {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DockOp {
+    Float {
+        panel: String,
+        frame: FloatFrame,
+    },
+    Dock {
+        edge: DockEdge,
+        panel: String,
+    },
     Open {
         edge: DockEdge,
     },
@@ -376,6 +391,12 @@ pub struct Docks {
         deserialize_with = "visibility_pairs"
     )]
     pub visibility: Vec<(String, bool)>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "floating_panels"
+    )]
+    pub floating: Vec<FloatingPanel>,
 }
 
 fn visibility_pairs<'de, D>(deserializer: D) -> Result<Vec<(String, bool)>, D::Error>
@@ -488,6 +509,7 @@ impl Docks {
     pub fn is_empty(&self) -> bool {
         self.removed.is_empty()
             && self.visibility.is_empty()
+            && self.floating.is_empty()
             && DockEdge::ALL
                 .iter()
                 .all(|edge| self.rail(*edge).is_default())
@@ -545,6 +567,23 @@ impl Docks {
     pub fn apply(&mut self, op: DockOp) -> bool {
         let before = self.clone();
         match op {
+            DockOp::Float { panel, frame } => {
+                if valid_panel_id(&panel) {
+                    self.restore(&panel);
+                    remember_float(
+                        &mut self.floating,
+                        FloatingPanel {
+                            panel,
+                            docked: false,
+                            frame,
+                        },
+                    );
+                }
+            }
+            DockOp::Dock { edge, panel } => {
+                let at = self.edge_of(&panel).unwrap_or(edge);
+                self.activate(at, panel);
+            }
             DockOp::Open { edge } => self.rail_mut(edge).collapsed = false,
             DockOp::Collapse { edge } => self.rail_mut(edge).collapsed = true,
             DockOp::Toggle { edge } => {
@@ -569,11 +608,13 @@ impl Docks {
                 for edge in DockEdge::ALL {
                     self.rail_mut(edge).unlist(&panel);
                 }
+                self.floating.retain(|float| float.panel != panel);
                 self.mark_removed(&panel);
             }
             DockOp::MovePanel { panel, edge, index } => {
                 if valid_panel_id(&panel) && self.has_room(edge, &panel) {
                     self.restore(&panel);
+                    self.settle_docked(&panel);
                     let was_active = self
                         .edge_of(&panel)
                         .is_some_and(|from| self.rail(from).active.as_deref() == Some(&panel));
@@ -596,7 +637,9 @@ impl Docks {
                     if self.visibility.last() != Some(&(panel.clone(), visible)) {
                         remember_visibility(&mut self.visibility, &panel, visible);
                     }
-                    if visible {
+                    if visible && self.is_floating(&panel) {
+                        self.restore(&panel);
+                    } else if visible {
                         let at = self.edge_of(&panel).unwrap_or(edge);
                         self.activate(at, panel);
                     }
@@ -609,6 +652,7 @@ impl Docks {
     fn activate(&mut self, edge: DockEdge, panel: String) {
         if valid_panel_id(&panel) && self.has_room(edge, &panel) {
             self.restore(&panel);
+            self.settle_docked(&panel);
             self.take_from_other_edges(edge, &panel);
             let rail = self.rail_mut(edge);
             if rail.list(&panel) {

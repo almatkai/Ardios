@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 pub(super) use super::card_change::{shown_page_ids_in, shown_pages_unchanged};
 
 use crate::scale::px;
+use crate::sidebar::edge_peek::EdgeSource;
 use crate::sidebar::motion_clock;
 use crate::window::place_at::PlaceAt;
 use ardia_state::model::{EffectiveLayout, SidebarSide};
@@ -178,6 +179,8 @@ pub struct BrowserWindowView {
     pub(crate) ui: ChromeUi,
     pub(crate) dock: Motion,
     pub(super) dock_slide: Option<super::dock_motion::DockSlide>,
+    dock_stage: crate::window::dock_stage::DockStage,
+    pub(super) dock_handle: crate::window::dock_handle::DockHandle,
     slide_frames: Option<crate::window::slide_frames::SlideFrames>,
     pub(crate) peek: Motion,
     pub(crate) menu_bar: crate::window::menu_bar_peek::MenuBarPeek,
@@ -424,6 +427,7 @@ impl BrowserWindowView {
         });
         let rename_focus = rename_input.focus_handle(cx);
         let sidebar_edge = crate::window::sidebar_peek::SidebarEdge::new(window, cx);
+        let dock_handle = crate::window::dock_handle::DockHandle::new(window, cx);
         let toast_focus = [cx.focus_handle(), cx.focus_handle()];
         let focus = cx.focus_handle().leaves_keys_to_pointer();
         let mut subscriptions = vec![
@@ -632,6 +636,8 @@ impl BrowserWindowView {
             ui: ChromeUi::default(),
             dock: Motion::rest(if shown { 1.0 } else { 0.0 }),
             dock_slide: None,
+            dock_stage: Default::default(),
+            dock_handle,
             slide_frames: None,
             peek: Motion::rest(0.0),
             menu_bar: Default::default(),
@@ -1922,6 +1928,7 @@ impl BrowserWindowView {
             Msg::Rename(target) => self.start_rename(target, window, cx),
             Msg::EdgeHover(hovered) => self.sidebar_edge_strip(hovered, window, cx),
             Msg::EdgeLeftOuterEdge => self.sidebar_edge_left_outer_edge(window, cx),
+            Msg::DockEdge(at) => self.dock_edge(EdgeSource::Strip, at, window, cx),
             Msg::PaneHover(pane) => {
                 if self.pane_hover != pane {
                     self.pane_hover = pane;
@@ -5642,11 +5649,41 @@ impl BrowserWindowView {
                 layout.frame.split_gap,
             ) * panel_motion.appear
         });
-        let mut dock_plans = if page_full {
-            Vec::new()
+        let float_area = crate::window::dock_floats::area(&layout);
+        let crate::window::dock_stage::Staged {
+            rails: mut dock_plans,
+            floats: dock_floats,
+            sliding: docks_sliding,
+            moving: docks_moving,
+        } = if page_full {
+            self.dock_stage.forget()
         } else {
-            crate::window::dock_rails::plan(&browser.docks, private)
+            self.dock_stage.step(
+                crate::window::dock_rails::plan(&browser.docks, private),
+                crate::window::dock_floats::plan(&browser.docks, private, float_area),
+                crate::chrome_slots::live_dock_handles(private),
+                self.reduce_motion(cx),
+                now,
+            )
         };
+        let docked = dock_plans
+            .iter()
+            .filter(|plan| !plan.vacant)
+            .filter_map(|plan| plan.handles.get(plan.active).copied());
+        let showing: Vec<u64> = docked
+            .chain(dock_floats.iter().map(|float| float.handle))
+            .collect();
+        let dock_handle = self.sync_dock_handle(
+            &layout,
+            crate::window::dock_handle::Offered {
+                docks: &browser.docks,
+                private,
+                allowed: stock_shown && !root_replaced && !page_full,
+                showing: &showing,
+            },
+            window,
+        );
+        let docks_moving = docks_moving || self.dock_handle.moving(now);
         if stock_shown && !dock_plans.is_empty() {
             crate::window::dock_rails::reserve(
                 &mut dock_plans,
@@ -5654,6 +5691,9 @@ impl BrowserWindowView {
                 &mut layout,
                 extension_room,
             );
+            if docks_sliding && !panel_motion.moving {
+                layout.held.rest_side_panel(extension_room);
+            }
         } else {
             layout.reserve_side_panel_room(extension_room);
         }
@@ -5670,7 +5710,7 @@ impl BrowserWindowView {
             &mut layout,
             active_id.as_ref(),
             now,
-            side_panel.is_some() && panel_motion.moving,
+            (side_panel.is_some() && panel_motion.moving) || (stock_shown && docks_sliding),
             window,
         );
         self.pager_tint(window, cx, now);
@@ -5777,6 +5817,7 @@ impl BrowserWindowView {
             || swipe_motion
             || overlay_motion
             || panel_motion.moving
+            || docks_moving
             || share_moving
             || toolbar_moving
         {
@@ -6627,6 +6668,18 @@ impl BrowserWindowView {
                     panel_motion.appear,
                 ))
             })
+            .children(dock_floats.iter().enumerate().map(|(index, float)| {
+                crate::window::dock_floats::window(
+                    float,
+                    index + 1 == dock_floats.len(),
+                    float_area,
+                    &self.host,
+                    &self.window_id,
+                    &p,
+                    layout.frame.radius,
+                )
+            }))
+            .children(dock_handle)
             .children(finds.iter().map(|(tab, rect, live)| {
                 self.find_bar_on(&chrome, tab, *rect, find_plate, *live, true)
             }))

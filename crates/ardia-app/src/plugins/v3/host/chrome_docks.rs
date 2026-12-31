@@ -105,10 +105,7 @@ fn apply(
         .window(window.as_str())
         .ok_or_else(|| format!("there's no window {window}"))?
         .docks;
-    let rail = docks.rail(docks.edge_of(panel).unwrap_or(info.edge));
-    let shown = docks.is_visible(panel, info.starts_hidden)
-        && !rail.collapsed
-        && rail.active.as_deref() == Some(panel);
+    let shown = docks.is_in_front(panel, info.edge, info.starts_hidden);
     let visible = match verb {
         Verb::Shown => return Ok(Value::Bool(shown)),
         Verb::Show => true,

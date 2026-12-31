@@ -52,6 +52,28 @@ over a config folder with the same id. The id must equal the folder name.
 `process`, `fs` and `net` take `true` or a list of what they use (shown under **What it gets**). The rest are
 `true`/`false`. `storage` and `theme` are always available. A plugin needs `main`, a dock or a slot.
 A dock with `"hidden": true` starts hidden: its rail stays away until the plugin shows it.
+Showing or hiding a left or right dock slides it; Reduce Motion places it at once. Every dock header
+can close its panel or open it as a floating window over the page, which the user drags, resizes and
+docks back. The place and size are saved per window, and `showDock`, `hideDock`, `toggleDock` and
+`dockShown` treat a floating panel the same as a docked one. A panel alone on its rail is named in
+plain text; two or more get tabs.
+
+A dock with `"header": false` brings its own header, so a lone or floating panel shows one row instead
+of two. Ardia draws nothing above the view: put `<NativeSlot name="dock.controls" class="w-auto h-auto shrink-0" />`
+at the end of the view's own header row and it holds the 28 pt float and close buttons (with 14 pt
+glyphs, 4 pt apart), or takes no room while the panel shares its rail and the tabs above it have
+those buttons. A view that leaves the slot out, is loading or has failed gets the same buttons over
+its top right corner, so make the row 44 pt high to line up with them. A floating panel moves by the
+top 44 pt of its view, except where a press lands on a `TextInput` or an element with `onClick` or
+`onMouseDown`. The key doesn't change what the user approved. An older Ardia ignores it, draws its
+usual header above the view and leaves the slot empty.
+
+A right dock with `"edgeHandle": true` can be opened from the right edge of the window. While its panel
+isn't shown, moving the pointer to that edge, beside the page, shows a thin line at the pointer's height,
+and a click on it opens the panel the way it was last shown, as a side panel or a floating window. The
+line fades when the pointer leaves. It doesn't show in a full-screen page, while the page holds the
+pointer, or while the sidebar is on the right. The key doesn't change what the user approved, and an
+older Ardia ignores it.
 
 ## Plugin settings and grants
 
@@ -129,7 +151,7 @@ a lost file never undoes your Off.
 | `ardia/cdp` | `attach(tabId)`, `send`, `detach`; events `event`, `detached`. |
 | `ardia/theme` | `current`, `isDark`; event `changed`. |
 | `ardia/shortcuts` | `register(command, keys, { when })`, `unregister`; event `fired`. Chords must start with Cmd, Ctrl, Alt or a function key. |
-| `ardia/chrome` | `slots`, `registerSlot`, `registerDock` (`hidden?: boolean`), `unregister`, `showDock` / `hideDock` / `toggleDock` / `dockShown(id, { windowId? })` for its own dock panels (each resolves to whether the panel is in front: shown, selected on its rail and not collapsed; `toggleDock` brings a panel that isn't in front forward and hides one that is; per window, the focused one by default; hiding one panel leaves the others on that edge), `commands`, `notify`; event `command`. |
+| `ardia/chrome` | `slots`, `registerSlot`, `registerDock` (`hidden?: boolean`, `header?: boolean`, `edgeHandle?: boolean`), `unregister`, `showDock` / `hideDock` / `toggleDock` / `dockShown(id, { windowId? })` for its own dock panels (each resolves to whether the panel is in front: shown, selected on its rail and not collapsed; `toggleDock` brings a panel that isn't in front forward and hides one that is; per window, the focused one by default; hiding one panel leaves the others on that edge), `commands`, `notify`; event `command`. |
 
 ## Document files
 
