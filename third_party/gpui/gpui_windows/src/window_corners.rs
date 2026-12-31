@@ -181,7 +181,7 @@ mod tests {
             for y in 0..HEIGHT {
                 let row = (mapped.pData as *const u8).add(y * mapped.RowPitch as usize);
                 let row = slice::from_raw_parts(row, WIDTH * 4);
-                for pixel in row.chunks_exact(4) {
+                for pixel in row.as_chunks::<4>().0 {
                     assert_eq!([pixel[3]; 3], [pixel[0], pixel[1], pixel[2]]);
                     alphas.push(pixel[3]);
                 }
