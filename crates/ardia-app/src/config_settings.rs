@@ -50,6 +50,7 @@ pub const DESCRIBED: &[(&str, &str)] = &[
     ("tabSwitcherProfiles", "must be current or all"),
     ("tabSwitcherView", "must be thumbnails, compactList or none"),
     ("undoReopensClosedTab", "must be true or false"),
+    ("pageScreenshots", "must be true or false"),
     ("warnBeforeMovingTabsToProfile", "must be true or false"),
     ("shareTabsAcrossWindows", "must be true or false"),
     ("tabReorderHaptics", "must be true or false"),

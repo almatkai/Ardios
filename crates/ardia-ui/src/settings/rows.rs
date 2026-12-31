@@ -1234,6 +1234,10 @@ pub const ROWS: &[Row] = &[
     row("shortcuts.undoReopensClosedTab", Shortcuts, "Keyboard", "⌘Z undoes closing and moving tabs", Toggle("undoReopensClosedTab"))
         .says("Outside text fields, ⌘Z also undoes moving, pinning and filing tabs, and ⇧⌘Z redoes. In a text field, ⌘Z still undoes typing.")
         .keys("undo undo close tab reopen restore tab arc cmd z"),
+    row("shortcuts.pageScreenshots", Shortcuts, "Keyboard", "Ardia's own screenshots", Toggle("pageScreenshots"))
+        .says("⇧⌘1 and ⇧⌘2 capture the page. Turn this off to leave those keys to another app, like CleanShot.")
+        .keys("screenshot screenshots capture page cleanshot shottr snip screen grab camera copy screenshot conflict")
+        .when(When::MacOnly, ""),
     row("shortcuts.extensionShortcuts", Shortcuts, "Keyboard", "Extension commands", Button("Edit…", Act::Url("chrome://extensions/shortcuts")))
         .says("Shortcuts that extensions add.")
         .keys("hotkeys extension shortcuts"),
