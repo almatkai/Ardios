@@ -1,5 +1,5 @@
-import type { ViewContext } from "ardia/ui";
-import { Icon, Markdown, Modal, ScrollView } from "ardia/widgets";
+import type { Child, ViewContext } from "ardia/ui";
+import { Icon, Markdown, Modal, NativeSlot, ScrollView } from "ardia/widgets";
 import { active, activeChanged } from "ardia/tabs";
 import { agent, maker, startRuntime } from "./runtime.ts";
 import type { Summary } from "./agent/conversations.ts";
@@ -60,26 +60,35 @@ function Status(props: { beat: boolean }) {
   );
 }
 
+function Bar(props: { children: Child }) {
+  return (
+    <div class="flex flex-row items-center p-2 shrink-0">
+      <div class="flex flex-row items-center gap-1 flex-1 min-w-0">{props.children}</div>
+      <NativeSlot name="dock.controls" class="w-auto h-auto shrink-0" />
+    </div>
+  );
+}
+
 function Header(props: { page: Page; menu: boolean; setMenu: (open: boolean) => void; go: (page: Page) => void; fresh: () => void }) {
   const { page, go } = props;
   if (page !== "chat") {
     return (
-      <div class="flex flex-row items-center gap-1 px-2 py-2 shrink-0">
+      <Bar>
         <IconButton icon="chevron.left" onClick={() => go("chat")} />
         <div class="flex-1 min-w-0 text-sm font-semibold truncate">{TITLES[page]}</div>
-      </div>
+      </Bar>
     );
   }
   return (
-    <div class="flex flex-col px-2 py-2 gap-1 shrink-0">
-      <div class="flex flex-row items-center gap-1">
+    <div class="flex flex-col shrink-0">
+      <Bar>
         <div class="flex-1 min-w-0 pl-2 text-sm font-semibold truncate">{agent.view.title || "New chat"}</div>
         <IconButton icon="clock.arrow.circlepath" onClick={() => go("conversations")} />
         <IconButton icon="plus" off={agent.view.busy} onClick={() => props.fresh()} />
         <IconButton icon="ellipsis" on={props.menu} onClick={() => props.setMenu(!props.menu)} />
-      </div>
+      </Bar>
       {props.menu ? (
-        <div class="flex flex-col p-1 rounded-xl bg-elevated border border-border">
+        <div class="flex flex-col mx-2 mb-1 p-1 rounded-xl bg-elevated border border-border">
           {MENU.map((item) => (
             <div key={item.page} class="flex flex-row items-center gap-2 px-2 py-2 rounded-lg cursor-pointer hover:bg-surface-hover" onClick={() => go(item.page)}>
               <Icon name={item.icon} size={13} color="muted" />

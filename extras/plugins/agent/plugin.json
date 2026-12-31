@@ -41,7 +41,8 @@
         "title": "Agent",
         "edge": "right",
         "view": "src/panel.tsx",
-        "hidden": true
+        "hidden": true,
+        "header": false
       }
     ],
     "slots": [
