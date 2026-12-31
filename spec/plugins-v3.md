@@ -346,6 +346,8 @@ sidebar drops. OS menus and system gestures remain under platform control.
 - Standard native widgets in `ardia/widgets`: `TextInput`, `LiquidGlass`, `VirtualList`, `Markdown`,
   `TabViewport`, `NativeSlot`, `DockArea`, `WebView`, `Canvas`, `Favicon`, `Modal`, `Animated`,
   `PinnedTile`, `TabRow`, `StripTab`, `PinnedFolder`, `TabGroup`, and `TabHoverCard`.
+- Text in a toolbar slot takes the toolbar's own ink, light or dark with the site's colour. Give an
+  `Icon` there `color="current"` to match the text around it.
 - `PinnedTile`, `TabRow`, and `StripTab` draw a tab exactly as the sidebar's pinned grid, the
   vertical tab list, and the horizontal tab strip do, from plain data instead of a live tab id, so
   a plugin can show tabs that are closed, archived, saved, remote, or made up. They take the

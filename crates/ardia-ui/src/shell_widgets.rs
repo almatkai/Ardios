@@ -768,17 +768,18 @@ fn named_icon(name: &str) -> Option<Icon> {
     NAMES.get(name).copied()
 }
 
-impl NativeWidget for IconWidget {
-    fn props_type(&self) -> &str {
-        "{ name: string; size?: number; color?: string }"
-    }
+#[derive(IntoElement)]
+struct NamedIcon {
+    name: String,
+    side: f32,
+    ink: Option<Hsla>,
+}
 
-    fn render(&self, cx: WidgetContext<'_>, _: &mut Window, _: &mut App) -> AnyElement {
-        let name = cx.prop_str("name").unwrap_or_default().trim();
-        let side = finite(cx.prop_f64("size"), 8.0, 64.0, 14.0);
-        let ink =
-            color_field(cx.props, "color", cx.palette).unwrap_or_else(|| color(&cx, "foreground"));
-        let glyph = if let Some(variant) = named_icon(name) {
+impl RenderOnce for NamedIcon {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        let NamedIcon { name, side, ink } = self;
+        let ink = ink.unwrap_or_else(|| window.text_style().color);
+        if let Some(variant) = named_icon(&name) {
             icon(variant, side, ink)
         } else if !name.is_empty()
             && name.len() <= 128
@@ -786,10 +787,24 @@ impl NativeWidget for IconWidget {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
         {
-            symbol_icon(name.to_owned(), Icon::QuestionCircle, side, ink)
+            symbol_icon(name, Icon::QuestionCircle, side, ink)
         } else {
             icon(Icon::QuestionCircle, side, ink)
-        };
+        }
+    }
+}
+
+impl NativeWidget for IconWidget {
+    fn props_type(&self) -> &str {
+        "{ name: string; size?: number; color?: string }"
+    }
+
+    fn render(&self, cx: WidgetContext<'_>, _: &mut Window, _: &mut App) -> AnyElement {
+        let name = cx.prop_str("name").unwrap_or_default().trim().to_owned();
+        let side = finite(cx.prop_f64("size"), 8.0, 64.0, 14.0);
+        let ink = (cx.prop_str("color") != Some("current")).then(|| {
+            color_field(cx.props, "color", cx.palette).unwrap_or_else(|| color(&cx, "foreground"))
+        });
         styled(
             div()
                 .debug_selector(|| "shell-icon".to_owned())
@@ -798,7 +813,7 @@ impl NativeWidget for IconWidget {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .child(glyph),
+                .child(NamedIcon { name, side, ink }),
             cx.style,
         )
         .into_any_element()

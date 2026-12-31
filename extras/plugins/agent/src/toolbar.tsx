@@ -12,7 +12,7 @@ export default function AgentButton(_props: {}, _cx: ViewContext<{}>) {
         toggleDock(PANEL).catch(() => {});
       }}
     >
-      <Icon name="sparkles" size={13} color="accent" />
+      <Icon name="sparkles" size={13} color="current" />
       <div class="text-xs font-medium whitespace-nowrap">Ask AI</div>
     </div>
   );

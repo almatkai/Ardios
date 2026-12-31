@@ -1,11 +1,14 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::common::{Opened, primary_keys};
+use ardia_shell::{MemorySource, MountSpec, RuntimeConfig, ShellRuntime, ShellView};
 use ardia_state::windows::WindowKind;
 use ardia_state::{Action, model::TabLayout, settings::SettingsPatch};
 use ardia_ui::chrome_slots::{self, Composition, Contribution, SlotId};
+use ardia_ui::shell_widgets::ardia_widgets;
 use gpui::{TestAppContext, div, prelude::*};
 
 fn open(cx: &mut TestAppContext) -> Opened {
@@ -513,6 +516,69 @@ fn plugin_controls_take_the_ink_of_the_toolbar_they_sit_on(cx: &mut TestAppConte
             assert!(handle.dispose(cx));
         }
     });
+}
+
+#[gpui::test]
+fn a_plugins_icon_can_follow_the_ink_of_the_text_around_it(cx: &mut TestAppContext) {
+    const LIMIT: Duration = Duration::from_secs(20);
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    let source = MemorySource::new();
+    source.insert(
+        "spark.tsx",
+        r#"import { Icon } from "ardia/widgets";
+export default () => <Icon name="sparkles" size={13} color="current" />;"#,
+    );
+    let runtime =
+        ShellRuntime::spawn(RuntimeConfig::memory(source).widgets(Arc::new(ardia_widgets())))
+            .expect("the shell runtime starts");
+    let shell = cx.update(|cx| {
+        cx.new(|cx| ShellView::manual(runtime.clone(), MountSpec::new("spark.tsx"), cx))
+    });
+    let ink = Rc::new(Cell::new(gpui::red()));
+    let handle = cx.update(|cx| {
+        let (shell, ink) = (shell.clone(), Rc::clone(&ink));
+        chrome_slots::register(
+            Contribution::new(
+                "tools",
+                SlotId::ToolbarTrailing,
+                Composition::Append,
+                move |_, _| {
+                    div()
+                        .size(gpui::px(24.))
+                        .text_color(ink.get())
+                        .child(shell.clone())
+                        .into_any_element()
+                },
+            ),
+            cx,
+        )
+    });
+    let drawn_in = |cx: &mut TestAppContext| {
+        browser.settle(cx);
+        let icon = browser.bounds(cx, "shell-icon")?;
+        browser.visual(cx).update(|window, _| {
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .monochrome_sprites
+                .iter()
+                .find(|sprite| icon.scale(scale).contains(&sprite.bounds.center()))
+                .map(|sprite| sprite.color)
+        })
+    };
+    let deadline = Instant::now() + LIMIT;
+    while drawn_in(cx).is_none() {
+        assert!(Instant::now() < deadline, "the icon never got there");
+        cx.update(|cx| shell.update(cx, |view, cx| view.flush(LIMIT, cx)));
+    }
+    assert_eq!(drawn_in(cx), Some(gpui::red()));
+    ink.set(gpui::green());
+    browser.settle(cx);
+    browser.visual(cx).update(|window, _| window.refresh());
+    assert_eq!(drawn_in(cx), Some(gpui::green()));
+    cx.update(|cx| assert!(handle.dispose(cx)));
+    assert!(runtime.shutdown(LIMIT));
 }
 
 #[gpui::test]
