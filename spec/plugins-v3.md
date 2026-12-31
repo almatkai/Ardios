@@ -260,7 +260,7 @@ contribution, muting the slot or entering Safe Mode restores the underlying view
 | `sidebar.tabRow`, `sidebar.groupRow` | Tab ID or group ID | Tab row or group header. Replacing a header preserves its member tabs. |
 | `tabStrip.root`, `tabStrip.leading`, `tabStrip.trailing` | — | Horizontal strip or one button-sized area at either end. System caption controls remain separate. |
 | `tabStrip.tab` | Tab ID | Tab face, including pinned tabs and split members. |
-| `toolbar.root`, `toolbar.leading`, `toolbar.omnibox`, `toolbar.trailing`, `toolbar.extensions` | Tab ID when present | Toolbar, navigation, displayed address, trailing actions or extensions. Trailing controls use the nonsplit toolbar and scroll horizontally when space is limited. |
+| `toolbar.root`, `toolbar.leading`, `toolbar.omnibox`, `toolbar.trailing`, `toolbar.extensions` | Tab ID when present | Toolbar, navigation, displayed address, trailing actions or extensions. Trailing controls use the nonsplit toolbar, take the width they need while the address keeps its minimum, and scroll horizontally when space is limited. |
 | `omnibox.popup`, `omnibox.input` | — | Command panel and editable field. Native focus and keyboard handling stay with Ardia. |
 | `omnibox.resultRow` | Zero-based decimal position | One suggestion row. The key carries no search text. |
 | `content.root`, `content.overlay` | Tab ID | Individual pane or whole page overlay for the active tab. |

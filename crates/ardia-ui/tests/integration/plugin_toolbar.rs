@@ -409,6 +409,56 @@ fn crowded_trailing_actions_scroll_without_swiping_tabs_or_covering_leading_cont
 }
 
 #[gpui::test]
+fn a_labelled_trailing_control_is_never_cut_off(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    browser.settle(cx);
+    let original = browser.drawn(cx, "url-field");
+    let labelled = cx.update(|cx| {
+        chrome_slots::register(
+            Contribution::new(
+                "tools",
+                SlotId::ToolbarTrailing,
+                Composition::Append,
+                |_, _| {
+                    div()
+                        .debug_selector(|| "labelled".to_owned())
+                        .w(gpui::px(76.))
+                        .h(gpui::px(24.))
+                        .flex_none()
+                        .into_any_element()
+                },
+            ),
+            cx,
+        )
+    });
+    for width in [1280., 500.] {
+        cx.simulate_window_resize(
+            browser.handle.into(),
+            gpui::size(gpui::px(width), gpui::px(600.)),
+        );
+        for layout in [TabLayout::Top, TabLayout::Sidebar] {
+            for compact in [true, false] {
+                set_toolbar(&browser, cx, layout, compact);
+                browser.settle(cx);
+                let scroll = browser.drawn(cx, "plugin-toolbar-scroll");
+                let button = browser.drawn(cx, "labelled");
+                let field = browser.drawn(cx, "url-field");
+                assert!(
+                    scroll.left() <= button.left() && button.right() <= scroll.right(),
+                    "{width} {layout:?} {compact}: {button:?} {scroll:?}"
+                );
+                assert!(field.right() <= scroll.left(), "{field:?} {scroll:?}");
+            }
+        }
+    }
+    assert!(cx.update(|cx| labelled.dispose(cx)));
+    let browser = open(cx);
+    browser.settle(cx);
+    assert_eq!(browser.drawn(cx, "url-field"), original);
+}
+
+#[gpui::test]
 fn a_closing_panel_draws_plugin_results_without_accepting_clicks(cx: &mut TestAppContext) {
     use ardia_ui::sidebar::motion_clock;
     let browser = open(cx);

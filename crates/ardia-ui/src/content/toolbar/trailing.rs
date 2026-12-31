@@ -14,6 +14,26 @@ use ardia_state::windows::Popover;
 use ardia_theme::layout::toolbar;
 use gpui::{AnyElement, MouseButton, div, prelude::*};
 
+crate::window::forget::window_state! {
+    static CONTROLS_WIDTH: std::collections::HashMap<String, f32>;
+}
+
+fn controls_width(window: &str) -> f32 {
+    CONTROLS_WIDTH.with_borrow(|widths| widths.get(window).copied().unwrap_or_default())
+}
+
+fn measure_controls(window: &str, width: f32) -> bool {
+    CONTROLS_WIDTH.with_borrow_mut(|widths| {
+        let changed = widths
+            .get(window)
+            .is_none_or(|known| (known - width).abs() > 0.5);
+        if changed {
+            widths.insert(window.to_owned(), width);
+        }
+        changed
+    })
+}
+
 pub(super) fn slot_needed(slot: SlotId, window: &str, key: Option<&str>) -> bool {
     chrome_slots::shown_for(slot, window, key)
         || chrome_slots::inspection::inspecting(slot)
@@ -64,6 +84,9 @@ impl ToolbarPlan {
                 extra = 1;
             }
             self.reserve_trailing(row, c.layout.frame.radius, minimum, leading, extra);
+            if extra > 0 {
+                self.widen_trailing(controls_width(window), minimum + leading);
+            }
         }
         if leading > 0. && self.field_width < minimum + leading {
             let end = self.field_left + self.field_width;
@@ -72,6 +95,14 @@ impl ToolbarPlan {
             }
         }
         self.reserve_leading(leading, minimum);
+    }
+
+    fn widen_trailing(&mut self, wanted: f32, minimum: f32) {
+        let spare = (self.field_width - minimum).max(0.);
+        let wider = (wanted - self.trailing.items_width).clamp(0., spare);
+        self.trailing.items_width += wider;
+        self.trailing.field_right += wider;
+        self.field_width -= wider;
     }
 
     fn reserve_trailing(
@@ -182,7 +213,15 @@ pub(super) fn trailing(
             .top(top)
             .into_any_element();
     }
+    let owner = window.to_owned();
     div()
+        .on_children_prepainted(move |children, window, _| {
+            if let Some(controls) = children.first()
+                && measure_controls(&owner, crate::scale::points(controls.size.width))
+            {
+                window.on_next_frame(|window, _| window.refresh());
+            }
+        })
         .id("plugin-toolbar-scroll")
         .map(window_menu::guard)
         .debug_selector(|| "plugin-toolbar-scroll".into())
