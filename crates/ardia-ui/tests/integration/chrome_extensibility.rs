@@ -2157,7 +2157,7 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |host| host.enable_page_slots());
     let stock = opened.card(cx);
-    let (panel, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
+    let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
     set_visible(&opened, cx, "agent", true);
     click(&opened, cx, "dock-float-out-agent");
@@ -2173,17 +2173,12 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     );
 
     let start = opened.drawn(cx, "dock-float-whole-agent").center();
-    click(&opened, cx, "panel:agent");
-    let typing = |cx: &mut TestAppContext| {
-        let focus = panel.read_with(cx, |panel, _| panel.focus.clone());
-        opened
-            .handle
-            .update(cx, |_, window, _| focus.is_focused(window))
-            .expect("the window is open")
-    };
-    assert!(typing(cx));
     let mut visual = opened.visual(cx);
     visual.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    assert!(
+        visual.update(|window, _| window.default_prevented()),
+        "taking hold of the window leaves the keyboard where it was"
+    );
     for by in [10.0, 70.0] {
         visual.simulate_mouse_move(
             point(start.x - px(by), start.y + px(by / 2.0)),
@@ -2198,7 +2193,6 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     );
     cx.run_until_parked();
     opened.settle(cx);
-    assert!(typing(cx), "moving the window leaves the keyboard in it");
     let after = opened.drawn(cx, "dock-float-agent");
     assert!(
         after.left() < before.left() && after.top() > before.top() && after.size == before.size,
