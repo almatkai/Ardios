@@ -54,7 +54,7 @@
     "commands": [
       {
         "id": "agent.toggle",
-        "title": "Agent: Show or Hide"
+        "title": "Ask AI: Show or Hide the Agent"
       },
       {
         "id": "agent.stop",

@@ -15,9 +15,9 @@ turn the plugin on.
 
 ## Opening it
 
-The Agent starts hidden. Open it with the toolbar button, **⌘⌥A**, or **Agent: Show or Hide** in the
-command bar. Hiding it hides only its panel; a chat in flight keeps going, and **Agent: Stop** ends
-it.
+The Agent starts hidden. Open it with the **Ask AI** toolbar button, its shortcut, or by typing `ai` in the
+command bar and picking **Ask AI: Show or Hide the Agent**. Hiding it hides only its panel; a chat in
+flight keeps going, and **Agent: Stop** ends it.
 
 The clock at the top lists every chat (newest first, up to 50; open one to carry on where you left
 off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers** and **Made Things**
@@ -164,7 +164,7 @@ Agent only writes and deletes inside those two folders, and only deletes files i
 
 | Command | Shortcut | What it does |
 | --- | --- | --- |
-| Agent: Show or Hide | ⌘⌥A | Shows or hides the panel |
+| Ask AI: Show or Hide the Agent | ⌘⌥A | Shows or hides the panel |
 | Agent: Stop | | Stops the chat turn or request in flight, and answers **Don't Allow** to a waiting card |
 
 ## Trying it without spending anything
