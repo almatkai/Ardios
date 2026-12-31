@@ -905,6 +905,7 @@
   "pageFrameZeroWhenTabsHidden": false,
   "dragWindowFromAnySite": false,
   "slidingTabHighlight": false,
+  "pageScreenshots": true,
   "pageScrollBars": "system",
   "peekButtons": "top",
   "peekLinksToOtherSites": false,
