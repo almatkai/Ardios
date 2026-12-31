@@ -11,9 +11,7 @@ export type MakeRequest = {
   target: Target;
   description: string;
   tab: TabContext;
-  previous: Bundle | null;
   boost: BoostContext;
-  pluginId: string | null;
 };
 
 export const PROTOCOL = [
@@ -121,7 +119,7 @@ export function userPrompt(request: MakeRequest): string {
   if (request.target === "boost" && request.boost) {
     parts.push(`Make a Boost for ${request.boost.site}.`);
     if (request.tab) parts.push(`The user is on ${oneLine(request.tab.url)}${request.tab.title ? ` (${oneLine(request.tab.title)})` : ""}.`);
-    if (!request.previous && (request.boost.css.trim() || request.boost.js.trim())) {
+    if ((request.boost.css.trim() || request.boost.js.trim())) {
       parts.push("The site already has this Boost:");
       if (request.boost.css.trim()) parts.push(`boost.css:\n${block("css", request.boost.css)}`);
       if (request.boost.js.trim()) parts.push(`boost.js:\n${block("js", request.boost.js)}`);
@@ -131,17 +129,21 @@ export function userPrompt(request: MakeRequest): string {
     if (request.tab) {
       parts.push(`For context, the user is looking at ${oneLine(request.tab.url)}${request.tab.title ? ` (${oneLine(request.tab.title)})` : ""}.`);
     }
-    if (request.target === "plugin" && request.pluginId) parts.push(`Keep the plugin id ${request.pluginId}.`);
   }
-  if (request.previous) {
-    parts.push("Here is the current version you made:");
-    parts.push(block("json", JSON.stringify({ name: request.previous.name, summary: request.previous.summary, files: request.previous.files }, null, 1)));
-    parts.push(`Change it as the user asks and return the whole bundle with every file, changed or not:\n${description}`);
-  } else {
-    parts.push(`What the user wants:\n${description}`);
-  }
+  parts.push(`What the user wants:\n${description}`);
   parts.push("Remember: answer with one ```json block holding {name, summary, files} and nothing else.");
   return parts.join("\n\n");
+}
+
+export function changePrompt(about: { bundle: Bundle; target: Target; site: string | null; pluginId: string | null }, request: string): string {
+  const { bundle, target, site, pluginId } = about;
+  const keep = pluginId ? ` Keep the plugin id ${pluginId}.` : "";
+  return [
+    `This is about the ${TARGETS[target].noun} “${oneLine(bundle.name)}”${site ? ` for ${site}` : ""}. Its current version:`,
+    block("json", JSON.stringify({ target, name: bundle.name, summary: bundle.summary, files: bundle.files }, null, 1)),
+    `The owner says:\n${clean(request)}`,
+    `If that asks for a change, say in a sentence or two what you changed, then end with one \`\`\`json block holding the whole bundle in the same shape, with every file, changed or not.${keep} If it's a question, or you need to know more first, answer in plain words with no bundle.`,
+  ].join("\n\n");
 }
 
 export function combinedPrompt(system: string, user: string): string {

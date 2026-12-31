@@ -25,7 +25,7 @@ async function withMock(target: "extension" | "boost" | "plugin" = "extension") 
   return { ...rig, maker };
 }
 
-test("an extension is made, shown with its permissions, installed only on Install, refined and removed", async () => {
+test("an extension is made, shown with its permissions, installed only on Install and removed", async () => {
   const { maker, fs, engine } = await withMock("extension");
   await maker.make("a button that copies the title", false);
   const result = maker.view.result;
@@ -46,10 +46,6 @@ test("an extension is made, shown with its permissions, installed only on Instal
   const entry = maker.view.history[0];
   assert.equal(entry.installed, true);
   assert.match(entry.extensionId ?? "", /^[a-p]{32}$/);
-
-  await maker.refine("make it blue");
-  assert.equal(maker.view.result?.entryId, entry.id);
-  assert.deepEqual(maker.view.result?.changes.map((change) => change.kind), ["same", "same"]);
 
   await maker.openFolder();
   await maker.removeEntry(entry.id);

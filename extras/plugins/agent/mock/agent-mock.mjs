@@ -11,6 +11,11 @@ if (argv.includes("--version")) {
   process.exit(0);
 }
 
+if (argv[0] === "auth") {
+  process.stdout.write(JSON.stringify(scenario.auth ?? { loggedIn: true }));
+  process.exit(0);
+}
+
 const runs = existsSync(runsPath) ? JSON.parse(readFileSync(runsPath, "utf8")) : [];
 runs.push(argv);
 writeFileSync(runsPath, JSON.stringify(runs));

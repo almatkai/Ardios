@@ -49,6 +49,15 @@ const MAKING = [
   PROTOCOL.replace("Answer with exactly one JSON object inside a single ```json fenced block, and nothing else.", "The bundle is one JSON object inside a single ```json fenced block."),
 ];
 
+export const RECAP_CHARS = 16_000;
+
+export function recap(turns: readonly { role: "you" | "agent"; text: string }[]): string {
+  const said = turns.filter((turn) => turn.text.trim()).map((turn) => `${turn.role === "you" ? "Owner" : "You"}: ${turn.text.trim()}`).join("\n\n");
+  if (!said) return "";
+  const kept = said.length > RECAP_CHARS ? `…${said.slice(-RECAP_CHARS)}` : said;
+  return `The chat so far, from a session you no longer have:\n\n${kept}\n\nThe owner's new message:`;
+}
+
 export function agentPrompt(canBrowse: boolean): string {
   return [...(canBrowse ? BROWSING : ANSWERING), "", ...MAKING, "", "Reply in the language the owner writes in. Keep answers short."].join("\n");
 }

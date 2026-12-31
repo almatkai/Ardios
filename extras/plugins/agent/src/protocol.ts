@@ -140,6 +140,12 @@ export function madeBundle(answer: string): (Bundle & { target: MadeTarget }) | 
   }
 }
 
+export function changedBundle(answer: string, target: MadeTarget): (Bundle & { target: MadeTarget }) | null {
+  if (!/"files"\s*:/.test(answer)) return null;
+  const bundle = parseBundle(answer);
+  return { ...bundle, target: bundle.target ?? target };
+}
+
 export function withoutBundle(answer: string): string {
   const fence = /(?:^|\n)[ \t]*```[ \t]*(?:json|jsonc)?[ \t]*\r?\n[\s\S]*?\r?\n[ \t]*```[ \t]*(?=\r?\n|$)/g;
   return answer.replace(fence, "").trim();

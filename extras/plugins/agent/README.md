@@ -32,6 +32,20 @@ own model names, Codex and OpenCode are asked for theirs (`codex debug models`, 
 and an API key's list comes from the provider. Any other name can be typed. A custom command picks its
 model in the command itself.
 
+## Several Claude accounts
+
+Claude Code keeps each account's sign-in in its own config folder. Under **Providers**, add **Claude Code**
+once for each account and give it a **Config folder**, like `~/.claude-work`; empty is the usual
+`~/.claude`. Folders on this computer that already hold a Claude account are offered as buttons. The Agent
+starts that provider's Claude Code with `CLAUDE_CONFIG_DIR` set to the folder's full path (Claude Code
+ties the sign-in to the exact path, so `~` is written out and a slash at the end is dropped). To sign in to a
+new account, run `CLAUDE_CONFIG_DIR=<folder> claude` once in Terminal. **Check** shows who is signed in,
+from `claude auth status`.
+
+When an account reaches its limit, the panel says so. Pick another account in the message box and press
+**Try Again**. A Claude session belongs to one account, so the other one starts a fresh session and gets
+the chat's text (up to 16,000 characters) with your message.
+
 ## Watching it work
 
 While a turn runs, a line under it says what is happening (Thinking, Writing, Making the files,
@@ -86,7 +100,8 @@ Private windows stay out of reach: the Agent can't see a private tab or act in i
 ### Other providers
 
 Codex, Gemini CLI, OpenCode, a custom command and the API keys answer and make things, but can't act
-in the browser or remember the chat yet. They see the active tab's address and title, not its text.
+in the browser or remember the chat yet. They see the active tab's address and title, not its text. A made thing's
+files are sent with every request from its card.
 
 ## Providers
 
@@ -142,6 +157,11 @@ Agent treats the answer as untrusted. It reads the first fenced bundle (or the f
   for is listed before you press **Save**.
 - A Boost is `boost.css` and `boost.js` only, each under 256 KB.
 
+**Ask for a change…** on a made thing's card is part of the chat: your message, the answer and any problem
+show up there like any other turn. The Agent sends the current files along, so any provider can change
+something another one made. If the answer has new files, the card moves under it with the new version, and
+installing it updates the same extension, Boost or plugin. A question gets a plain answer and the card stays.
+
 Agent never runs the code it gets. Extensions load unpacked through Ardia's engine
 (`ac_extensions_install` with the folder's absolute path), plugins stay off until you turn them on
 in Settings › Plugins, and a Boost's JavaScript stays off until you turn on **Run JavaScript**.
@@ -159,7 +179,9 @@ When the bundle is a Boost, it's for the site the Agent was on when it finished.
 | Claude Code's working folder | `work/` in the Agent's plugin storage |
 | API keys | The system keychain |
 
-Agent only writes and deletes inside those two folders, and only deletes files it wrote.
+Agent only writes and deletes inside those two folders, and only deletes files it wrote. When you add or
+edit Claude Code it also lists the `.claude…` folders in your home folder and checks which hold a
+`.claude.json`; it never opens what's inside.
 
 ## Commands
 

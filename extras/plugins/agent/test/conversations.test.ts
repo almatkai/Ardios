@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { Conversations, CONVERSATIONS_KEY, MAX_CONVERSATIONS } from "../src/agent/conversations.ts";
 import type { Summary } from "../src/agent/conversations.ts";
-import { Agent } from "../src/agent/agent.ts";
+import { Agent, FRESH_SESSION } from "../src/agent/agent.ts";
 import type { Turn } from "../src/agent/agent.ts";
 import { memoryFiles, memoryKv } from "./fakes.ts";
 import { agentWorld } from "./agent-world.ts";
@@ -116,7 +116,7 @@ test("a resume that fails because the session is gone starts a new session and s
   assert.ok(fresh && fresh !== id);
   const last = world.agent.view.turns.at(-1)!;
   assert.equal(last.text, "fresh");
-  assert.equal(last.note, "The earlier chat couldn't be resumed, so this is a fresh session.");
+  assert.equal(last.note, FRESH_SESSION);
   assert.equal(world.agent.view.problem, null);
   assert.equal(world.agent.view.conversation, id);
   assert.equal(world.agent.view.conversations[0]!.session, fresh);

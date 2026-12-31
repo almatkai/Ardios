@@ -1,5 +1,6 @@
 import { byteLength } from "./bytes.ts";
 import { combinedPrompt } from "./prompts.ts";
+import { joinPath, trimSlash } from "./targets.ts";
 import { parseUrl } from "./url.ts";
 
 export type CliKind = "claude" | "codex" | "gemini" | "opencode" | "custom-cli";
@@ -13,6 +14,7 @@ export type Provider = {
   model: string;
   baseUrl: string;
   command: string[];
+  configDir?: string;
 };
 
 export type KindInfo = {
@@ -211,9 +213,49 @@ export function normalizeProviders(stored: unknown): Provider[] {
       model: shortText(fields.model, 200),
       baseUrl: shortText(fields.baseUrl, 500) || KINDS[kind].baseUrl,
       command,
+      ...(kind === "claude" && isAbsolute(shortText(fields.configDir, 1000)) ? { configDir: shortText(fields.configDir, 1000) } : {}),
     });
   }
   return out;
+}
+
+function isAbsolute(path: string): boolean {
+  return /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(path);
+}
+
+export function accountDir(typed: string, home: string | null): string {
+  const text = typed.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!text) return "";
+  const tilde = /^~(?=$|[\\/])/.test(text);
+  if (tilde && !home) throw new ProviderError("Ardios couldn't find your home folder. Enter the config folder's full path.");
+  const path = trimSlash(tilde ? `${trimSlash(home!)}${text.slice(1)}` : text);
+  if (!isAbsolute(path)) throw new ProviderError("Enter the config folder's full path, like ~/.claude-work.");
+  return home && path === joinPath(home, ".claude") ? "" : path;
+}
+
+export function cliEnv(provider: Provider): Record<string, string> {
+  return { NO_COLOR: "1", TERM: "dumb", ...(provider.kind === "claude" && provider.configDir ? { CLAUDE_CONFIG_DIR: provider.configDir } : {}) };
+}
+
+export function signInFix(provider: Provider): string {
+  const dir = provider.kind === "claude" ? provider.configDir : "";
+  if (!dir) return "Run claude once in Terminal to sign in.";
+  const command = dir.startsWith("/") ? `CLAUDE_CONFIG_DIR=${formatCommandLine([dir])} claude` : `$env:CLAUDE_CONFIG_DIR='${dir.replace(/'/g, "''")}'; claude`;
+  return `Run ${command} once in ${dir.startsWith("/") ? "Terminal" : "PowerShell"} to sign in to this account.`;
+}
+
+const PLANS: Record<string, string> = { pro: "Pro", max: "Max", team: "Team", enterprise: "Enterprise" };
+
+export function accountOf(stdout: string): { signedIn: boolean; who: string } | null {
+  let fields: { [key: string]: unknown };
+  try {
+    fields = fieldsOf(JSON.parse(stdout));
+  } catch {
+    return null;
+  }
+  if (typeof fields.loggedIn !== "boolean") return null;
+  const who = [shortText(fields.email, 200), PLANS[shortText(fields.subscriptionType, 40)] ?? ""].filter(Boolean).join(" · ");
+  return { signedIn: fields.loggedIn, who };
 }
 
 export function parseCommandLine(text: string): string[] {
@@ -390,10 +432,10 @@ export function cliAnswer(plan: CliPlan, stdout: string, fileText: string | null
 
 export type Exit = { code: number | null; signal: number | null };
 
-export function exitProblem(name: string, exit: Exit, stderr: string, answered: boolean): string | null {
+export function exitProblem(name: string, exit: Exit, stderr: string, answered: boolean, stdout = ""): string | null {
   if (exit.code === 0 && answered) return null;
   const how = exit.code !== null ? `exited with code ${exit.code}` : exit.signal !== null ? `was stopped by signal ${exit.signal}` : "ended";
-  const detail = stderr.trim().slice(-1500);
+  const detail = (stderr.trim() || stdout.trim()).slice(-1500);
   const login = /log ?in|sign ?in|auth|credential|api key|unauthori[sz]ed|401/i.test(detail)
     ? `\n\nIf you aren't signed in, open Terminal and sign in to ${name} first.`
     : "";

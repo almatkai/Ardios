@@ -1,5 +1,5 @@
 import { Icon, Markdown } from "ardia/widgets";
-import { maker } from "../runtime.ts";
+import { agent, maker } from "../runtime.ts";
 import type { Result } from "../maker.ts";
 import type { Entry } from "../history.ts";
 import { TARGETS, tildePath } from "../targets.ts";
@@ -31,22 +31,16 @@ function Toggle(props: { on: boolean; label: string; onToggle: () => void }) {
   );
 }
 
-export function ResultCard(props: { result: Result; open: string | null; setOpen: (path: string | null) => void; refine: string; setRefine: (text: string) => void }) {
+export function ResultCard(props: { result: Result; open: string | null; setOpen: (path: string | null) => void; refine: string; setRefine: (text: string) => void; change: (text: string) => void }) {
   const { result } = props;
   const { checked } = result;
   const target = checked.target;
   const info = TARGETS[target];
   const home = maker.homeDir();
   const where = target === "boost" ? `For ${result.site ?? "this site"}` : result.destination ? tildePath(result.destination, home) : "";
-  const busy = maker.view.busy !== null;
+  const busy = maker.view.busy !== null || agent.view.changing;
   const hasJs = target === "boost" && checked.js.trim() !== "";
   const pending = result.changes.some((change) => change.kind !== "same") || !result.applied;
-  const submit = (text: string) => {
-    const value = text.trim();
-    if (!value || busy) return;
-    props.setRefine("");
-    void maker.refine(value);
-  };
   return (
     <Card>
       <div class="flex flex-row items-start gap-3">
@@ -118,10 +112,10 @@ export function ResultCard(props: { result: Result; open: string | null; setOpen
         placeholder="Ask for a change…"
         value={props.refine}
         onChange={(value: string) => props.setRefine(value)}
-        onSend={submit}
+        onSend={props.change}
         minLines={1}
-        busy={busy}
-        onStop={maker.view.startedAt ? () => maker.stop() : undefined}
+        busy={busy || agent.view.busy}
+        onStop={agent.view.changing ? () => agent.stop() : undefined}
       />
     </Card>
   );

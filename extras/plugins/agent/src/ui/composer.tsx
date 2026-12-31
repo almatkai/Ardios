@@ -3,7 +3,7 @@ import { maker } from "../runtime.ts";
 import { SHOWN_CHOICES, chosenModel, matchingModels, offeredModels } from "../models.ts";
 import { KINDS, isCli } from "../providers.ts";
 import type { Provider } from "../providers.ts";
-import { siteOf } from "../targets.ts";
+import { siteOf, tildePath } from "../targets.ts";
 import { ProviderMark } from "./parts.tsx";
 
 export type PageTab = { url: string; title: string; favicon?: string | null; incognito?: boolean; private?: boolean } | null;
@@ -101,6 +101,7 @@ function providerDetail(provider: Provider): string {
   const state = maker.view.status[provider.id]?.state;
   if (state === "missing") return "Not installed";
   if (state === "error") return "Needs a check";
+  if (provider.configDir) return tildePath(provider.configDir, maker.homeDir());
   return provider.kind === "claude" ? "Acts in Ardios" : "Chat only";
 }
 

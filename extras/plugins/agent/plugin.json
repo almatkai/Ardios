@@ -23,7 +23,8 @@
     ],
     "fs": [
       "~/Ardia Extensions",
-      "~/.config/ardia/plugins"
+      "~/.config/ardia/plugins",
+      "the names of your ~/.claude folders"
     ],
     "secrets": true,
     "storage": true,

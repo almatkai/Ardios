@@ -3974,13 +3974,15 @@
     {
       "id": "agent:stream",
       "source": "ai-model",
-      "guard": "The Agent plugin reads Claude Code's stream-json output as hostile: each line is parsed on its own with parseLine and a line that isn't a known event is dropped, stdout is capped at 16 MB and the process is stopped past it, assistant text and tool results are shown only as text or Markdown and never run, refs are learned only from browser_act tool results the Agent asked for, and a bundle in the final answer goes through the agent:model-answer checks before anything is shown",
+      "guard": "The Agent plugin reads Claude Code's stream-json output as hostile: each line is parsed on its own with parseLine and a line that isn't a known event is dropped, stdout is capped at 16 MB and the process is stopped past it, assistant text and tool results are shown only as text or Markdown and never run, refs are learned only from browser_act tool results the Agent asked for, and a bundle in the final answer goes through the agent:model-answer checks before anything is shown. What `claude auth status` prints is read only for loggedIn, email and subscriptionType, cut to one short line of text",
       "checks": [
         "extras/plugins/agent/src/agent/stream.ts#export function parseLine(",
         "extras/plugins/agent/src/cli.ts#export const MAX_STDOUT_CHARS",
         "extras/plugins/agent/src/agent/refs.ts#learn(output: string): void {",
         "extras/plugins/agent/src/agent/agent.ts#private hear(event: AgentEvent, tab: Tab): void {",
         "extras/plugins/agent/src/protocol.ts#export function madeBundle(",
+        "extras/plugins/agent/src/protocol.ts#export function changedBundle(",
+        "extras/plugins/agent/src/providers.ts#export function accountOf(",
         "extras/plugins/agent/test/stream.test.ts",
         "extras/plugins/agent/test/open.test.ts",
         "extras/plugins/agent/test/agent.test.ts"
