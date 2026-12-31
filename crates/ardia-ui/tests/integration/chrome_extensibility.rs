@@ -2156,6 +2156,7 @@ fn a_shown_side_panel_slides_in_and_a_hidden_one_slides_out(cx: &mut TestAppCont
 fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
     let _clock = crate::common::SteppedClock::start();
     let opened = Opened::open(cx, |host| host.enable_page_slots());
+    opened.visual(cx).set_composites_visual_effects(true);
     let stock = opened.card(cx);
     let (_, agent) = panel_starting(cx, DockEdge::Right, "agent", true);
     opened.settle(cx);
@@ -2174,6 +2175,10 @@ fn a_panel_floats_over_the_page_moves_and_docks_back(cx: &mut TestAppContext) {
 
     let start = opened.drawn(cx, "dock-float-whole-agent").center();
     let mut visual = opened.visual(cx);
+    assert!(
+        visual.update(|window, _| window.painted_scene().visual_effect_regions.is_empty()),
+        "a live blur would leave the panel's corners square"
+    );
     visual.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
     assert!(
         visual.update(|window, _| window.default_prevented()),

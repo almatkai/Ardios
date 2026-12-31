@@ -13,7 +13,7 @@ use crate::UiHost;
 use crate::chrome_slots::{self, DockPanel, Portal};
 use crate::look::Palette;
 use crate::primitives::appear::SHRUNK;
-use crate::primitives::controls::{EmptyDrag, surface};
+use crate::primitives::controls::{EmptyDrag, POPOVER_BORDER, panel_shadows};
 use crate::primitives::icons::Icon;
 use crate::primitives::presence::inert;
 use crate::primitives::tokens::{THICK_HAIRLINE, space};
@@ -318,7 +318,13 @@ pub fn window(
             )
         }
     };
-    let card = surface(false, radius, p)
+    let card = div()
+        .relative()
+        .rounded(px(radius))
+        .bg(p.theme_panel)
+        .border(px(POPOVER_BORDER))
+        .border_color(p.popover_border)
+        .shadow(panel_shadows(p))
         .id(SharedString::from(selector.clone()))
         .debug_selector(move || selector)
         .size_full()
