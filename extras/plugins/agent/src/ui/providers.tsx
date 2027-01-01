@@ -1,6 +1,7 @@
 import { Icon, TextInput } from "ardia/widgets";
 import { maker } from "../runtime.ts";
 import type { ProviderDraft } from "../maker.ts";
+import { tildePath } from "../targets.ts";
 import { KINDS, KIND_ORDER, formatCommandLine, isCli, parseCommandLine } from "../providers.ts";
 import type { Provider, ProviderKind } from "../providers.ts";
 import { masked, maskedEdit } from "../mask.ts";
@@ -31,6 +32,7 @@ function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: 
   const { provider } = props;
   const line = statusLine(provider);
   const model = provider.model || (isCli(provider.kind) ? "default model" : KINDS[provider.kind].defaultModel);
+  const account = provider.configDir ? `${tildePath(provider.configDir, maker.homeDir())} · ` : "";
   const selected = maker.view.selected === provider.id;
   return (
     <Card tone={selected ? "accent" : "plain"}>
@@ -38,7 +40,7 @@ function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: 
         <ProviderMark kind={provider.kind} large />
         <div class="flex flex-col flex-1 min-w-0">
           <div class="text-sm font-semibold truncate">{provider.name}</div>
-          <div class="text-xs text-muted truncate">{provider.kind === "custom-cli" ? formatCommandLine(provider.command) : model}</div>
+          <div class="text-xs text-muted truncate">{provider.kind === "custom-cli" ? formatCommandLine(provider.command) : `${account}${model}`}</div>
         </div>
         {selected ? <div class="text-xs text-accent font-medium shrink-0">In use</div> : <Button label="Use" onClick={() => void maker.select(provider.id)} />}
       </div>
@@ -52,6 +54,26 @@ function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: 
         <Button label="Remove" danger onClick={() => props.onRemove()} />
       </div>
     </Card>
+  );
+}
+
+function AccountField(props: { draft: ProviderDraft; onChange: (dir: string) => void }) {
+  const { draft } = props;
+  const home = maker.homeDir();
+  const used = maker.view.providers.filter((each) => each.id !== draft.id).map((each) => tildePath(each.configDir ?? "", home));
+  const free = maker.view.accountDirs.filter((dir) => !used.includes(dir) && dir !== draft.configDir);
+  return (
+    <div class="flex flex-col gap-2">
+      <Field placeholder="Config folder, like ~/.claude-work" value={draft.configDir} onChange={props.onChange} />
+      <div class="text-xs text-muted">Each Claude account keeps its sign-in in its own folder. Leave it empty for the usual one, ~/.claude.</div>
+      {free.length ? (
+        <div class="flex flex-row flex-wrap gap-2">
+          {free.map((dir) => (
+            <Button key={dir} label={dir} onClick={() => props.onChange(dir)} />
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -100,6 +122,7 @@ function ProviderForm(props: { form: NonNullable<Form>; setForm: (form: Form) =>
       ) : (
         <Field placeholder={info.modelHint} value={draft.model} onChange={(value) => edit({ model: value })} />
       )}
+      {draft.kind === "claude" ? <AccountField draft={draft} onChange={(configDir) => edit({ configDir })} /> : null}
       {draft.kind === "custom-api" ? <Field placeholder="http://localhost:11434/v1" value={draft.baseUrl} onChange={(value) => edit({ baseUrl: value })} /> : null}
       {info.via === "api" ? (
         <div class="flex flex-col gap-1">
@@ -154,6 +177,7 @@ export function Providers(props: { form: Form; setForm: (form: Form) => void; co
   const providers = maker.view.providers;
   const open = (next: Form) => {
     maker.dismiss();
+    if (next?.draft.kind === "claude") void maker.findAccounts();
     setForm(next);
   };
   const start = (kind: ProviderKind) => open({ draft: maker.draftFor(kind), command: "", secret: "" });
@@ -196,7 +220,7 @@ export function Providers(props: { form: Form; setForm: (form: Form) => void; co
           </div>
           <AddList
             title="Use a subscription you're signed in to"
-            note="A Claude Pro or Max plan works only through Claude Code, a ChatGPT plan through Codex. Claude Code can also read pages and act in Ardios."
+            note="A Claude Pro or Max plan works only through Claude Code, a ChatGPT plan through Codex. Claude Code can also read pages and act in Ardios. Add it once for each Claude account you have."
             kinds={KIND_ORDER.filter((kind) => isCli(kind))}
             start={start}
           />

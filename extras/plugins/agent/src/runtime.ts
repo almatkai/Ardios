@@ -47,6 +47,7 @@ const host = {
     mkdir: (path, options) => fs.mkdir(path, options),
     remove: (path, options) => fs.remove(path, options),
     exists: (path) => fs.exists(path) as Promise<boolean>,
+    readDir: (path) => fs.readDir(path) as Promise<{ name: string; kind: string }[]>,
   },
   engine: { call: (service, args) => engineCall(service, args) },
   browser: { call: (method, params) => browserCall(method, params) },

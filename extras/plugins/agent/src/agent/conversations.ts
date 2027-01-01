@@ -102,7 +102,7 @@ export class Conversations {
   async save(summary: Summary, turns: Turn[]): Promise<Summary> {
     if (!ID.test(summary.id) || !ID.test(summary.session)) throw new Error("That conversation id isn't valid.");
     const saved: Summary = { ...summary, title: titleOf(summary.title), updatedAt: this.now() };
-    const stored = turns.map((turn) => ({
+    const stored = turns.filter((turn) => turn.role === "you" || turn.text || turn.steps.length || turn.note || turn.by).map((turn) => ({
       role: turn.role,
       text: turn.text,
       note: turn.note,

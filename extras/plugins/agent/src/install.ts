@@ -13,6 +13,7 @@ export type FsApi = {
   mkdir: (path: string, options: { recursive: boolean }) => Promise<unknown>;
   remove: (path: string, options: { recursive: boolean }) => Promise<unknown>;
   exists: (path: string) => Promise<boolean>;
+  readDir: (path: string) => Promise<{ name: string; kind: string }[]>;
 };
 
 export type EngineApi = { call: (service: string, args: Record<string, unknown>) => Promise<unknown> };

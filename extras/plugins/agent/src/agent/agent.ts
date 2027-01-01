@@ -1,10 +1,11 @@
-import type { Host, Maker } from "../maker.ts";
+import type { Host, Maker, Result } from "../maker.ts";
 import type { Session } from "../cli.ts";
 import { Cancel, Cancelled, Leases } from "../session.ts";
-import { programOf } from "../providers.ts";
+import { cliEnv, programOf } from "../providers.ts";
 import type { Provider } from "../providers.ts";
 import { joinPath, siteOf } from "../targets.ts";
-import { madeBundle, withoutBundle } from "../protocol.ts";
+import { changedBundle, madeBundle, withoutBundle } from "../protocol.ts";
+import { changePrompt } from "../prompts.ts";
 import { parseLine, allowReply, denyReply, userMessage } from "./stream.ts";
 import type { AgentEvent } from "./stream.ts";
 import { ACT_TOOL, launchArgs } from "./launch.ts";
@@ -12,8 +13,8 @@ import { RefBook } from "./refs.ts";
 import { judgeTool } from "./gate.ts";
 import type { Card } from "./gate.ts";
 import { contextLine, stepDetail, stepLabel } from "./steps.ts";
-import { agentPrompt } from "./prompt.ts";
-import { PROBLEMS, failed, preflight, signedOut } from "./preflight.ts";
+import { agentPrompt, recap } from "./prompt.ts";
+import { PROBLEMS, failed, preflight, problemFrom } from "./preflight.ts";
 import type { Problem } from "./preflight.ts";
 import { Conversations, titleOf } from "./conversations.ts";
 import type { Summary } from "./conversations.ts";
@@ -27,13 +28,13 @@ export const ARDIA_COMMAND_KEY = "ardiaCommand";
 export const NOT_AN_AGENT = "This provider can't act in the browser or remember the chat yet.";
 export const OWNER_SAID_NO = "The owner said no. Don't try another way; tell them what you would have done.";
 export const OWNER_STOPPED = "The owner stopped the Agent.";
-export const FRESH_SESSION = "The earlier chat couldn't be resumed, so this is a fresh session.";
+export const FRESH_SESSION = "The earlier chat couldn't be resumed, so this is a fresh session that knows only what was written here.";
 const SESSION_GONE = /no conversation found/i;
 export const PAINT_MS = 80;
 
 export type StepState = "running" | "done" | "denied" | "failed";
 export type Step = { id: string; label: string; detail: string; state: StepState; said?: true };
-export type Turn = { role: "you" | "agent"; text: string; steps: Step[]; resultId: string | null; note: string | null; by?: string; took?: number };
+export type Turn = { role: "you" | "agent"; text: string; steps: Step[]; resultId: string | null; note: string | null; by?: string; took?: number; change?: true };
 export type Pending = { requestId: string; card: Card };
 export type AgentView = {
   ready: boolean;
@@ -43,6 +44,7 @@ export type AgentView = {
   turns: Turn[];
   pending: Pending | null;
   busy: boolean;
+  changing: boolean;
   activity: Activity | null;
   problem: Problem | null;
   provider: Provider | null;
@@ -70,7 +72,7 @@ function commandList(value: unknown): string[] | null {
 }
 
 export class Agent {
-  view: AgentView = { ready: false, conversation: null, title: "", conversations: [], turns: [], pending: null, busy: false, activity: null, problem: null, provider: null };
+  view: AgentView = { ready: false, conversation: null, title: "", conversations: [], turns: [], pending: null, busy: false, changing: false, activity: null, problem: null, provider: null };
   leases = new Leases();
   ardia: string[] = ["ardia"];
   private host: Host;
@@ -217,6 +219,7 @@ export class Agent {
     if (!said) return;
     this.updateAgentTurn((turn) => {
       const text = turn.text.trim();
+      if (text && said.endsWith(text)) return { ...turn, text: "" };
       return text === said || text.endsWith(`\n\n${said}`) ? { ...turn, text: text.slice(0, -said.length).trimEnd() } : turn;
     });
   }
@@ -226,7 +229,8 @@ export class Agent {
     const at = turns.map((turn) => turn.role).lastIndexOf("you");
     if (this.view.busy || at < 0) return;
     this.changed({ turns: turns.slice(0, at) });
-    await this.send(turns[at]!.text);
+    const asked = turns[at]!;
+    await (asked.change && this.maker.view.result ? this.change(asked.text) : this.send(asked.text));
   }
 
   private updateAgentTurn(update: (turn: Turn) => Turn): void {
@@ -246,7 +250,26 @@ export class Agent {
     if (last && last.role === "agent" && !last.text && !last.steps.length && !last.resultId) this.changed({ turns: this.view.turns.slice(0, -1) });
   }
 
-  async send(text: string): Promise<void> {
+  send(text: string): Promise<void> {
+    return this.exchange(text, null);
+  }
+
+  async change(text: string): Promise<void> {
+    const result = this.maker.view.result;
+    if (!result || !text.trim() || this.view.busy || this.maker.view.busy) return;
+    if (!this.provider() || this.view.turns.some((turn) => turn.resultId !== null && turn.resultId === result.madeBy)) return this.exchange(text, result);
+    const id = this.nextMade();
+    this.maker.showIn(id);
+    this.changed({ turns: [...this.view.turns, { role: "agent", text: "", steps: [], resultId: id, note: null }] });
+    await this.exchange(text, this.maker.view.result);
+  }
+
+  private nextMade(): string {
+    this.made += 1;
+    return `made-${this.made}`;
+  }
+
+  private async exchange(text: string, about: Result | null): Promise<void> {
     const request = text.trim();
     if (!request || this.view.busy) return;
     const provider = this.provider();
@@ -255,7 +278,7 @@ export class Agent {
       return;
     }
     const tab = this.host.activeTab() as Tab;
-    const you: Turn = { role: "you", text: request, steps: [], resultId: null, note: null };
+    const you: Turn = { role: "you", text: request, steps: [], resultId: null, note: null, ...(about ? { change: true as const } : {}) };
     const reply: Turn = { role: "agent", text: "", steps: [], resultId: null, note: null, by: choiceLabel(provider, this.maker.view.models[provider.id]) };
     const startedAt = this.host.now();
     const cancel = new Cancel();
@@ -269,16 +292,20 @@ export class Agent {
       title = titleOf(request);
       conversation = this.session;
     }
-    this.changed({ busy: true, activity: { phase: "starting", startedAt }, problem: null, pending: null, provider, conversation, title, turns: [...this.view.turns, you, reply] });
+    this.changed({ busy: true, changing: about !== null, activity: { phase: "starting", startedAt }, problem: null, pending: null, provider, conversation, title, turns: [...this.view.turns, you, reply] });
     try {
-      if (provider.kind === "claude") await this.browse(provider, request, tab, cancel);
-      else await this.answerOnce(request, tab, cancel);
+      const { bundle, target, pluginId } = about?.checked ?? {};
+      const message = about && bundle && target ? changePrompt({ bundle, target, site: about.site, pluginId: pluginId ?? null }, request) : request;
+      if (provider.kind === "claude") await this.browse(provider, message, tab, cancel, about);
+      else await this.answerOnce(message, tab, cancel, about);
     } catch (error) {
       if (error instanceof Cancelled) {
         this.settleSteps();
         this.updateAgentTurn((turn) => ({ ...turn, note: "Stopped." }));
       } else {
-        this.changed({ problem: failed(messageOf(error)) });
+        this.clearLive();
+        this.unsay(messageOf(error));
+        this.changed({ problem: problemFrom(messageOf(error), provider) });
       }
     } finally {
       if (this.cancel === cancel) this.cancel = null;
@@ -288,7 +315,7 @@ export class Agent {
       this.clearLive();
       this.dropEmptyAgentTurn();
       this.updateAgentTurn((turn) => ({ ...turn, took: this.host.now() - startedAt }));
-      this.changed({ busy: false, activity: null, pending: null });
+      this.changed({ busy: false, changing: false, activity: null, pending: null });
       await this.remember();
     }
   }
@@ -305,7 +332,7 @@ export class Agent {
     return this.refs.site() ?? siteOf(tab?.url ?? "") ?? "this page";
   }
 
-  private async answerOnce(request: string, tab: Tab, cancel: Cancel): Promise<void> {
+  private async answerOnce(request: string, tab: Tab, cancel: Cancel, about: Result | null): Promise<void> {
     const context = this.context(tab);
     this.enter("thinking");
     const answer = await this.maker.answer(agentPrompt(false), context ? `${context}\n\n${request}` : request, cancel, (text) => {
@@ -313,11 +340,11 @@ export class Agent {
       this.streaming = text;
       this.paintSoon();
     });
-    await this.finish(answer, siteOf(tab?.url ?? ""));
-    this.updateAgentTurn((turn) => ({ ...turn, note: NOT_AN_AGENT }));
+    await this.finish(answer, siteOf(tab?.url ?? ""), about);
+    if (!about) this.updateAgentTurn((turn) => ({ ...turn, note: NOT_AN_AGENT }));
   }
 
-  private async browse(provider: Provider, request: string, tab: Tab, cancel: Cancel): Promise<void> {
+  private async browse(provider: Provider, request: string, tab: Tab, cancel: Cancel, about: Result | null): Promise<void> {
     const paths = this.host.fs.paths();
     const problem = await preflight(this.host.processes, provider, this.ardia, paths.dataDir);
     cancel.check();
@@ -343,7 +370,8 @@ export class Agent {
       this.resumable = false;
       this.updateAgentTurn((turn) => ({ ...turn, note: FRESH_SESSION }));
       cancel.check();
-      attempt = await this.attempt(provider, request, tab, cancel, work, paths.dataDir);
+      const before = recap(this.view.turns.slice(0, -2));
+      attempt = await this.attempt(provider, before ? `${before}\n${request}` : request, tab, cancel, work, paths.dataDir);
       if (attempt.broken) {
         this.changed({ problem: attempt.broken });
         return;
@@ -352,15 +380,15 @@ export class Agent {
     const ended = attempt.final;
     if (!ended) {
       const said = attempt.stderr.trim().split("\n")[0] ?? "";
-      this.changed({ problem: signedOut(attempt.stderr) ? PROBLEMS.signedOut : failed(said || `Claude Code stopped (code ${attempt.code}) without an answer.`) });
+      this.changed({ problem: problemFrom(said || `Claude Code stopped (code ${attempt.code}) without an answer.`, provider) });
       return;
     }
     if (!ended.ok) {
       this.unsay(ended.text);
-      this.changed({ problem: signedOut(ended.text) ? PROBLEMS.signedOut : failed(ended.text || "Claude Code couldn't finish this turn.") });
+      this.changed({ problem: problemFrom(ended.text || "Claude Code couldn't finish this turn.", provider) });
       return;
     }
-    await this.finish(ended.text || attempt.texts.at(-1) || "", this.site(tab));
+    await this.finish(ended.text || attempt.texts.at(-1) || "", this.site(tab), about);
   }
 
   private async attempt(provider: Provider, request: string, tab: Tab, cancel: Cancel, work: string, dataDir: string): Promise<Attempt> {
@@ -371,7 +399,7 @@ export class Agent {
       ...launchArgs({ session: this.session!, resume: this.resumable, model: provider.model, dataDir, system: agentPrompt(true), ardia: this.ardia }),
     ];
     const attempt: Attempt = { final: null, broken: null, started: false, texts: [], stderr: "", code: null };
-    const live = await this.host.processes.open({ command, args, stdin: null, cwd: work, env: { NO_COLOR: "1", TERM: "dumb" } }, cancel, (line) => {
+    const live = await this.host.processes.open({ command, args, stdin: null, cwd: work, env: cliEnv(provider) }, cancel, (line) => {
       for (const event of parseLine(line)) {
         if (event.kind === "init") {
           attempt.started = true;
@@ -494,16 +522,23 @@ export class Agent {
     return true;
   }
 
-  private async finish(answer: string, site: string | null): Promise<void> {
-    const made = madeBundle(answer);
+  private async finish(answer: string, site: string | null, about: Result | null): Promise<void> {
+    const made = about ? changedBundle(answer, about.checked.target) : madeBundle(answer);
     this.clearLive();
-    const text = made ? withoutBundle(answer) : answer.trim();
+    let text = made ? withoutBundle(answer) : answer.trim();
     let resultId: string | null = null;
     if (made) {
-      this.made += 1;
-      const id = `made-${this.made}`;
-      const result = await this.maker.showResult(made, made.target, made.target === "boost" ? site : null, id);
+      const live = this.maker.view.result;
+      const newest = live && live.madeBy === about?.madeBy ? live : about;
+      const base = newest && newest.checked.target === made.target ? newest : null;
+      const id = this.nextMade();
+      const result = await this.maker.showResult(made, made.target, made.target === "boost" ? (base?.site ?? site) : null, id, base);
       if (result) resultId = id;
+      else {
+        this.changed({ problem: failed(this.maker.view.error ?? "The files didn't pass the check.") });
+        this.maker.dismiss();
+      }
+      if (about && (!text || text.startsWith("{"))) text = result ? `Changed ${result.checked.bundle.name}.` : "";
     }
     this.updateAgentTurn((turn) => ({ ...turn, text, resultId }));
   }

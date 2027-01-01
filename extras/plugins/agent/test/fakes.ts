@@ -104,6 +104,12 @@ export function memoryFs(paths: Paths = PATHS) {
     async exists(path: string) {
       return files.has(path) || dirs.has(path);
     },
+    async readDir(path: string) {
+      if (!dirs.has(path)) throw new Error(`${path}: No such file or directory`);
+      return [...[...dirs].map((each) => ({ path: each, kind: "directory" })), ...[...files.keys()].map((each) => ({ path: each, kind: "file" }))]
+        .filter((each) => each.path !== "/" && parent(each.path) === path)
+        .map((each) => ({ name: each.path.slice(each.path.lastIndexOf("/") + 1), kind: each.kind }));
+    },
   };
   return fs;
 }
@@ -199,14 +205,14 @@ export function fakeNet(serve: (url: string, init: FetchInit) => Served) {
 
 export function nodeProcesses() {
   const children = new Map<number, ChildProcess>();
-  const spawned: { command: string; args: string[]; cwd?: string }[] = [];
+  const spawned: { command: string; args: string[]; cwd?: string; env?: Record<string, string> }[] = [];
   let next = 0;
   const hub: { current: ProcessHub | null } = { current: null };
   const api: ProcessApi = {
     spawn: (command, args, options) =>
       new Promise((resolve, reject) => {
-        spawned.push({ command, args, cwd: options.cwd });
-        const child = nodeSpawn(command, args, { stdio: ["pipe", "pipe", "pipe"] });
+        spawned.push({ command, args, cwd: options.cwd, env: options.env });
+        const child = nodeSpawn(command, args, { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ...options.env } });
         next += 1;
         const id = next;
         child.once("error", (error) => reject(new Error(`${command} wasn't found on PATH (${error.message})`)));

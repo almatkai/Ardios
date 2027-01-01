@@ -12,19 +12,24 @@ import type { BoostContext, TabContext } from "./prompts.ts";
 import {
   KINDS,
   ProviderError,
+  accountDir,
+  accountOf,
   apiAnswer,
   apiRequest,
   baseUrlProblem,
   cliAnswer,
+  cliEnv,
   cliPlan,
   exitProblem,
   isCli,
   missingProblem,
   newId,
   newProvider,
+  programOf,
   normalizeProviders,
   redact,
   secretName,
+  signInFix,
   testAnswer,
   testRequest,
   modelsRequest,
@@ -118,6 +123,7 @@ export type View = {
   notice: string | null;
   result: Result | null;
   history: Entry[];
+  accountDirs: string[];
 };
 
 export type ProviderDraft = {
@@ -127,6 +133,7 @@ export type ProviderDraft = {
   model: string;
   baseUrl: string;
   commandLine: string[];
+  configDir: string;
   key: string | null;
   removeKey: boolean;
 };
@@ -169,6 +176,7 @@ export class Maker {
     notice: null,
     result: null,
     history: [],
+    accountDirs: [],
   };
   private starting: Promise<void> | null = null;
 
@@ -299,7 +307,7 @@ export class Maker {
     const plan = modelsPlan(provider.kind);
     if (plan) {
       try {
-        const run = await this.host.processes.run({ ...plan, stdin: null, env: { NO_COLOR: "1", TERM: "dumb" } }, cancel);
+        const run = await this.host.processes.run({ ...plan, stdin: null, env: cliEnv(provider) }, cancel);
         if (run.code !== 0) throw new ProviderError(firstLine(run.stderr) || `${plan.command} couldn't list its models.`);
         return modelsFromCli(provider.kind, run.stdout);
       } catch (error) {
@@ -332,13 +340,13 @@ export class Maker {
 
   draftFor(kind: ProviderKind): ProviderDraft {
     const fresh = newProvider(kind, "", this.view.providers);
-    return { id: null, kind, name: fresh.name, model: fresh.model, baseUrl: fresh.baseUrl, commandLine: [], key: null, removeKey: false };
+    return { id: null, kind, name: fresh.name, model: fresh.model, baseUrl: fresh.baseUrl, commandLine: [], configDir: "", key: null, removeKey: false };
   }
 
   draftOf(id: string): ProviderDraft | null {
     const provider = this.provider(id);
     if (!provider) return null;
-    return { id, kind: provider.kind, name: provider.name, model: provider.model, baseUrl: provider.baseUrl, commandLine: [...provider.command], key: null, removeKey: false };
+    return { id, kind: provider.kind, name: provider.name, model: provider.model, baseUrl: provider.baseUrl, commandLine: [...provider.command], configDir: tildePath(provider.configDir ?? "", this.homeDir()), key: null, removeKey: false };
   }
 
   async saveProvider(draft: ProviderDraft): Promise<boolean> {
@@ -369,6 +377,13 @@ export class Maker {
       this.changed({ error: `${KINDS[draft.kind].label} needs an API key.` });
       return false;
     }
+    let configDir = "";
+    try {
+      if (draft.kind === "claude") configDir = accountDir(draft.configDir, this.homeDir());
+    } catch (error) {
+      this.changed({ error: messageOf(error) });
+      return false;
+    }
     const id = draft.id ?? newId(this.host.random);
     const provider: Provider = {
       id,
@@ -376,7 +391,8 @@ export class Maker {
       name,
       model: draft.model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200),
       baseUrl: draft.kind === "custom-api" ? draft.baseUrl.trim() : KINDS[draft.kind].baseUrl,
-      command: draft.kind === "custom-cli" ? draft.commandLine.slice(0, 64) : [],
+      command: draft.kind === "custom-cli" || draft.kind === "claude" ? draft.commandLine.slice(0, 64) : [],
+      ...(configDir ? { configDir } : {}),
     };
     try {
       if (!isCli(provider.kind)) {
@@ -425,7 +441,7 @@ export class Maker {
     this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
     try {
       const plan = versionPlan(provider);
-      const run = await this.host.processes.run({ command: plan.command, args: plan.args, stdin: null }, cancel);
+      const run = await this.host.processes.run({ command: plan.command, args: plan.args, stdin: null, env: cliEnv(provider) }, cancel);
       if (run.code === 0) return { state: "ok", text: `Found ${firstLine(run.stdout) || plan.command}` };
       return { state: "error", text: firstLine(run.stderr) || `${plan.command} --version exited with code ${run.code}` };
     } catch (error) {
@@ -436,12 +452,45 @@ export class Maker {
     }
   }
 
+  private async account(provider: Provider, found: ProviderStatus): Promise<ProviderStatus> {
+    const signedOut: ProviderStatus = { state: "error", text: `Not signed in. ${signInFix(provider)}` };
+    if (provider.configDir && !(await this.host.fs.exists(provider.configDir).catch(() => true))) return signedOut;
+    const cancel = new Cancel();
+    this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
+    try {
+      const [command = "claude", ...prefix] = programOf(provider);
+      const run = await this.host.processes.run({ command, args: [...prefix, "auth", "status"], stdin: null, env: cliEnv(provider) }, cancel);
+      const account = accountOf(run.stdout);
+      if (!account) return found;
+      if (!account.signedIn) return signedOut;
+      return account.who ? { state: "ok", text: `${account.who} · ${found.text}` } : found;
+    } catch {
+      return found;
+    } finally {
+      cancel.cancel();
+    }
+  }
+
+  async findAccounts(): Promise<void> {
+    const home = this.homeDir();
+    if (!home) return;
+    const entries = await this.host.fs.readDir(home).catch(() => []);
+    const accountDirs: string[] = [];
+    for (const { name } of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!/^\.claude.+/.test(name)) continue;
+      const dir = joinPath(home, name);
+      if (await this.host.fs.exists(joinPath(dir, ".claude.json")).catch(() => false)) accountDirs.push(tildePath(dir, home));
+    }
+    this.changed({ accountDirs });
+  }
+
   async testProvider(id: string): Promise<void> {
     const provider = this.provider(id);
     if (!provider) return;
     this.setStatus(id, { state: "checking", text: isCli(provider.kind) ? "Looking for it…" : "Testing…" });
     if (isCli(provider.kind)) {
-      this.setStatus(id, await this.version(provider));
+      const found = await this.version(provider);
+      this.setStatus(id, provider.kind === "claude" && found.state === "ok" ? await this.account(provider, found) : found);
       return;
     }
     const cancel = new Cancel();
@@ -526,7 +575,7 @@ export class Maker {
       let run;
       try {
         run = await this.host.processes.run(
-          { command: plan.command, args: plan.args, stdin: plan.stdin, cwd: work, env: { NO_COLOR: "1", TERM: "dumb" } },
+          { command: plan.command, args: plan.args, stdin: plan.stdin, cwd: work, env: cliEnv(provider) },
           cancel,
           progress,
         );
@@ -541,7 +590,7 @@ export class Maker {
           fileText = await this.host.fs.readText(plan.outputFile).catch(() => null);
         }
         const answer = cliAnswer(plan, run.stdout, fileText);
-        const problem = exitProblem(provider.name, run, run.stderr, answer.trim() !== "");
+        const problem = exitProblem(provider.name, run, run.stderr, answer.trim() !== "", run.stdout);
         if (problem) throw new ProviderError(problem);
         return answer;
       } finally {
@@ -594,12 +643,17 @@ export class Maker {
     return this.ask(provider, system, prompt, cancel, -1, onText);
   }
 
-  async showResult(bundle: Bundle, target: Target, site: string | null, madeBy: string): Promise<Result | null> {
+  showIn(madeBy: string): void {
+    if (this.view.result) this.changed({ result: { ...this.view.result, madeBy } });
+  }
+
+  async showResult(bundle: Bundle, target: Target, site: string | null, madeBy: string, base: Result | null = null): Promise<Result | null> {
     const provider = this.provider(this.view.selected);
     try {
-      const checked = validateBundle(bundle, target, {});
-      const preview = await this.preview(checked, null, target === "boost" ? site : null);
-      const result: Result = { madeBy, checked, entryId: null, ...preview, applied: false, jsEnabled: false, site: target === "boost" ? site : null, providerName: provider?.name ?? "" };
+      const entry = base?.entryId ? this.history.get(base.entryId) : null;
+      const checked = validateBundle(bundle, target, { pluginId: base?.checked.pluginId ?? null });
+      const preview = await this.preview(checked, entry, target === "boost" ? site : null);
+      const result: Result = { madeBy, checked, entryId: entry?.id ?? null, ...preview, applied: false, jsEnabled: false, site: target === "boost" ? site : null, providerName: provider?.name ?? "" };
       this.changed({ result, error: null, notice: null });
       return result;
     } catch (error) {
@@ -609,14 +663,10 @@ export class Maker {
   }
 
   make(description: string, includeTab: boolean): Promise<void> {
-    return this.run(description, includeTab, false);
+    return this.run(description, includeTab);
   }
 
-  refine(followUp: string): Promise<void> {
-    return this.run(followUp, false, true);
-  }
-
-  private async run(description: string, includeTab: boolean, refining: boolean): Promise<void> {
+  private async run(description: string, includeTab: boolean): Promise<void> {
     const text = description.trim();
     if (!text || this.view.busy) return;
     const provider = this.provider(this.view.selected);
@@ -624,11 +674,9 @@ export class Maker {
       this.changed({ error: "Add a provider first, under Providers.", section: "providers" });
       return;
     }
-    const current = refining ? this.view.result : null;
-    if (refining && !current) return;
-    const target = current ? current.checked.target : this.view.target;
+    const target = this.view.target;
     const tab = this.host.activeTab();
-    const site = current ? current.site : target === "boost" ? siteOf(tab?.url) : null;
+    const site = target === "boost" ? siteOf(tab?.url) : null;
     if (target === "boost" && !site) {
       this.changed({ error: "Open a website first. Boosts work on websites." });
       return;
@@ -648,27 +696,21 @@ export class Maker {
       }
       if (!this.turns.live(token)) return;
       this.startWatch(token);
-      const entry = current?.entryId ? this.history.get(current.entryId) : null;
-      const previous: Bundle | null = current ? current.checked.bundle : null;
-      const pluginId = current?.checked.pluginId ?? null;
       const prompt = userPrompt({
         target,
         description: text,
         tab: target === "boost" || includeTab ? (tab ? { url: tab.url, title: tab.title } : null) : null,
-        previous,
         boost,
-        pluginId,
       });
       const answer = await this.ask(provider, systemPrompt(target), prompt, cancel, token);
       if (!this.turns.live(token)) return;
       this.changed({ progress: "Checking the files…" });
-      const checked = validateBundle(parseBundle(answer), target, { pluginId });
-      const preview = await this.preview(checked, entry, site);
+      const checked = validateBundle(parseBundle(answer), target, {});
+      const preview = await this.preview(checked, null, site);
       if (!this.turns.live(token)) return;
       const result: Result = {
-        ...(current?.madeBy ? { madeBy: current.madeBy } : {}),
         checked,
-        entryId: entry?.id ?? null,
+        entryId: null,
         ...preview,
         applied: false,
         jsEnabled: false,

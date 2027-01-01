@@ -250,6 +250,19 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     toBottom();
     void agent.send(text);
   };
+  const change = (text: string) => {
+    if (agent.view.busy || maker.view.busy || !text.trim()) return;
+    setPicking(false);
+    setMenu(false);
+    if (!selectedProvider()) {
+      go("providers");
+      return;
+    }
+    maker.dismiss();
+    setRefine("");
+    toBottom();
+    void agent.change(text);
+  };
   const togglePicker = () => {
     if (!picking && maker.view.selected) void maker.loadModels(maker.view.selected);
     setQuery("");
@@ -269,7 +282,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     if (follow.current.bumps !== before.bumps) rerender();
   };
   if (follow.current.stuck || view.pending) nonce.current = followNonce(followStamp(view), follow.current);
-  const card = result ? <ResultCard result={result} open={open} setOpen={setOpen} refine={refine} setRefine={setRefine} /> : null;
+  const card = result ? <ResultCard result={result} open={open} setOpen={setOpen} refine={refine} setRefine={setRefine} change={change} /> : null;
   const madeAt = result?.madeBy ? view.turns.map((turn) => turn.resultId).lastIndexOf(result.madeBy) : -1;
   return (
     <div class="flex flex-col size-full bg-background text-foreground">
