@@ -68,6 +68,10 @@ top 44 pt of its view, except where a press lands on a `TextInput` or an element
 `onMouseDown`. The key doesn't change what the user approved. An older Ardia ignores it, draws its
 usual header above the view and leaves the slot empty.
 
+An `absolute` element draws over what comes before it, but the pointer still reaches what it covers. Add the
+class `occlude` to a menu or popover, and to the layer behind it that closes it, and clicks, hover and
+scrolling stop there. An older Ardia ignores the class.
+
 A right dock with `"edgeHandle": true` can be opened from the right edge of the window. While its panel
 isn't shown, moving the pointer to that edge, beside the page, shows a thin line at the pointer's height,
 and a click on it opens the panel the way it was last shown, as a side panel or a floating window. The

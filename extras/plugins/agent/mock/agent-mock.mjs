@@ -16,6 +16,12 @@ if (argv[0] === "auth") {
   process.exit(0);
 }
 
+if (argv.includes("--no-session-persistence") && argv.includes("stream-json")) {
+  const { request_id } = JSON.parse(readFileSync(0, "utf8"));
+  process.stdout.write(`${JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response: { models: scenario.models ?? [] } } })}\n`);
+  process.exit(0);
+}
+
 const runs = existsSync(runsPath) ? JSON.parse(readFileSync(runsPath, "utf8")) : [];
 runs.push(argv);
 writeFileSync(runsPath, JSON.stringify(runs));

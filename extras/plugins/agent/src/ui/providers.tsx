@@ -31,7 +31,7 @@ function statusLine(provider: Provider): { text: string; tone: string; dot: stri
 function ProviderRow(props: { provider: Provider; onEdit: () => void; onRemove: () => void }) {
   const { provider } = props;
   const line = statusLine(provider);
-  const model = provider.model || (isCli(provider.kind) ? "default model" : KINDS[provider.kind].defaultModel);
+  const model = provider.model || (isCli(provider.kind) ? "default model" : "no model picked");
   const account = provider.configDir ? `${tildePath(provider.configDir, maker.homeDir())} · ` : "";
   const selected = maker.view.selected === provider.id;
   return (

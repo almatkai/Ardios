@@ -54,6 +54,9 @@ test("Claude Code reads the request on stdin with tools, MCP and sessions off", 
   assert.equal(plan.stdin, "PROMPT");
   assert.equal(plan.outputFile, null);
   assert.ok(!cliPlan(provider("claude"), "S", "P", "/o").args.includes("--model"));
+  assert.ok(!plan.args.includes("--effort"));
+  assert.match(cliPlan(provider("claude", { model: "opus", effort: "max" }), "S", "P", "/o").args.join(" "), /--model opus --effort max /);
+  assert.match(cliPlan(provider("codex", { effort: "high" }), "S", "P", "/o").args.join(" "), / -c model_reasoning_effort=high -$/);
 });
 
 test("Codex runs read-only and ephemeral, takes stdin and writes its last message to a file", () => {
@@ -123,13 +126,13 @@ test("exit problems explain the code, keep stderr short and hint at signing in",
 });
 
 test("Anthropic requests use x-api-key, the API version and stream; answers come from text deltas", () => {
-  const request = apiRequest(provider("anthropic"), KEY, "SYS", "USER");
+  const request = apiRequest(provider("anthropic", { model: "some-model" }), KEY, "SYS", "USER");
   assert.equal(request.url, "https://api.anthropic.com/v1/messages");
   assert.equal(request.headers["x-api-key"], KEY);
   assert.equal(request.headers["anthropic-version"], ANTHROPIC_VERSION);
   assert.equal(request.headers.authorization, undefined);
   const body = JSON.parse(request.body ?? "");
-  assert.deepEqual(body, { model: "claude-sonnet-5-5", max_tokens: 32000, stream: true, system: "SYS", messages: [{ role: "user", content: "USER" }] });
+  assert.deepEqual(body, { model: "some-model", max_tokens: 32000, stream: true, system: "SYS", messages: [{ role: "user", content: "USER" }] });
   const stream = sse([
     { type: "message_start", message: {} },
     { type: "content_block_delta", delta: { type: "text_delta", text: "Hel" } },
@@ -143,14 +146,15 @@ test("Anthropic requests use x-api-key, the API version and stream; answers come
   assert.equal(apiAnswer(provider("anthropic"), 200, JSON.stringify({ content: [{ type: "text", text: "plain" }], stop_reason: "end_turn" })), "plain");
   assert.throws(() => apiAnswer(provider("anthropic"), 401, JSON.stringify({ type: "error", error: { message: "invalid x-api-key" } })), /refused the key \(401\): invalid x-api-key/);
   assert.throws(() => apiRequest(provider("anthropic"), null, "S", "U"), /Add an API key/);
+  assert.throws(() => apiRequest(provider("anthropic"), KEY, "S", "U"), /Pick a model for/);
 });
 
 test("OpenAI, OpenRouter and custom servers share Chat Completions with bearer keys", () => {
-  const openai = apiRequest(provider("openai"), KEY, "SYS", "USER");
+  const openai = apiRequest(provider("openai", { model: "some-model" }), KEY, "SYS", "USER");
   assert.equal(openai.url, "https://api.openai.com/v1/chat/completions");
   assert.equal(openai.headers.authorization, `Bearer ${KEY}`);
   assert.deepEqual(JSON.parse(openai.body ?? ""), {
-    model: "gpt-5",
+    model: "some-model",
     stream: true,
     messages: [
       { role: "system", content: "SYS" },
@@ -162,7 +166,7 @@ test("OpenAI, OpenRouter and custom servers share Chat Completions with bearer k
   assert.equal(local.url, "http://localhost:11434/v1/chat/completions");
   assert.equal(local.headers.authorization, undefined);
   assert.throws(() => apiRequest(provider("custom-api", { baseUrl: "http://10.0.0.5:1234/v1", model: "m" }), KEY, "S", "U"), /Use https to send a key/);
-  assert.throws(() => apiRequest(provider("custom-api", { model: "" }), null, "S", "U"), /Enter a model name/);
+  assert.throws(() => apiRequest(provider("custom-api", { model: "" }), null, "S", "U"), /Pick a model for/);
   const stream = sse([{ choices: [{ delta: { role: "assistant" } }] }, { choices: [{ delta: { content: "Hi " } }] }, { choices: [{ delta: { content: "there" }, finish_reason: "stop" }] }]);
   assert.equal(apiAnswer(provider("openai"), 200, `: OPENROUTER PROCESSING\n\n${stream}`), "Hi there");
   assert.equal(apiAnswer(provider("custom-api"), 200, JSON.stringify({ choices: [{ message: { content: "whole" }, finish_reason: "stop" }] })), "whole");
@@ -205,7 +209,7 @@ test("requests go through the cancellable streaming fetch", async () => {
   const stream = sse([{ choices: [{ delta: { content: "ok" } }] }]);
   const { net, requests } = fakeNet(() => ({ status: 200, body: stream, chunks: [stream.slice(0, 10), stream.slice(10)] }));
   const seen: number[] = [];
-  const reply = await net.request(apiRequest(provider("openai"), KEY, "S", "U"), 600_000, new Cancel(), (received) => seen.push(received));
+  const reply = await net.request(apiRequest(provider("openai", { model: "some-model" }), KEY, "S", "U"), 600_000, new Cancel(), (received) => seen.push(received));
   assert.equal(apiAnswer(provider("openai"), reply.status, reply.body), "ok");
   assert.equal(requests[0].init.stream, true);
   assert.equal(requests[0].init.timeoutMs, 600_000);

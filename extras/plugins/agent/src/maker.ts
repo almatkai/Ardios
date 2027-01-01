@@ -1,5 +1,5 @@
 import { byteLength } from "./bytes.ts";
-import { fixedModels, modelsFromApi, modelsFromCli, modelsPlan } from "./models.ts";
+import { currentChoice, keptEffort, listsModels, modelsFromApi, modelsFromCli, modelsPlan, storedModels } from "./models.ts";
 import type { ModelChoice, ModelList } from "./models.ts";
 import { replyReader } from "./streaming.ts";
 import { Cancel, Cancelled, Leases, Turns } from "./session.ts";
@@ -140,6 +140,9 @@ export type ProviderDraft = {
 
 export const PROVIDERS_KEY = "providers";
 export const SELECTED_KEY = "selected";
+export const MODELS_KEY = "models";
+export const MODELS_FRESH_MS = 60_000;
+export const MODELS_RENEW_MS = 3_600_000;
 export const MAKE_TIMEOUT_MS = 600_000;
 export const TEST_TIMEOUT_MS = 20_000;
 export const WATCH_MS = 2000;
@@ -153,12 +156,18 @@ function firstLine(text: string): string {
   return text.trim().split("\n")[0]?.trim().slice(0, 120) ?? "";
 }
 
+function withEffort(provider: Provider, effort: string): Provider {
+  const { effort: _, ...rest } = provider;
+  return effort ? { ...rest, effort } : rest;
+}
+
 export class Maker {
   private host: Host;
   private turns = new Turns();
   private cancel: Cancel | null = null;
   private watch: number | null = null;
   private history: History;
+  private listing = new Map<string, Cancel>();
   leases = new Leases();
   view: View = {
     ready: false,
@@ -212,11 +221,12 @@ export class Maker {
     const stored = await this.host.kv.get(SELECTED_KEY);
     const selected = providers.find((provider) => provider.id === stored)?.id ?? providers[0]?.id ?? null;
     const history = await this.history.load();
+    const models = storedModels(await this.host.kv.get(MODELS_KEY).catch(() => null), providers);
     const keyHints: Record<string, string> = {};
     for (const provider of providers) {
       if (!isCli(provider.kind)) keyHints[provider.id] = keyHint(await this.host.secrets.get(secretName(provider)).catch(() => null));
     }
-    this.changed({ ready: true, providers, selected, history: [...history], keyHints });
+    this.changed({ ready: true, providers, selected, history: [...history], keyHints, models });
     for (const provider of providers) {
       if (isCli(provider.kind)) void this.testProvider(provider.id);
     }
@@ -261,10 +271,22 @@ export class Maker {
     const chosen = model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200);
     const provider = this.provider(id);
     if (!provider || provider.model === chosen) return;
+    const effort = keptEffort(provider, chosen, this.view.models[id]);
     try {
-      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? { ...each, model: chosen } : each)));
+      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? withEffort({ ...each, model: chosen }, effort) : each)));
     } catch (error) {
       this.changed({ error: `Couldn't save the model: ${messageOf(error)}` });
+    }
+  }
+
+  async setEffort(id: string, effort: string): Promise<void> {
+    const provider = this.provider(id);
+    if (!provider || (provider.effort ?? "") === effort) return;
+    if (effort && !currentChoice(provider, this.view.models[id])?.efforts?.includes(effort)) return;
+    try {
+      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? withEffort(each, effort) : each)));
+    } catch (error) {
+      this.changed({ error: `Couldn't save the effort: ${messageOf(error)}` });
     }
   }
 
@@ -275,39 +297,61 @@ export class Maker {
   private forgetModels(id: string): void {
     const models = { ...this.view.models };
     delete models[id];
+    this.listing.get(id)?.cancel();
+    this.listing.delete(id);
     this.changed({ models });
+    this.keepModels();
+  }
+
+  private keepModels(): void {
+    const kept = Object.entries(this.view.models).filter(([, list]) => list.choices.length);
+    void this.host.kv.set(MODELS_KEY, Object.fromEntries(kept.map(([id, list]) => [id, list.choices]))).catch(() => {});
+  }
+
+  private modelsAge(id: string): number {
+    const list = this.view.models[id];
+    return list ? this.host.now() - list.at : Infinity;
+  }
+
+  readyModels(): void {
+    const provider = this.provider(this.view.selected);
+    if (this.view.ready && !this.view.busy && provider && isCli(provider.kind) && this.modelsAge(provider.id) >= MODELS_RENEW_MS) void this.loadModels(provider.id);
   }
 
   async loadModels(id: string): Promise<void> {
     const provider = this.provider(id);
     const known = this.view.models[id];
-    if (!provider || (known && known.state !== "error")) return;
-    const fixed = fixedModels(provider.kind);
-    if (fixed) {
-      this.setModels(id, { state: "ready", choices: fixed, error: "" });
+    if (!provider || this.listing.has(id) || (known && known.state !== "error" && this.modelsAge(id) < MODELS_FRESH_MS)) return;
+    const at = this.host.now();
+    if (!listsModels(provider.kind)) {
+      this.setModels(id, { state: "ready", choices: [], error: "", at });
       return;
     }
-    const loading: ModelList = { state: "loading", choices: [], error: "" };
-    this.setModels(id, loading);
+    const choices = known?.choices ?? [];
     const cancel = new Cancel();
+    this.listing.set(id, cancel);
+    this.setModels(id, { state: choices.length ? "ready" : "loading", choices, error: "", at });
     this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
     let list: ModelList;
     try {
-      const choices = await this.fetchModels(provider, cancel);
-      list = choices.length ? { state: "ready", choices, error: "" } : { state: "error", choices: [], error: `${provider.name} didn't list any models.` };
+      const fetched = await this.fetchModels(provider, cancel);
+      list = fetched.length ? { state: "ready", choices: fetched, error: "", at } : { state: "error", choices, error: `${provider.name} didn't list any models.`, at };
     } catch (error) {
-      list = { state: "error", choices: [], error: messageOf(error) };
+      list = { state: "error", choices, error: messageOf(error), at };
     } finally {
       cancel.cancel();
     }
-    if (this.view.models[id] === loading) this.setModels(id, list);
+    if (this.listing.get(id) !== cancel) return;
+    this.listing.delete(id);
+    this.setModels(id, list);
+    if (list.state === "ready") this.keepModels();
   }
 
   private async fetchModels(provider: Provider, cancel: Cancel): Promise<ModelChoice[]> {
-    const plan = modelsPlan(provider.kind);
+    const plan = modelsPlan(provider);
     if (plan) {
       try {
-        const run = await this.host.processes.run({ ...plan, stdin: null, env: cliEnv(provider) }, cancel);
+        const run = await this.host.processes.run({ ...plan, env: cliEnv(provider) }, cancel);
         if (run.code !== 0) throw new ProviderError(firstLine(run.stderr) || `${plan.command} couldn't list its models.`);
         return modelsFromCli(provider.kind, run.stdout);
       } catch (error) {
@@ -385,11 +429,15 @@ export class Maker {
       return false;
     }
     const id = draft.id ?? newId(this.host.random);
+    const before = this.provider(draft.id);
+    const model = draft.model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200);
+    const effort = before?.kind === draft.kind && before.model === model ? before.effort : "";
     const provider: Provider = {
       id,
       kind: draft.kind,
       name,
-      model: draft.model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200),
+      model,
+      ...(effort ? { effort } : {}),
       baseUrl: draft.kind === "custom-api" ? draft.baseUrl.trim() : KINDS[draft.kind].baseUrl,
       command: draft.kind === "custom-cli" || draft.kind === "claude" ? draft.commandLine.slice(0, 64) : [],
       ...(configDir ? { configDir } : {}),
@@ -422,6 +470,7 @@ export class Maker {
     try {
       if (!isCli(provider.kind)) await this.host.secrets.remove(secretName(provider)).catch(() => {});
       await this.persistProviders(this.view.providers.filter((each) => each.id !== id));
+      this.forgetModels(id);
       const keyHints = { ...this.view.keyHints };
       delete keyHints[id];
       const status = { ...this.view.status };

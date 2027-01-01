@@ -565,6 +565,38 @@ fn keyed_wrappers_give_stateful_widgets_their_own_identity(app: &mut TestAppCont
     );
 }
 
+const LAYERED: &str = r#"
+export default function App(props: { layer: string }, cx: any) {
+  const [log, setLog] = cx.useState("");
+  const note = (name: string) => () => setLog((before: string) => before + name);
+  return (
+    <div class="relative size-full">
+      <text>{`log=${log}`}</text>
+      <div class="absolute inset-0" onMouseDown={note("under")} />
+      <div class={props.layer} onMouseDown={note("over")} />
+    </div>
+  );
+}
+"#;
+
+#[gpui::test]
+fn an_occluding_layer_keeps_presses_from_what_it_covers(app: &mut TestAppContext) {
+    for (layer, seen) in [
+        ("absolute inset-0", "log=overunder"),
+        ("absolute inset-0 occlude", "log=over"),
+    ] {
+        let runtime = spawn(config(&[("layered.tsx", LAYERED)]));
+        let (view, mut cx) = open(
+            app,
+            &runtime,
+            MountSpec::new("layered.tsx").props(json!({ "layer": layer })),
+        );
+        click_center(&mut cx);
+        settle(&view, &mut cx);
+        assert_eq!(view_texts(&view, &mut cx), vec![seen], "{layer}");
+    }
+}
+
 struct EagerProbe;
 
 impl NativeWidget for EagerProbe {
