@@ -10,7 +10,7 @@ use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui::{
     AnyElement, App, Bounds, Context, DispatchPhase, MouseButton, MouseExitEvent, MouseMoveEvent,
-    SharedString, Styled, Task, Window, canvas, div, prelude::*,
+    SharedString, Styled, Task, Window, WindowControlArea, canvas, div, prelude::*,
 };
 
 use crate::chrome_slots::{self, DockPanel};
@@ -371,6 +371,7 @@ impl BrowserWindowView {
             .group(group.clone())
             .place_at(placed.target)
             .occlude()
+            .window_control_area(WindowControlArea::Client)
             .cursor_pointer()
             .a11y_raw(Role::Button, panel.title.clone())
             .when(placed.tab, |this| {

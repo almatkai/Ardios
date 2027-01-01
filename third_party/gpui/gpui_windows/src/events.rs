@@ -1160,13 +1160,16 @@ impl WindowsWindowInner {
         }
 
         let callback = self.state.callbacks.hit_test_window_control.take();
+        let mut takes_clicks = false;
         let drag_area = if let Some(mut callback) = callback {
             let area = callback();
             self.state
                 .callbacks
                 .hit_test_window_control
                 .set(Some(callback));
+            takes_clicks = area == Some(WindowControlArea::Client);
             area.and_then(|area| match area {
+                WindowControlArea::Client => None,
                 WindowControlArea::Drag if self.is_movable => Some(HTCAPTION as _),
                 WindowControlArea::Drag => None,
                 WindowControlArea::Close => Some(HTCLOSE as _),
@@ -1200,7 +1203,9 @@ impl WindowsWindowInner {
         if self.is_resizable && !self.state.is_maximized() && self.corners_are_shaped() {
             let mut client = RECT::default();
             unsafe { GetClientRect(handle, &mut client) }.log_err();
-            if let Some(edge) = crate::window_frame::inner_resize_edge(client, cursor_point, dpi) {
+            if let Some(edge) =
+                crate::window_frame::inner_resize_edge(client, cursor_point, dpi, takes_clicks)
+            {
                 return Some(edge as _);
             }
         }

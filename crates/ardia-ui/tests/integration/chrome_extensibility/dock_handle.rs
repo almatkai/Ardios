@@ -80,6 +80,11 @@ fn the_right_edge_shows_a_thin_handle_and_only_a_click_opens_the_panel(cx: &mut 
         assert!(f32::from(line.left()) >= card.right(), "{line:?} {card:?}");
     }
     assert!(target.contains(&line.center()));
+    assert_eq!(
+        opened.visual(cx).window_control_under_mouse(),
+        Some(gpui::WindowControlArea::Client),
+        "a click on the handle is not a grab of the window edge"
+    );
     opened.settle(cx);
     assert!(
         opened.bounds(cx, "panel:chat").is_none(),
