@@ -71,9 +71,10 @@ usual header above the view and leaves the slot empty.
 A right dock with `"edgeHandle": true` can be opened from the right edge of the window. While its panel
 isn't shown, moving the pointer to that edge, beside the page, shows a thin line at the pointer's height,
 and a click on it opens the panel the way it was last shown, as a side panel or a floating window. The
-line fades when the pointer leaves. It doesn't show in a full-screen page, while the page holds the
-pointer, or while the sidebar is on the right. The key doesn't change what the user approved, and an
-older Ardia ignores it.
+line fades when the pointer leaves. On macOS it shows from 24 pt before the edge and floats over the page,
+56 pt clear of the edge, so a Dock on the right doesn't cover it. It doesn't show in a full-screen page,
+while the page holds the pointer, or while the sidebar is on the right. The key doesn't change what the
+user approved, and an older Ardia ignores it.
 
 ## Plugin settings and grants
 

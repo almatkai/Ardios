@@ -441,6 +441,10 @@ pub fn main() {
         ),
         ("sidebar-close", edge_reveal::film_the_sidebar_closing),
         (
+            "dock-edge-line",
+            edge_reveal::film_the_line_at_the_right_edge,
+        ),
+        (
             "full-screen-edge-sidebar",
             edge_reveal::shoot_the_full_screen_edge_sidebar_dismissed,
         ),

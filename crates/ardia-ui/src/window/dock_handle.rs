@@ -34,7 +34,9 @@ const EDGE: DockEdge = DockEdge::Right;
 const WIDEST_BAND: f32 = 12.0;
 const STAY_SLACK: f32 = 16.0;
 const TARGET_HEIGHT: f32 = 64.0;
-const TARGET_OVER_PAGE: f32 = 12.0;
+const FLOAT_REVEAL: f32 = 24.0;
+const FLOAT_CLEAR_OF_EDGE: f32 = 56.0;
+const FLOAT_WIDTH: f32 = 16.0;
 const ROOM_FOR_LINE: f32 = 6.0;
 const TAB_WIDTH: f32 = 8.0;
 const LINE: f32 = 2.0;
@@ -95,33 +97,62 @@ struct Placed {
     target: Rect,
     line_x: f32,
     tab: bool,
+    radius: f32,
 }
 
-fn place(page: Rect, width: f32, at: f32, reaches_over_page: bool) -> Placed {
+fn place(page: Rect, width: f32, at: f32, floats: bool) -> Placed {
     let gap = (width - page.right()).max(0.0);
     let h = TARGET_HEIGHT.min(page.h);
     let y = (at - h / 2.0).min(page.bottom() - h).max(page.y);
+    if floats {
+        let x = (width - FLOAT_CLEAR_OF_EDGE - FLOAT_WIDTH).max(page.x);
+        return Placed {
+            target: Rect::new(x, y, FLOAT_WIDTH, h),
+            line_x: (FLOAT_WIDTH - LINE) / 2.0,
+            tab: true,
+            radius: FLOAT_WIDTH / 2.0,
+        };
+    }
     if gap < ROOM_FOR_LINE {
         return Placed {
             target: Rect::new(page.right() - TAB_WIDTH, y, TAB_WIDTH, h),
             line_x: (TAB_WIDTH - LINE) / 2.0,
             tab: true,
+            radius: 0.0,
         };
     }
-    let inward = if reaches_over_page {
-        TARGET_OVER_PAGE.min(page.w)
-    } else {
-        0.0
-    };
     Placed {
-        target: Rect::new(page.right() - inward, y, gap + inward, h),
-        line_x: inward + (gap - LINE) / 2.0,
+        target: Rect::new(page.right(), y, gap, h),
+        line_x: (gap - LINE) / 2.0,
         tab: false,
+        radius: 0.0,
     }
 }
 
-fn band(gap: f32) -> f32 {
-    gap.clamp(reveal_band(false), WIDEST_BAND)
+fn band(gap: f32, floats: bool) -> f32 {
+    if floats {
+        FLOAT_REVEAL
+    } else {
+        gap.clamp(reveal_band(false), WIDEST_BAND)
+    }
+}
+
+fn column(gap: f32, floats: bool, shown: bool) -> f32 {
+    match (shown, floats) {
+        (false, _) => band(gap, floats),
+        (true, true) => FLOAT_CLEAR_OF_EDGE + FLOAT_WIDTH + STAY_SLACK,
+        (true, false) => gap + STAY_SLACK,
+    }
+}
+
+fn over_pages() -> EdgeStripOverPages {
+    PlatformProfile::for_os(crate::window::caption_buttons::platform())
+        .input
+        .edge_strip_over_pages
+}
+
+fn floats() -> bool {
+    over_pages() == EdgeStripOverPages::LeftToPage
 }
 
 pub(crate) struct DockHandle {
@@ -196,7 +227,7 @@ impl BrowserWindowView {
         if wanted {
             ardia_telemetry::counts::count("dock_edge_handles_shown");
         }
-        let time = if self.reduce_motion(cx) {
+        let time = if wanted || self.reduce_motion(cx) {
             Duration::ZERO
         } else {
             duration::FAST
@@ -221,8 +252,8 @@ impl BrowserWindowView {
         let scale = crate::scale::current();
         let [x, y] = event.point.map(|along| along / scale);
         let gap = layout.width - layout.page().right();
-        let at_edge =
-            x >= layout.width - band(gap) && (x < layout.width || edge_strip_over_page(gap));
+        let at_edge = x >= layout.width - band(gap, floats())
+            && (x < layout.width || edge_strip_over_page(gap));
         let over = event.over && (self.dock_handle.shown() || at_edge);
         self.dock_edge(EdgeSource::Native, over.then_some(y), window, cx);
     }
@@ -259,16 +290,18 @@ impl BrowserWindowView {
         let page = layout.page();
         let gap = (layout.width - page.right()).max(0.0);
         let shown = self.dock_handle.shown();
+        let over_pages = over_pages();
+        let floats = floats();
         let zone = Zone {
             width: layout.width,
             top: page.y,
             bottom: page.bottom(),
-            column: if shown { gap + STAY_SLACK } else { band(gap) },
+            column: column(gap, floats, shown),
         };
         let strip_over_page = edge_strip_over_page(gap);
         let scale = crate::scale::current();
         let native = SidebarEdgeWatch {
-            hold: if shown || strip_over_page {
+            hold: if shown || strip_over_page || floats {
                 zone.column * scale
             } else {
                 0.0
@@ -285,16 +318,8 @@ impl BrowserWindowView {
                 Some((native, Arc::clone(&self.dock_handle.sink))),
             );
         }
-        let over_pages = PlatformProfile::for_os(crate::window::caption_buttons::platform())
-            .input
-            .edge_strip_over_pages;
         let opacity = self.dock_handle.motion.value(motion_clock::now());
-        let placed = place(
-            page,
-            layout.width,
-            self.dock_handle.pointer.at,
-            over_pages == EdgeStripOverPages::LeftToPage,
-        );
+        let placed = place(page, layout.width, self.dock_handle.pointer.at, floats);
         let held = self
             .dock_handle
             .pointer
@@ -350,8 +375,19 @@ impl BrowserWindowView {
             .cursor_pointer()
             .a11y_raw(Role::Button, panel.title.clone())
             .when(placed.tab, |this| {
-                this.child(crate::content::web_slot::page_hole(0.0))
+                this.child(crate::content::web_slot::page_hole(placed.radius))
+                    .rounded(px(placed.radius))
                     .bg(p.card)
+            })
+            .when(placed.radius > 0.0, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(placed.radius))
+                        .border_1()
+                        .border_color(p.card_edge),
+                )
             })
             .child(
                 div()
@@ -469,10 +505,37 @@ mod tests {
         assert_eq!((framed.target.x, framed.target.w), (991.0, 9.0));
         assert_eq!(framed.target.y + framed.target.h / 2.0, 300.0);
         assert!(!framed.tab && framed.line_x == 3.5);
-        let wide = place(PAGE, 1000.0, 300.0, true);
-        assert_eq!(wide.target.right(), 1000.0);
-        assert_eq!(wide.target.x + wide.line_x, framed.target.x + framed.line_x);
-        assert!(wide.target.w > framed.target.w);
+    }
+
+    #[test]
+    fn a_floating_line_stands_clear_of_the_edge_with_or_without_a_frame() {
+        for page in [PAGE, Rect { w: 991.0, ..PAGE }] {
+            let placed = place(page, 1000.0, 300.0, true);
+            assert_eq!(1000.0 - placed.target.right(), FLOAT_CLEAR_OF_EDGE);
+            assert!(placed.tab && placed.radius == placed.target.w / 2.0);
+            assert_eq!(placed.line_x + LINE / 2.0, placed.target.w / 2.0);
+            assert_eq!(placed.target.y + placed.target.h / 2.0, 300.0);
+        }
+        let narrow = Rect { w: 40.0, ..PAGE };
+        assert_eq!(place(narrow, 50.0, 300.0, true).target.x, narrow.x);
+    }
+
+    #[test]
+    fn a_floating_line_shows_near_the_edge_and_stays_until_the_pointer_passes_it() {
+        let zone = |shown| Zone {
+            width: 1000.0,
+            top: PAGE.y,
+            bottom: PAGE.bottom(),
+            column: column(9.0, true, shown),
+        };
+        let line = place(PAGE, 1000.0, 300.0, true).target;
+        assert!(zone(false).over(976.0, 300.0) && !zone(false).over(975.0, 300.0));
+        assert!(!zone(false).over(line.right(), 300.0));
+        for x in [999.0, 976.0, line.right(), line.x] {
+            assert!(zone(true).over(x, 300.0), "{x}");
+        }
+        assert!(!zone(true).over(line.x - STAY_SLACK - 1.0, 300.0));
+        assert_eq!(column(9.0, false, true), 9.0 + STAY_SLACK);
     }
 
     #[test]
@@ -482,13 +545,14 @@ mod tests {
             place(PAGE, 1000.0, 690.0, false).target.bottom(),
             PAGE.bottom()
         );
-        let flush = place(PAGE, PAGE.right(), 300.0, true);
+        let flush = place(PAGE, PAGE.right(), 300.0, false);
         assert!(flush.tab);
         assert_eq!(flush.target.right(), PAGE.right());
     }
 
     #[test]
     fn the_edge_is_the_frame_beside_the_page_or_three_points_without_one() {
+        let band = |gap| band(gap, false);
         assert_eq!((band(0.0), band(9.0), band(40.0)), (3.0, 9.0, WIDEST_BAND));
         let zone = Zone {
             width: 1000.0,
