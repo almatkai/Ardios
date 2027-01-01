@@ -75,7 +75,6 @@ fn the_right_edge_shows_a_thin_handle_and_only_a_click_opens_the_panel(cx: &mut 
             move_to(&opened, cx, at, y);
             assert!(shown(&opened, cx), "it waits for the pointer at {at}");
         }
-        move_to(&opened, cx, x, y);
     } else {
         assert!(f32::from(line.left()) >= card.right(), "{line:?} {card:?}");
     }
