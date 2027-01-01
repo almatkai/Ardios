@@ -4,7 +4,7 @@ import { SHOWN_CHOICES, chosenModel, currentChoice, effortLabel, matchingModels,
 import { KINDS, isCli } from "../providers.ts";
 import type { Provider } from "../providers.ts";
 import { siteOf, tildePath } from "../targets.ts";
-import { ProviderMark } from "./parts.tsx";
+import { Floating, ProviderMark } from "./parts.tsx";
 
 export type PageTab = { url: string; title: string; favicon?: string | null; incognito?: boolean; private?: boolean } | null;
 
@@ -143,8 +143,8 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
   };
   const exact = offered.some((choice) => choice.id === typed);
   return (
-    <div class="flex flex-col rounded-2xl bg-elevated border border-border shadow-lg shrink-0 overflow-hidden">
-      <div class="flex flex-col gap-1 p-2 max-h-[400px] overflow-y-scroll">
+    <Floating>
+      <div class="flex flex-col gap-1 p-2 min-h-0 max-h-[400px] overflow-y-scroll">
         <div class="px-2 pt-1 text-xs font-semibold text-muted shrink-0">Provider</div>
         {maker.view.providers.map((each) => (
           <PickerRow
@@ -205,6 +205,6 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
         <Icon name="slider.horizontal.3" size={12} color="muted" />
         <div class="text-xs">{isCli(provider.kind) ? "Add or edit providers" : "Add or edit providers and keys"}</div>
       </div>
-    </div>
+    </Floating>
   );
 }

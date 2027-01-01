@@ -1,5 +1,5 @@
 import type { Child } from "ardia/ui";
-import { Animated, Icon, Markdown } from "ardia/widgets";
+import { Animated, Icon, LiquidGlass, Markdown } from "ardia/widgets";
 import { extensionOf } from "../validate.ts";
 import type { ProviderKind } from "../providers.ts";
 
@@ -61,6 +61,19 @@ export function IconButton(props: { icon: string; onClick: () => void; on?: bool
       }}
     >
       <Icon name={props.icon} size={14} color={props.on ? "foreground" : "muted"} />
+    </div>
+  );
+}
+
+export function ClickAway(props: { everywhere?: boolean; onClick: () => void }) {
+  return <div class={`absolute occlude ${props.everywhere ? "-inset-[4096px]" : "inset-0"}`} onClick={() => props.onClick()} />;
+}
+
+export function Floating(props: { children: Child; place?: string }) {
+  return (
+    <div class={`flex flex-col min-h-0 rounded-2xl shadow-lg occlude ${props.place ?? "relative"}`}>
+      <LiquidGlass radius={16} tint={1} />
+      <div class="relative flex flex-col min-h-0 rounded-2xl bg-elevated border border-border overflow-hidden">{props.children}</div>
     </div>
   );
 }

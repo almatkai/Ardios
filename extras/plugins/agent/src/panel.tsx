@@ -7,7 +7,7 @@ import { FOLLOWING, followNonce, followStamp, followViewport } from "./follow.ts
 import type { Follow, Viewport } from "./follow.ts";
 import { siteOf } from "./targets.ts";
 import { clock } from "./agent/activity.ts";
-import { Button, Card, IconButton, Pulse, when } from "./ui/parts.tsx";
+import { Button, Card, ClickAway, Floating, IconButton, Pulse, when } from "./ui/parts.tsx";
 import type { Confirm } from "./ui/parts.tsx";
 import { ActivityLine, ConfirmCard, ProblemCard, TurnView } from "./ui/turns.tsx";
 import { Composer, Picker, selectedProvider } from "./ui/composer.tsx";
@@ -80,23 +80,29 @@ function Header(props: { page: Page; menu: boolean; setMenu: (open: boolean) => 
     );
   }
   return (
-    <div class="flex flex-col shrink-0">
-      <Bar>
-        <div class="flex-1 min-w-0 pl-2 text-sm font-semibold truncate">{agent.view.title || "New chat"}</div>
-        <IconButton icon="clock.arrow.circlepath" onClick={() => go("conversations")} />
-        <IconButton icon="plus" off={agent.view.busy} onClick={() => props.fresh()} />
-        <IconButton icon="ellipsis" on={props.menu} onClick={() => props.setMenu(!props.menu)} />
-      </Bar>
-      {props.menu ? (
-        <div class="flex flex-col mx-2 mb-1 p-1 rounded-xl bg-elevated border border-border">
+    <Bar>
+      <div class="flex-1 min-w-0 pl-2 text-sm font-semibold truncate">{agent.view.title || "New chat"}</div>
+      <IconButton icon="clock.arrow.circlepath" onClick={() => go("conversations")} />
+      <IconButton icon="plus" off={agent.view.busy} onClick={() => props.fresh()} />
+      <IconButton icon="ellipsis" on={props.menu} onClick={() => props.setMenu(!props.menu)} />
+    </Bar>
+  );
+}
+
+function PageMenu(props: { go: (page: Page) => void; close: () => void }) {
+  return (
+    <div class="absolute inset-0">
+      <ClickAway onClick={props.close} />
+      <Floating place="absolute top-[44px] right-2 w-[200px]">
+        <div class="flex flex-col p-1">
           {MENU.map((item) => (
-            <div key={item.page} class="flex flex-row items-center gap-2 px-2 py-2 rounded-lg cursor-pointer hover:bg-surface-hover" onClick={() => go(item.page)}>
+            <div key={item.page} class="flex flex-row items-center gap-2 px-2 py-2 rounded-xl cursor-pointer hover:bg-surface-hover" onClick={() => props.go(item.page)}>
               <Icon name={item.icon} size={13} color="muted" />
               <div class="flex-1 min-w-0 text-xs">{TITLES[item.page]}</div>
             </div>
           ))}
         </div>
-      ) : null}
+      </Floating>
     </div>
   );
 }
@@ -271,6 +277,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     setOlder(false);
     setPicking(!picking);
   };
+  const closePicker = () => setPicking(false);
   const decide = (yes: boolean) => {
     const pending = confirm;
     setConfirm(null);
@@ -285,50 +292,61 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     if (follow.current.bumps !== before.bumps) rerender();
   };
   if (follow.current.stuck || view.pending) nonce.current = followNonce(followStamp(view), follow.current);
+  const choosing = picking && !view.busy;
   const card = result ? <ResultCard result={result} open={open} setOpen={setOpen} refine={refine} setRefine={setRefine} change={change} /> : null;
   const madeAt = result?.madeBy ? view.turns.map((turn) => turn.resultId).lastIndexOf(result.madeBy) : -1;
   return (
-    <div class="flex flex-col size-full bg-background text-foreground">
+    <div class="relative flex flex-col size-full overflow-hidden bg-background text-foreground">
       <Header page={page} menu={menu} setMenu={setMenu} go={go} fresh={fresh} />
       {!maker.view.ready || !view.ready ? (
         <div class="flex-1 px-4 text-sm text-muted">Loading…</div>
       ) : page === "chat" ? (
         <div class="flex flex-col flex-1 min-h-0 gap-3 px-3 pb-3">
-          <ScrollView direction="vertical" class="flex-1 min-h-0" scrollTop={1e9} scrollNonce={nonce.current} onViewport={watch}>
-            <div class="flex flex-col gap-4 pt-1 pb-1">
-              {view.turns.length === 0 && !(result && !result.madeBy) ? <Welcome tab={tab} send={send} setDraft={setDraft} go={go} /> : null}
-              {view.turns.map((turn, index) => (
-                <TurnView
-                  key={`t${index}`}
-                  turn={turn}
-                  index={index}
-                  live={view.busy && index === view.turns.length - 1}
-                  open={open}
-                  setOpen={setOpen}
-                  group={group}
-                  setGroup={setGroup}
-                  result={index === madeAt ? card : null}
-                />
-              ))}
-              {result && !result.madeBy ? card : null}
-              <ActivityLine beat={beat} />
-              {view.pending ? <ConfirmCard pending={view.pending} /> : null}
-              <ProblemCard />
-              <Status beat={beat} />
-            </div>
-          </ScrollView>
-          {picking && !view.busy ? <Picker query={query} setQuery={setQuery} older={older} showOlder={() => setOlder(true)} close={() => setPicking(false)} manage={() => go("providers")} /> : null}
-          <Composer
-            placeholder={view.turns.length ? "Ask a follow-up…" : "Ask or tell the Agent…"}
-            value={draft}
-            onChange={(value: string) => setDraft(value)}
-            onSend={send}
-            minLines={2}
-            busy={view.busy}
-            onStop={() => agent.stop()}
-            tab={tab}
-            picker={{ open: picking && !view.busy, toggle: togglePicker }}
-          />
+          <div class="relative flex flex-col flex-1 min-h-0">
+            <ScrollView direction="vertical" class="flex-1 min-h-0" scrollTop={1e9} scrollNonce={nonce.current} onViewport={watch}>
+              <div class="flex flex-col gap-4 pt-1 pb-1">
+                {view.turns.length === 0 && !(result && !result.madeBy) ? <Welcome tab={tab} send={send} setDraft={setDraft} go={go} /> : null}
+                {view.turns.map((turn, index) => (
+                  <TurnView
+                    key={`t${index}`}
+                    turn={turn}
+                    index={index}
+                    live={view.busy && index === view.turns.length - 1}
+                    open={open}
+                    setOpen={setOpen}
+                    group={group}
+                    setGroup={setGroup}
+                    result={index === madeAt ? card : null}
+                  />
+                ))}
+                {result && !result.madeBy ? card : null}
+                <ActivityLine beat={beat} />
+                {view.pending ? <ConfirmCard pending={view.pending} /> : null}
+                <ProblemCard />
+                <Status beat={beat} />
+              </div>
+            </ScrollView>
+            {choosing ? (
+              <div class="absolute inset-0 flex flex-col justify-end">
+                <ClickAway everywhere onClick={closePicker} />
+                <Picker query={query} setQuery={setQuery} older={older} showOlder={() => setOlder(true)} close={closePicker} manage={() => go("providers")} />
+              </div>
+            ) : null}
+          </div>
+          <div class="relative flex flex-col shrink-0">
+            <Composer
+              placeholder={view.turns.length ? "Ask a follow-up…" : "Ask or tell the Agent…"}
+              value={draft}
+              onChange={(value: string) => setDraft(value)}
+              onSend={send}
+              minLines={2}
+              busy={view.busy}
+              onStop={() => agent.stop()}
+              tab={tab}
+              picker={{ open: choosing, toggle: togglePicker }}
+            />
+            {choosing ? <ClickAway onClick={closePicker} /> : null}
+          </div>
         </div>
       ) : (
         <div class="flex flex-col flex-1 min-h-0 gap-3 px-3 pb-3 overflow-y-scroll">
@@ -338,6 +356,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
           {page === "conversations" ? <Conversations confirm={setConfirm} open={reopen} /> : null}
         </div>
       )}
+      {menu && page === "chat" ? <PageMenu go={go} close={() => setMenu(false)} /> : null}
       <Modal
         open={confirm !== null}
         title={confirm?.title ?? ""}

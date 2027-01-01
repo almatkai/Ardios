@@ -239,6 +239,9 @@ impl Materializer<'_> {
     {
         if let Some(style) = style {
             element.style().refine(&style.base);
+            if style.occludes {
+                element = element.occlude();
+            }
             if let Some(hover) = &style.hover {
                 let hover = hover.clone();
                 element = element.hover(move |base| refined(base, &hover));
