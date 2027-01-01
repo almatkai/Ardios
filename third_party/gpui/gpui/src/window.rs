@@ -1027,6 +1027,9 @@ pub enum WindowControlArea {
     Max,
     /// An area that allows minimizing of the platform window.
     Min,
+    /// An area that takes its own clicks where the platform window would
+    /// otherwise resize from inside its edge.
+    Client,
 }
 
 /// An identifier for a [Hitbox] which also includes [HitboxBehavior].

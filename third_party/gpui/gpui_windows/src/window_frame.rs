@@ -32,6 +32,7 @@ const FIRST_BUILD_WITH_CORNER_PREFERENCE: u32 = 22000;
 const CORNER_RADIUS: i32 = 16;
 const REGION_CORNER_SLACK: i32 = 6;
 const REGION_RESIZE_EDGE: i32 = 5;
+const REGION_RESIZE_EDGE_UNDER_CLIENT: i32 = 3;
 const REGION_RESIZE_CORNER: i32 = 10;
 
 const FRAME_MARGINS: MARGINS = MARGINS {
@@ -276,8 +277,20 @@ pub(crate) fn square_window_corners(hwnd: HWND) {
     unsafe { SetWindowRgn(hwnd, None, true) };
 }
 
-pub(crate) fn inner_resize_edge(client: RECT, point: POINT, dpi: u32) -> Option<u32> {
-    let edge = scaled_for_dpi(REGION_RESIZE_EDGE, dpi);
+pub(crate) fn inner_resize_edge(
+    client: RECT,
+    point: POINT,
+    dpi: u32,
+    takes_clicks: bool,
+) -> Option<u32> {
+    let edge = scaled_for_dpi(
+        if takes_clicks {
+            REGION_RESIZE_EDGE_UNDER_CLIENT
+        } else {
+            REGION_RESIZE_EDGE
+        },
+        dpi,
+    );
     let corner = scaled_for_dpi(REGION_RESIZE_CORNER, dpi);
     let near_left = point.x < corner;
     let near_right = point.x >= client.right - corner;
@@ -901,7 +914,7 @@ mod tests {
             right: 800,
             bottom: 600,
         };
-        let at = |x, y| inner_resize_edge(client, POINT { x, y }, USER_DEFAULT_SCREEN_DPI);
+        let at = |x, y| inner_resize_edge(client, POINT { x, y }, USER_DEFAULT_SCREEN_DPI, false);
         assert_eq!(at(400, 300), None);
         assert_eq!(at(400, 2), None, "the top edge keeps its own hit test");
         assert_eq!(at(1, 300), Some(HTLEFT));
@@ -912,13 +925,40 @@ mod tests {
         assert_eq!(at(8, 597), Some(HTBOTTOMLEFT));
         assert_eq!(at(798, 592), Some(HTBOTTOMRIGHT));
         assert_eq!(at(6, 300), None);
-        let doubled =
-            inner_resize_edge(client, POINT { x: 8, y: 300 }, 2 * USER_DEFAULT_SCREEN_DPI);
+        let doubled = inner_resize_edge(
+            client,
+            POINT { x: 8, y: 300 },
+            2 * USER_DEFAULT_SCREEN_DPI,
+            false,
+        );
         assert_eq!(
             doubled,
             Some(HTLEFT),
             "the grip grows with the display scale"
         );
+    }
+
+    #[test]
+    fn an_area_that_takes_clicks_leaves_the_outermost_pixels_to_the_resize() {
+        let client = RECT {
+            left: 0,
+            top: 0,
+            right: 800,
+            bottom: 600,
+        };
+        let at = |x, scale| {
+            inner_resize_edge(
+                client,
+                POINT { x, y: 300 },
+                scale * USER_DEFAULT_SCREEN_DPI,
+                true,
+            )
+        };
+        assert_eq!(at(799, 1), Some(HTRIGHT));
+        assert_eq!(at(797, 1), Some(HTRIGHT));
+        assert_eq!(at(796, 1), None);
+        assert_eq!(at(794, 2), Some(HTRIGHT));
+        assert_eq!(at(793, 2), None);
     }
 
     #[test]
