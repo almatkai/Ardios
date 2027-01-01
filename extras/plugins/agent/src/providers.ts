@@ -23,7 +23,6 @@ export type KindInfo = {
   via: "cli" | "api";
   bin: string;
   install: string;
-  defaultModel: string;
   modelHint: string;
   baseUrl: string;
   keyRequired: boolean;
@@ -36,7 +35,6 @@ const cli = (label: string, bin: string, install: string, modelHint: string): Ki
   via: "cli",
   bin,
   install,
-  defaultModel: "",
   modelHint,
   baseUrl: "",
   keyRequired: false,
@@ -44,24 +42,26 @@ const cli = (label: string, bin: string, install: string, modelHint: string): Ki
   host: "",
 });
 
+const PICK_LATER = "Pick one from the list after saving, or type a name";
+
 export const KINDS: Record<ProviderKind, KindInfo> = {
   claude: cli(
     "Claude Code",
     "claude",
     "Install Claude Code (npm install -g @anthropic-ai/claude-code), then run claude once in Terminal to sign in with your Claude account.",
-    "Empty uses your Claude Code default; or sonnet, opus, or a full model name",
+    "Empty uses your Claude Code default; or a model name",
   ),
   codex: cli(
     "OpenAI Codex (ChatGPT)",
     "codex",
     "Install Codex (npm install -g @openai/codex), then run codex login in Terminal to sign in with your ChatGPT account.",
-    "Empty uses your Codex default; or a model name like gpt-5",
+    "Empty uses your Codex default; or a model name",
   ),
   gemini: cli(
     "Gemini CLI",
     "gemini",
     "Install the Gemini CLI (npm install -g @google/gemini-cli), then run gemini once in Terminal to sign in with your Google account.",
-    "Empty uses your Gemini CLI default; or a model name like gemini-2.5-pro",
+    "Empty uses your Gemini CLI default; or a model name",
   ),
   opencode: cli(
     "OpenCode",
@@ -80,8 +80,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "claude-sonnet-5-5",
-    modelHint: "A Claude model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://api.anthropic.com/v1",
     keyRequired: true,
     keysUrl: "https://console.anthropic.com/settings/keys",
@@ -92,8 +91,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "gpt-5",
-    modelHint: "An OpenAI model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://api.openai.com/v1",
     keyRequired: true,
     keysUrl: "https://platform.openai.com/api-keys",
@@ -104,8 +102,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "openrouter/auto",
-    modelHint: "An OpenRouter model id like anthropic/claude-sonnet-4.5",
+    modelHint: PICK_LATER,
     baseUrl: "https://openrouter.ai/api/v1",
     keyRequired: true,
     keysUrl: "https://openrouter.ai/settings/keys",
@@ -116,8 +113,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "gemini-pro-latest",
-    modelHint: "A Gemini model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     keyRequired: true,
     keysUrl: "https://aistudio.google.com/apikey",
@@ -128,8 +124,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "",
-    modelHint: "The model name your server uses, like llama3.1",
+    modelHint: "The model name your server uses",
     baseUrl: "http://localhost:11434/v1",
     keyRequired: false,
     keysUrl: "",
@@ -189,7 +184,7 @@ export function newProvider(kind: ProviderKind, id: string, existing: Provider[]
   const taken = new Set(existing.map((provider) => provider.name));
   let name = info.label;
   for (let count = 2; taken.has(name); count++) name = `${info.label} ${count}`;
-  return { id, kind, name, model: info.defaultModel, baseUrl: info.baseUrl, command: [] };
+  return { id, kind, name, model: "", baseUrl: info.baseUrl, command: [] };
 }
 
 function shortText(value: unknown, limit: number): string {
@@ -480,9 +475,9 @@ function base(provider: Provider): string {
 }
 
 function modelOf(provider: Provider): string {
-  const typed = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  const typed = provider.model.trim();
   const model = provider.kind === "gemini-api" ? typed.replace(/^models\//, "") : typed;
-  if (!model) throw new ProviderError(`Enter a model name for ${provider.name}.`);
+  if (!model) throw new ProviderError(`Pick a model for ${provider.name} first.`);
   if (/[\s/?#]/.test(model) && provider.kind === "gemini-api") throw new ProviderError("A Gemini model name has no spaces or slashes.");
   return model;
 }

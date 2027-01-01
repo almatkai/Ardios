@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { choiceLabel, chosenModel, effortLabel, keptEffort, matchingModels, modelsFromApi, modelsFromCli, offeredModels } from "../src/models.ts";
+import { choiceLabel, chosenModel, effortLabel, keptEffort, lacksModel, matchingModels, modelsFromApi, modelsFromCli, offeredModels } from "../src/models.ts";
 import { modelsRequest, newProvider, normalizeProviders, secretName } from "../src/providers.ts";
-import { Maker, PROVIDERS_KEY, SELECTED_KEY } from "../src/maker.ts";
+import { MODELS_FRESH_MS, MODELS_KEY, MODELS_RENEW_MS, Maker, PROVIDERS_KEY, SELECTED_KEY } from "../src/maker.ts";
 import { fakeHost, fakeNet, until } from "./fakes.ts";
 import type { Served } from "./fakes.ts";
 
@@ -39,7 +39,7 @@ test("Claude Code's own list gives exact versions, what the default is, effort l
     { id: "haiku", label: "Haiku 5.5" },
     { id: "claude-opus-4-6", label: "Opus 4.6", efforts: ["low", "medium", "high", "max"], older: true },
   ]);
-  const list = { state: "ready" as const, choices, error: "" };
+  const list = { state: "ready" as const, choices, error: "", at: 0 };
   const claude = newProvider("claude", "c");
   assert.equal(chosenModel(claude, list), "Opus 5.6");
   assert.equal(choiceLabel({ ...claude, model: "opus", effort: "xhigh" }, list), "Claude Code · Opus 5.6 · Extra High");
@@ -48,7 +48,7 @@ test("Claude Code's own list gives exact versions, what the default is, effort l
 });
 
 test("an effort stays only with a model that takes it", () => {
-  const list = { state: "ready" as const, choices: modelsFromCli("claude", claudeReply(CLAUDE_MODELS)), error: "" };
+  const list = { state: "ready" as const, choices: modelsFromCli("claude", claudeReply(CLAUDE_MODELS)), error: "", at: 0 };
   const claude = { ...newProvider("claude", "c"), model: "opus", effort: "xhigh" };
   assert.equal(keptEffort(claude, "", list), "xhigh");
   assert.equal(keptEffort(claude, "haiku", list), "");
@@ -78,7 +78,7 @@ test("the maker asks Claude Code for its models, saves an effort, and drops it w
     const spawned = world.node.spawned.length;
     maker.readyModels();
     assert.equal(world.node.spawned.length, spawned);
-    assert.deepEqual(maker.view.models.a!.choices.map((choice) => choice.label), ["Fable", "Opus", "Sonnet", "Haiku"]);
+    assert.deepEqual(maker.view.models.a!.choices, []);
     await maker.setEffort("a", "high");
     assert.equal(maker.view.providers[0]!.effort, undefined);
     await until(() => maker.view.models.a!.state !== "loading");
@@ -98,21 +98,24 @@ test("the maker asks Claude Code for its models, saves an effort, and drops it w
   }
 });
 
-test("Claude Code's short names stay on offer when it can't list its models", async () => {
+test("no model names are made up when Claude Code can't list its models", async () => {
   const world = fakeHost();
   await world.kv.set(PROVIDERS_KEY, [{ id: "a", kind: "claude", name: "Mine", model: "opus", baseUrl: "", command: [process.execPath, "-e", "process.exit(3)", "--"] }]);
   const maker = new Maker(world.host);
   await maker.start();
   await maker.loadModels("a");
   assert.equal(maker.view.models.a!.state, "error");
-  assert.deepEqual(maker.view.models.a!.choices.map((choice) => choice.id), ["fable", "opus", "sonnet", "haiku"]);
+  assert.deepEqual(maker.view.models.a!.choices, []);
+  const spawned = world.node.spawned.length;
+  maker.readyModels();
+  assert.equal(world.node.spawned.length, spawned);
 });
 
-test("Claude Code offers its default and the names it knows", () => {
+test("before the list arrives only the default and the chosen name are on offer", () => {
   const claude = newProvider("claude", "c");
-  assert.deepEqual(offeredModels(claude, undefined).map((choice) => choice.id), ["", "fable", "opus", "sonnet", "haiku"]);
+  assert.deepEqual(offeredModels(claude, undefined).map((choice) => choice.id), [""]);
   assert.equal(choiceLabel(claude, undefined), "Claude Code");
-  assert.equal(choiceLabel({ ...claude, model: "opus" }, undefined), "Claude Code · Opus");
+  assert.equal(choiceLabel({ ...claude, model: "opus" }, undefined), "Claude Code · opus");
   assert.equal(choiceLabel({ ...claude, model: "claude-opus-4-1" }, undefined), "Claude Code · claude-opus-4-1");
   assert.ok(offeredModels({ ...claude, model: "claude-opus-4-1" }, undefined).some((choice) => choice.id === "claude-opus-4-1"));
 });
@@ -161,6 +164,72 @@ test("the maker loads a provider's models once and keeps the chosen one", async 
   assert.equal((world.kv.data.get(PROVIDERS_KEY) as { model: string }[])[0]!.model, "gpt-5-mini");
   await world.maker.setModel("missing", "x");
   assert.equal(world.maker.view.providers.length, 1);
+});
+
+test("the list is asked for again once it is stale, and the last one is kept for next time", async () => {
+  let served: Served = { status: 200, body: JSON.stringify({ data: [{ id: "first" }] }) };
+  const net = fakeNet(() => served);
+  let now = 1_000_000;
+  const world = fakeHost({ net: net.net, now: () => now });
+  await world.kv.set(PROVIDERS_KEY, [{ id: "a", kind: "anthropic", name: "Mine", model: "first", baseUrl: "", command: [] }]);
+  await world.secrets.set(secretName({ id: "a" }), "sk-secret-key-1234");
+  const maker = new Maker(world.host);
+  await maker.start();
+  await maker.loadModels("a");
+  const ids = (each: Maker) => each.view.models.a?.choices.map((choice) => choice.id);
+  assert.deepEqual(ids(maker), ["first"]);
+  served = { status: 200, body: JSON.stringify({ data: [{ id: "second" }, { id: "first" }] }) };
+  now += MODELS_FRESH_MS - 1;
+  await maker.loadModels("a");
+  assert.deepEqual(ids(maker), ["first"]);
+  now += 1;
+  const again = maker.loadModels("a");
+  assert.equal(maker.view.models.a!.state, "ready");
+  await again;
+  assert.deepEqual(ids(maker), ["second", "first"]);
+  served = { status: 500, body: "{}" };
+  now += MODELS_FRESH_MS;
+  await maker.loadModels("a");
+  assert.equal(maker.view.models.a!.state, "error");
+  assert.deepEqual(ids(maker), ["second", "first"]);
+  const next = new Maker(world.host);
+  await next.start();
+  assert.deepEqual(ids(next), ["second", "first"]);
+  await next.removeProvider("a");
+  assert.deepEqual(world.kv.data.get(MODELS_KEY), {});
+});
+
+test("the tool in use is asked again every hour", async () => {
+  let now = 1_000_000;
+  const world = fakeHost({ now: () => now });
+  await world.kv.set(PROVIDERS_KEY, [{ id: "a", kind: "claude", name: "Mine", model: "", baseUrl: "", command: [process.execPath, "-e", "process.exit(3)", "--"] }]);
+  await world.kv.set(MODELS_KEY, { a: [{ id: "", label: "Anything", note: "Kept 9", efforts: ["low", "--bad"] }, { id: "kept-9", label: "Kept 9" }, 7], gone: [{ id: "x", label: "x" }] });
+  const maker = new Maker(world.host);
+  await maker.start();
+  assert.deepEqual(maker.view.models, { a: { state: "ready", choices: [{ id: "", label: "Default", note: "Kept 9", efforts: ["low"] }, { id: "kept-9", label: "Kept 9" }], error: "", at: 0 } });
+  now = MODELS_RENEW_MS;
+  const spawned = () => world.node.spawned.length;
+  const start = spawned();
+  maker.readyModels();
+  assert.equal(spawned(), start + 1);
+  await until(() => maker.view.models.a!.state === "error");
+  now += MODELS_RENEW_MS - 1;
+  maker.readyModels();
+  assert.equal(spawned(), start + 1);
+  now += 1;
+  maker.readyModels();
+  assert.equal(spawned(), start + 2);
+  await until(() => maker.view.models.a!.state === "error");
+});
+
+test("an API provider starts without a model and says so", () => {
+  for (const kind of ["anthropic", "openai", "openrouter", "gemini-api"] as const) {
+    const fresh = newProvider(kind, "x");
+    assert.equal(fresh.model, "");
+    assert.ok(lacksModel(fresh));
+    assert.deepEqual(offeredModels(fresh, undefined), []);
+  }
+  assert.ok(!lacksModel(newProvider("claude", "c")));
 });
 
 test("a model list that fails says why without the key, and can be tried again", async () => {

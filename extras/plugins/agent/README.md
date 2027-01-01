@@ -31,8 +31,12 @@ Click it to switch to another provider or model; the choice is kept for later. C
 asked which models the account has (its stream-json `initialize` request, which sends no message and
 spends no tokens), and Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`).
 An API key's list comes from the provider. Any other name can be typed. A custom command picks its
-model in the command itself. Claude Code's earlier versions sit behind **Show older models**. If Claude Code can't
-list its models, the short names (Fable, Opus, Sonnet, Haiku) are offered instead.
+model in the command itself. Claude Code's earlier versions sit behind **Show older models**.
+
+The Agent has no model names of its own. It asks again each time the list is opened (at most once a minute)
+and once an hour for the command-line tool in use, so new models show up as soon as the provider offers them. The last list
+is kept, and stays on offer if the provider can't be reached. The Gemini CLI can't list its models, so type a
+name there. With an API key you pick the model yourself; until then sending opens the list.
 
 **Effort** sets how long the model thinks. It lists the levels the chosen Claude Code or Codex model takes;
 the default Codex model shows the levels all its models share. **Default** leaves it to the tool. Changing to
@@ -120,10 +124,10 @@ Add as many as you like, rename them, and pick one for each request.
 | Gemini CLI | `gemini [-m M] -p <request>` |
 | OpenCode | `opencode run --format json [-m M] <request>` |
 | Custom command | Your program and arguments, with the request added as the last argument; the answer is its output |
-| Anthropic API | `POST https://api.anthropic.com/v1/messages` with `x-api-key` and `anthropic-version: 2023-06-01`; default model `claude-sonnet-5-5` |
-| OpenAI API | `POST https://api.openai.com/v1/chat/completions`; default model `gpt-5` |
-| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions`; default model `openrouter/auto` |
-| Google Gemini API | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` with `x-goog-api-key`; default model `gemini-pro-latest` |
+| Anthropic API | `POST https://api.anthropic.com/v1/messages` with `x-api-key` and `anthropic-version: 2023-06-01` |
+| OpenAI API | `POST https://api.openai.com/v1/chat/completions` |
+| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions` |
+| Google Gemini API | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` with `x-goog-api-key` |
 | Custom OpenAI-compatible server | `POST <base URL>/chat/completions` (Ollama, LM Studio and others); the key is optional |
 
 API answers stream, so **Stop** ends a request at once. Every model name can be changed.

@@ -1,7 +1,7 @@
 import { Favicon, Icon, TextInput } from "ardia/widgets";
 import { maker } from "../runtime.ts";
-import { SHOWN_CHOICES, chosenModel, currentChoice, effortLabel, matchingModels, offeredModels } from "../models.ts";
-import { KINDS, isCli } from "../providers.ts";
+import { SHOWN_CHOICES, chosenModel, currentChoice, effortLabel, lacksModel, matchingModels, offeredModels } from "../models.ts";
+import { isCli } from "../providers.ts";
 import type { Provider } from "../providers.ts";
 import { siteOf, tildePath } from "../targets.ts";
 import { Floating, ProviderMark } from "./parts.tsx";
@@ -71,7 +71,7 @@ export function Composer(props: {
           >
             <ProviderMark kind={provider.kind} />
             <div class="min-w-0 text-xs font-medium truncate">{provider.name}</div>
-            {model ? <div class="max-w-[120px] text-xs text-muted shrink-0 truncate">{model}</div> : null}
+            {model || lacksModel(provider) ? <div class="max-w-[120px] text-xs text-muted shrink-0 truncate">{model || "Pick a model"}</div> : null}
             {provider.effort ? <div class="text-xs text-muted shrink-0">{effortLabel(provider.effort)}</div> : null}
             <Icon name={picker.open ? "chevron.down" : "chevron.up"} size={9} color="muted" />
           </div>
@@ -132,7 +132,7 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
   const offered = offeredModels(provider, list);
   const typed = props.query.trim();
   const matches = matchingModels(offered, typed);
-  const chosen = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  const chosen = provider.model.trim();
   const older = typed || props.older ? 0 : matches.filter((choice) => choice.older && choice.id !== chosen).length;
   const shown = older ? matches.filter((choice) => !choice.older || choice.id === chosen) : matches;
   const efforts = currentChoice(provider, list)?.efforts ?? [];

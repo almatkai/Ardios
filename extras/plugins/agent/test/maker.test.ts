@@ -149,7 +149,7 @@ test("API keys live only in the keychain, show masked, and never leak into error
   await maker.start();
   assert.equal(await maker.saveProvider(draft(maker, { kind: "anthropic", key: null })), false);
   assert.match(maker.view.error ?? "", /needs an API key/);
-  assert.ok(await maker.saveProvider(draft(maker, { kind: "anthropic", key: KEY })));
+  assert.ok(await maker.saveProvider(draft(maker, { kind: "anthropic", key: KEY, model: "some-model" })));
   const provider = maker.view.providers[0];
   assert.equal(rig.secrets.data.get(`key-${provider.id}`), KEY);
   assert.ok(!JSON.stringify(rig.kv.data.get(PROVIDERS_KEY)).includes(KEY));

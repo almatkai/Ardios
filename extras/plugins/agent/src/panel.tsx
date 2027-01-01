@@ -6,6 +6,7 @@ import type { Summary } from "./agent/conversations.ts";
 import { FOLLOWING, followNonce, followStamp, followViewport } from "./follow.ts";
 import type { Follow, Viewport } from "./follow.ts";
 import { siteOf } from "./targets.ts";
+import { lacksModel } from "./models.ts";
 import { clock } from "./agent/activity.ts";
 import { Button, Card, ClickAway, Floating, IconButton, Pulse, when } from "./ui/parts.tsx";
 import type { Confirm } from "./ui/parts.tsx";
@@ -245,14 +246,24 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
       go("chat");
     });
   };
+  const openPicker = () => {
+    if (maker.view.selected) void maker.loadModels(maker.view.selected);
+    setQuery("");
+    setOlder(false);
+    setPicking(true);
+  };
+  const readyToAsk = () => {
+    const provider = selectedProvider();
+    if (!provider) go("providers");
+    else if (lacksModel(provider)) openPicker();
+    else return true;
+    return false;
+  };
   const send = (text: string) => {
     if (agent.view.busy || !text.trim()) return;
     setPicking(false);
     setMenu(false);
-    if (!selectedProvider()) {
-      go("providers");
-      return;
-    }
+    if (!readyToAsk()) return;
     maker.dismiss();
     setDraft("");
     toBottom();
@@ -262,22 +273,14 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     if (agent.view.busy || maker.view.busy || !text.trim()) return;
     setPicking(false);
     setMenu(false);
-    if (!selectedProvider()) {
-      go("providers");
-      return;
-    }
+    if (!readyToAsk()) return;
     maker.dismiss();
     setRefine("");
     toBottom();
     void agent.change(text);
   };
-  const togglePicker = () => {
-    if (!picking && maker.view.selected) void maker.loadModels(maker.view.selected);
-    setQuery("");
-    setOlder(false);
-    setPicking(!picking);
-  };
   const closePicker = () => setPicking(false);
+  const togglePicker = () => (picking ? closePicker() : openPicker());
   const decide = (yes: boolean) => {
     const pending = confirm;
     setConfirm(null);

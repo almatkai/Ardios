@@ -1,5 +1,5 @@
 import { byteLength } from "./bytes.ts";
-import { currentChoice, fixedModels, keptEffort, modelsFromApi, modelsFromCli, modelsPlan } from "./models.ts";
+import { currentChoice, keptEffort, listsModels, modelsFromApi, modelsFromCli, modelsPlan, storedModels } from "./models.ts";
 import type { ModelChoice, ModelList } from "./models.ts";
 import { replyReader } from "./streaming.ts";
 import { Cancel, Cancelled, Leases, Turns } from "./session.ts";
@@ -140,6 +140,9 @@ export type ProviderDraft = {
 
 export const PROVIDERS_KEY = "providers";
 export const SELECTED_KEY = "selected";
+export const MODELS_KEY = "models";
+export const MODELS_FRESH_MS = 60_000;
+export const MODELS_RENEW_MS = 3_600_000;
 export const MAKE_TIMEOUT_MS = 600_000;
 export const TEST_TIMEOUT_MS = 20_000;
 export const WATCH_MS = 2000;
@@ -164,6 +167,7 @@ export class Maker {
   private cancel: Cancel | null = null;
   private watch: number | null = null;
   private history: History;
+  private listing = new Map<string, Cancel>();
   leases = new Leases();
   view: View = {
     ready: false,
@@ -217,11 +221,12 @@ export class Maker {
     const stored = await this.host.kv.get(SELECTED_KEY);
     const selected = providers.find((provider) => provider.id === stored)?.id ?? providers[0]?.id ?? null;
     const history = await this.history.load();
+    const models = storedModels(await this.host.kv.get(MODELS_KEY).catch(() => null), providers);
     const keyHints: Record<string, string> = {};
     for (const provider of providers) {
       if (!isCli(provider.kind)) keyHints[provider.id] = keyHint(await this.host.secrets.get(secretName(provider)).catch(() => null));
     }
-    this.changed({ ready: true, providers, selected, history: [...history], keyHints });
+    this.changed({ ready: true, providers, selected, history: [...history], keyHints, models });
     for (const provider of providers) {
       if (isCli(provider.kind)) void this.testProvider(provider.id);
     }
@@ -292,37 +297,54 @@ export class Maker {
   private forgetModels(id: string): void {
     const models = { ...this.view.models };
     delete models[id];
+    this.listing.get(id)?.cancel();
+    this.listing.delete(id);
     this.changed({ models });
+    this.keepModels();
+  }
+
+  private keepModels(): void {
+    const kept = Object.entries(this.view.models).filter(([, list]) => list.choices.length);
+    void this.host.kv.set(MODELS_KEY, Object.fromEntries(kept.map(([id, list]) => [id, list.choices]))).catch(() => {});
+  }
+
+  private modelsAge(id: string): number {
+    const list = this.view.models[id];
+    return list ? this.host.now() - list.at : Infinity;
   }
 
   readyModels(): void {
     const provider = this.provider(this.view.selected);
-    if (this.view.ready && !this.view.busy && provider && isCli(provider.kind) && !this.view.models[provider.id]) void this.loadModels(provider.id);
+    if (this.view.ready && !this.view.busy && provider && isCli(provider.kind) && this.modelsAge(provider.id) >= MODELS_RENEW_MS) void this.loadModels(provider.id);
   }
 
   async loadModels(id: string): Promise<void> {
     const provider = this.provider(id);
     const known = this.view.models[id];
-    if (!provider || (known && known.state !== "error")) return;
-    const fixed = fixedModels(provider.kind);
-    if (fixed && !modelsPlan(provider)) {
-      this.setModels(id, { state: "ready", choices: fixed, error: "" });
+    if (!provider || this.listing.has(id) || (known && known.state !== "error" && this.modelsAge(id) < MODELS_FRESH_MS)) return;
+    const at = this.host.now();
+    if (!listsModels(provider.kind)) {
+      this.setModels(id, { state: "ready", choices: [], error: "", at });
       return;
     }
-    const loading: ModelList = { state: "loading", choices: fixed ?? [], error: "" };
-    this.setModels(id, loading);
+    const choices = known?.choices ?? [];
     const cancel = new Cancel();
+    this.listing.set(id, cancel);
+    this.setModels(id, { state: choices.length ? "ready" : "loading", choices, error: "", at });
     this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
     let list: ModelList;
     try {
-      const choices = await this.fetchModels(provider, cancel);
-      list = choices.length ? { state: "ready", choices, error: "" } : { state: "error", choices: fixed ?? [], error: `${provider.name} didn't list any models.` };
+      const fetched = await this.fetchModels(provider, cancel);
+      list = fetched.length ? { state: "ready", choices: fetched, error: "", at } : { state: "error", choices, error: `${provider.name} didn't list any models.`, at };
     } catch (error) {
-      list = { state: "error", choices: fixed ?? [], error: messageOf(error) };
+      list = { state: "error", choices, error: messageOf(error), at };
     } finally {
       cancel.cancel();
     }
-    if (this.view.models[id] === loading) this.setModels(id, list);
+    if (this.listing.get(id) !== cancel) return;
+    this.listing.delete(id);
+    this.setModels(id, list);
+    if (list.state === "ready") this.keepModels();
   }
 
   private async fetchModels(provider: Provider, cancel: Cancel): Promise<ModelChoice[]> {
@@ -448,6 +470,7 @@ export class Maker {
     try {
       if (!isCli(provider.kind)) await this.host.secrets.remove(secretName(provider)).catch(() => {});
       await this.persistProviders(this.view.providers.filter((each) => each.id !== id));
+      this.forgetModels(id);
       const keyHints = { ...this.view.keyHints };
       delete keyHints[id];
       const status = { ...this.view.status };

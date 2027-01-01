@@ -1,19 +1,12 @@
-import { KINDS, ProviderError, isCli, isEffort, programOf, statusProblem } from "./providers.ts";
+import { ProviderError, isCli, isEffort, programOf, statusProblem } from "./providers.ts";
 import type { Provider, ProviderKind } from "./providers.ts";
 
 export type ModelChoice = { id: string; label: string; note?: string; efforts?: string[]; older?: boolean };
-export type ModelList = { state: "loading" | "ready" | "error"; choices: ModelChoice[]; error: string };
+export type ModelList = { state: "loading" | "ready" | "error"; choices: ModelChoice[]; error: string; at: number };
 
 export const MAX_CHOICES = 1000;
 export const SHOWN_CHOICES = 40;
 export const DEFAULT_CHOICE: ModelChoice = { id: "", label: "Default" };
-
-const CLAUDE_ALIASES: readonly ModelChoice[] = [
-  { id: "fable", label: "Fable" },
-  { id: "opus", label: "Opus" },
-  { id: "sonnet", label: "Sonnet" },
-  { id: "haiku", label: "Haiku" },
-];
 
 const NOT_CHAT = /embed|whisper|tts|dall-e|moderation|image|audio|realtime|transcribe|sora|babbage|davinci/i;
 
@@ -39,10 +32,31 @@ function unique(choices: ModelChoice[]): ModelChoice[] {
   return out;
 }
 
-export function fixedModels(kind: ProviderKind): ModelChoice[] | null {
-  if (kind === "claude") return [...CLAUDE_ALIASES];
-  if (kind === "gemini" || kind === "custom-cli") return [];
-  return null;
+export function listsModels(kind: ProviderKind): boolean {
+  return kind !== "gemini" && kind !== "custom-cli";
+}
+
+export function lacksModel(provider: Provider): boolean {
+  return !isCli(provider.kind) && provider.model.trim() === "";
+}
+
+export function storedModels(stored: unknown, providers: Provider[]): Record<string, ModelList> {
+  const out: Record<string, ModelList> = {};
+  for (const { id, kind } of providers) {
+    const kept = fields(stored)[id];
+    if (!Array.isArray(kept) || !listsModels(kind)) continue;
+    const read = kept.slice(0, MAX_CHOICES).map(fields).map((choice) => ({
+      id: word(choice.id),
+      label: word(choice.label),
+      ...(word(choice.note) ? { note: word(choice.note) } : {}),
+      ...effortsOf(Array.isArray(choice.efforts) ? choice.efforts : []),
+      ...(choice.older === true ? { older: true } : {}),
+    }));
+    const usual = isCli(kind) ? read.find((choice) => choice.id === "") : undefined;
+    const choices = [...(usual ? [{ ...usual, label: DEFAULT_CHOICE.label }] : []), ...unique(read)];
+    if (choices.length) out[id] = { state: "ready", choices, error: "", at: 0 };
+  }
+  return out;
 }
 
 const CLAUDE_LIST_REQUEST = `${JSON.stringify({ type: "control_request", request_id: "models", request: { subtype: "initialize" } })}\n`;
@@ -169,9 +183,8 @@ export function modelsFromApi(provider: Provider, status: number, body: string):
 }
 
 export function offeredModels(provider: Provider, list: ModelList | undefined): ModelChoice[] {
-  const known = list?.choices ?? fixedModels(provider.kind) ?? [];
-  const usual = isCli(provider.kind) ? DEFAULT_CHOICE : { id: KINDS[provider.kind].defaultModel, label: KINDS[provider.kind].defaultModel };
-  const head = usual.id === "" && !isCli(provider.kind) ? [] : known.some((choice) => choice.id === usual.id) ? [] : [usual];
+  const known = list?.choices ?? [];
+  const head = isCli(provider.kind) && !known.some((choice) => choice.id === "") ? [DEFAULT_CHOICE] : [];
   const chosen = provider.model.trim();
   const own = chosen && ![...head, ...known].some((choice) => choice.id === chosen) ? [{ id: chosen, label: chosen }] : [];
   return [...head, ...own, ...known];
@@ -187,14 +200,14 @@ export function matchingModels(choices: ModelChoice[], query: string): ModelChoi
 }
 
 export function currentChoice(provider: Provider, list: ModelList | undefined): ModelChoice | null {
-  const id = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  const id = provider.model.trim();
   return offeredModels(provider, list).find((choice) => choice.id === id) ?? null;
 }
 
 export function modelLabel(provider: Provider, list: ModelList | undefined): string {
   if (provider.kind === "custom-cli") return "";
   const choice = currentChoice(provider, list);
-  return choice?.note ?? choice?.label ?? (provider.model.trim() || KINDS[provider.kind].defaultModel);
+  return choice?.note ?? choice?.label ?? provider.model.trim();
 }
 
 const EFFORT_LABELS: Record<string, string> = { xhigh: "Extra High" };
