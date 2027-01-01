@@ -1,7 +1,7 @@
-import { KINDS, ProviderError, isCli, statusProblem } from "./providers.ts";
+import { KINDS, ProviderError, isCli, isEffort, programOf, statusProblem } from "./providers.ts";
 import type { Provider, ProviderKind } from "./providers.ts";
 
-export type ModelChoice = { id: string; label: string };
+export type ModelChoice = { id: string; label: string; note?: string; efforts?: string[]; older?: boolean };
 export type ModelList = { state: "loading" | "ready" | "error"; choices: ModelChoice[]; error: string };
 
 export const MAX_CHOICES = 1000;
@@ -33,7 +33,7 @@ function unique(choices: ModelChoice[]): ModelChoice[] {
   for (const choice of choices) {
     if (!choice.id || seen.has(choice.id)) continue;
     seen.add(choice.id);
-    out.push({ id: choice.id, label: choice.label || choice.id });
+    out.push({ ...choice, label: choice.label || choice.id });
     if (out.length >= MAX_CHOICES) break;
   }
   return out;
@@ -45,13 +45,73 @@ export function fixedModels(kind: ProviderKind): ModelChoice[] | null {
   return null;
 }
 
-export function modelsPlan(kind: ProviderKind): { command: string; args: string[] } | null {
-  if (kind === "codex") return { command: "codex", args: ["debug", "models"] };
-  if (kind === "opencode") return { command: "opencode", args: ["models"] };
+const CLAUDE_LIST_REQUEST = `${JSON.stringify({ type: "control_request", request_id: "models", request: { subtype: "initialize" } })}\n`;
+
+export function modelsPlan(provider: Provider): { command: string; args: string[]; stdin: string | null } | null {
+  if (provider.kind === "claude") {
+    const [command = "claude", ...prefix] = programOf(provider);
+    return {
+      command,
+      args: [
+        ...prefix,
+        "-p",
+        "--verbose",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--setting-sources=",
+        "--disable-slash-commands",
+        "--tools",
+        "",
+      ],
+      stdin: CLAUDE_LIST_REQUEST,
+    };
+  }
+  if (provider.kind === "codex") return { command: "codex", args: ["debug", "models"], stdin: null };
+  if (provider.kind === "opencode") return { command: "opencode", args: ["models"], stdin: null };
   return null;
 }
 
+function effortsOf(levels: unknown[]): { efforts?: string[] } {
+  const efforts = [...new Set(levels.filter(isEffort))];
+  return efforts.length ? { efforts } : {};
+}
+
+function versionedName(model: Fields): string {
+  const name = word(model.displayName);
+  if (/\d/.test(name)) return name;
+  const described = word(model.description).split(" · ")[0]!.trim();
+  return /^[A-Z][a-z]+ \d+(\.\d+)*$/.test(described) ? described : name;
+}
+
+function claudeModels(stdout: string): ModelChoice[] {
+  for (const line of stdout.split(/\r?\n/)) {
+    let message: Fields;
+    try {
+      message = fields(JSON.parse(line));
+    } catch {
+      continue;
+    }
+    const models = fields(fields(message.response).response).models;
+    if (message.type !== "control_response" || !Array.isArray(models)) continue;
+    const listed = models.map(fields).map((model) => ({ model, id: word(model.value), name: versionedName(model) }));
+    const usual = listed.find((each) => each.id === "default");
+    const same = usual && listed.find((each) => each !== usual && word(each.model.resolvedModel) !== "" && each.model.resolvedModel === usual.model.resolvedModel);
+    const note = same?.name ?? (usual && /\d/.test(usual.name) ? usual.name : "");
+    const efforts = (model: Fields) => effortsOf(Array.isArray(model.supportedEffortLevels) ? model.supportedEffortLevels : []);
+    const named = unique(
+      listed.filter((each) => each !== usual).map((each) => ({ id: each.id, label: each.name, ...efforts(each.model), ...(each.model.overflow === true ? { older: true } : {}) })),
+    );
+    return usual && named.length ? [{ ...DEFAULT_CHOICE, ...(note ? { note } : {}), ...efforts(usual.model) }, ...named] : named;
+  }
+  return [];
+}
+
 export function modelsFromCli(kind: ProviderKind, stdout: string): ModelChoice[] {
+  if (kind === "claude") return claudeModels(stdout);
   if (kind === "codex") {
     let parsed: unknown = null;
     try {
@@ -61,12 +121,18 @@ export function modelsFromCli(kind: ProviderKind, stdout: string): ModelChoice[]
     }
     const models = fields(parsed).models;
     if (!Array.isArray(models)) return [];
-    return unique(
+    const named = unique(
       models
         .map(fields)
         .filter((model) => model.visibility === undefined || model.visibility === "list")
-        .map((model) => ({ id: word(model.slug), label: word(model.display_name) })),
+        .map((model) => ({
+          id: word(model.slug),
+          label: word(model.display_name),
+          ...effortsOf(Array.isArray(model.supported_reasoning_levels) ? model.supported_reasoning_levels.map((level) => fields(level).effort) : []),
+        })),
     );
+    const shared = named[0]?.efforts?.filter((effort) => named.every((each) => each.efforts?.includes(effort))) ?? [];
+    return shared.length ? [{ ...DEFAULT_CHOICE, efforts: shared }, ...named] : named;
   }
   return unique(
     stdout
@@ -115,15 +181,31 @@ export function matchingModels(choices: ModelChoice[], query: string): ModelChoi
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return choices;
   return choices.filter((choice) => {
-    const text = `${choice.label} ${choice.id}`.toLowerCase();
+    const text = `${choice.label} ${choice.id} ${choice.note ?? ""}`.toLowerCase();
     return words.every((each) => text.includes(each));
   });
 }
 
+export function currentChoice(provider: Provider, list: ModelList | undefined): ModelChoice | null {
+  const id = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  return offeredModels(provider, list).find((choice) => choice.id === id) ?? null;
+}
+
 export function modelLabel(provider: Provider, list: ModelList | undefined): string {
   if (provider.kind === "custom-cli") return "";
-  const id = provider.model.trim() || KINDS[provider.kind].defaultModel;
-  return offeredModels(provider, list).find((choice) => choice.id === id)?.label ?? id;
+  const choice = currentChoice(provider, list);
+  return choice?.note ?? choice?.label ?? (provider.model.trim() || KINDS[provider.kind].defaultModel);
+}
+
+const EFFORT_LABELS: Record<string, string> = { xhigh: "Extra High" };
+
+export function effortLabel(effort: string): string {
+  return EFFORT_LABELS[effort] ?? effort.charAt(0).toUpperCase() + effort.slice(1);
+}
+
+export function keptEffort(provider: Provider, model: string, list: ModelList | undefined): string {
+  const effort = provider.effort ?? "";
+  return currentChoice({ ...provider, model }, list)?.efforts?.includes(effort) ? effort : "";
 }
 
 export function chosenModel(provider: Provider, list: ModelList | undefined): string {
@@ -133,5 +215,5 @@ export function chosenModel(provider: Provider, list: ModelList | undefined): st
 
 export function choiceLabel(provider: Provider, list: ModelList | undefined): string {
   const model = chosenModel(provider, list);
-  return model ? `${provider.name} · ${model}` : provider.name;
+  return [provider.name, model, provider.effort ? effortLabel(provider.effort) : ""].filter(Boolean).join(" · ");
 }

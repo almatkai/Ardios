@@ -396,7 +396,7 @@ export class Agent {
     const [command = "claude", ...prefix] = programOf(provider);
     const args = [
       ...prefix,
-      ...launchArgs({ session: this.session!, resume: this.resumable, model: provider.model, dataDir, system: agentPrompt(true), ardia: this.ardia }),
+      ...launchArgs({ session: this.session!, resume: this.resumable, model: provider.model, effort: provider.effort, dataDir, system: agentPrompt(true), ardia: this.ardia }),
     ];
     const attempt: Attempt = { final: null, broken: null, started: false, texts: [], stderr: "", code: null };
     const live = await this.host.processes.open({ command, args, stdin: null, cwd: work, env: cliEnv(provider) }, cancel, (line) => {

@@ -1,6 +1,6 @@
 import { Favicon, Icon, TextInput } from "ardia/widgets";
 import { maker } from "../runtime.ts";
-import { SHOWN_CHOICES, chosenModel, matchingModels, offeredModels } from "../models.ts";
+import { SHOWN_CHOICES, chosenModel, currentChoice, effortLabel, matchingModels, offeredModels } from "../models.ts";
 import { KINDS, isCli } from "../providers.ts";
 import type { Provider } from "../providers.ts";
 import { siteOf, tildePath } from "../targets.ts";
@@ -72,6 +72,7 @@ export function Composer(props: {
             <ProviderMark kind={provider.kind} />
             <div class="min-w-0 text-xs font-medium truncate">{provider.name}</div>
             {model ? <div class="max-w-[120px] text-xs text-muted shrink-0 truncate">{model}</div> : null}
+            {provider.effort ? <div class="text-xs text-muted shrink-0">{effortLabel(provider.effort)}</div> : null}
             <Icon name={picker.open ? "chevron.down" : "chevron.up"} size={9} color="muted" />
           </div>
         ) : (
@@ -105,7 +106,26 @@ function providerDetail(provider: Provider): string {
   return provider.kind === "claude" ? "Acts in Ardios" : "Chat only";
 }
 
-export function Picker(props: { query: string; setQuery: (query: string) => void; close: () => void; manage: () => void }) {
+function EffortRow(props: { efforts: string[]; chosen: string; onChoose: (effort: string) => void }) {
+  return (
+    <div class="flex flex-col gap-1 px-2 pt-2 pb-2 border-t border-border shrink-0">
+      <div class="px-2 text-xs font-semibold text-muted">Effort</div>
+      <div class="flex flex-row flex-wrap gap-1 px-1">
+        {["", ...props.efforts].map((effort) => (
+          <div
+            key={`effort-${effort}`}
+            class={`px-2 py-1 rounded-lg text-xs cursor-pointer shrink-0 ${effort === props.chosen ? "bg-accent text-accent-foreground" : "text-muted hover:bg-surface-hover"}`}
+            onClick={() => props.onChoose(effort)}
+          >
+            {effort ? effortLabel(effort) : "Default"}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Picker(props: { query: string; setQuery: (query: string) => void; older: boolean; showOlder: () => void; close: () => void; manage: () => void }) {
   const provider = selectedProvider();
   if (!provider) return null;
   const list = maker.view.models[provider.id];
@@ -113,6 +133,9 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
   const typed = props.query.trim();
   const matches = matchingModels(offered, typed);
   const chosen = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  const older = typed || props.older ? 0 : matches.filter((choice) => choice.older && choice.id !== chosen).length;
+  const shown = older ? matches.filter((choice) => !choice.older || choice.id === chosen) : matches;
+  const efforts = currentChoice(provider, list)?.efforts ?? [];
   const choose = (model: string) => {
     void maker.setModel(provider.id, model);
     props.setQuery("");
@@ -155,11 +178,16 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
                 }}
               />
             </div>
-            {matches.slice(0, SHOWN_CHOICES).map((choice) => (
-              <PickerRow key={`choice-${choice.id}`} label={choice.label} chosen={choice.id === chosen} onClick={() => choose(choice.id)} />
+            {shown.slice(0, SHOWN_CHOICES).map((choice) => (
+              <PickerRow key={`choice-${choice.id}`} label={choice.label} detail={choice.note} chosen={choice.id === chosen} onClick={() => choose(choice.id)} />
             ))}
             {typed && !exact ? <PickerRow key="typed" label={`Use “${typed}”`} chosen={false} onClick={() => choose(typed)} /> : null}
-            {matches.length > SHOWN_CHOICES ? <div class="px-2 text-xs text-muted">{`${matches.length - SHOWN_CHOICES} more. Type to narrow the list.`}</div> : null}
+            {older ? (
+              <div key="older" class="px-2 py-1 rounded-lg text-xs text-muted cursor-pointer shrink-0 hover:bg-surface-hover" onClick={() => props.showOlder()}>
+                {`Show ${older} older ${older === 1 ? "model" : "models"}`}
+              </div>
+            ) : null}
+            {shown.length > SHOWN_CHOICES ? <div class="px-2 text-xs text-muted">{`${shown.length - SHOWN_CHOICES} more. Type to narrow the list.`}</div> : null}
             {list?.state === "loading" ? <div class="px-2 text-xs text-muted">Loading models…</div> : null}
             {list?.state === "error" ? (
               <div class="flex flex-row items-center gap-2 px-2">
@@ -172,6 +200,7 @@ export function Picker(props: { query: string; setQuery: (query: string) => void
           </div>
         )}
       </div>
+      {efforts.length ? <EffortRow efforts={efforts} chosen={provider.effort ?? ""} onChoose={(effort) => void maker.setEffort(provider.id, effort)} /> : null}
       <div class="flex flex-row items-center gap-2 px-4 py-2 border-t border-border cursor-pointer shrink-0 hover:bg-surface-hover" onClick={() => props.manage()}>
         <Icon name="slider.horizontal.3" size={12} color="muted" />
         <div class="text-xs">{isCli(provider.kind) ? "Add or edit providers" : "Add or edit providers and keys"}</div>

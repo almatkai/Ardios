@@ -54,6 +54,9 @@ test("Claude Code reads the request on stdin with tools, MCP and sessions off", 
   assert.equal(plan.stdin, "PROMPT");
   assert.equal(plan.outputFile, null);
   assert.ok(!cliPlan(provider("claude"), "S", "P", "/o").args.includes("--model"));
+  assert.ok(!plan.args.includes("--effort"));
+  assert.match(cliPlan(provider("claude", { model: "opus", effort: "max" }), "S", "P", "/o").args.join(" "), /--model opus --effort max /);
+  assert.match(cliPlan(provider("codex", { effort: "high" }), "S", "P", "/o").args.join(" "), / -c model_reasoning_effort=high -$/);
 });
 
 test("Codex runs read-only and ephemeral, takes stdin and writes its last message to a file", () => {

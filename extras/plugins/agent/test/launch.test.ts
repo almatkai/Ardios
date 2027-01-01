@@ -38,6 +38,8 @@ test("launch args match the pinned flags", () => {
   const later = launchArgs({ session: SESSION, resume: true, model: "opus", dataDir: "/data", system: "RULES", ardia: ["/bin/sh", "/x/ardia-mock.sh"] });
   assert.deepEqual(later.slice(-4), ["--model", "opus", "--resume", SESSION]);
   assert.ok(!later.includes("--session-id"));
+  const hard = launchArgs({ session: SESSION, resume: true, model: "opus", effort: "high", dataDir: "/data", system: "RULES", ardia: ["ardia"] });
+  assert.deepEqual(hard.slice(-6), ["--model", "opus", "--effort", "high", "--resume", SESSION]);
   assert.equal(later[later.indexOf("--mcp-config") + 1], JSON.stringify({ mcpServers: { ardia: { command: "/bin/sh", args: ["/x/ardia-mock.sh", "mcp", "--data-dir", "/data"] } } }));
 });
 

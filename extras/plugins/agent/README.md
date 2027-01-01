@@ -26,11 +26,17 @@ off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers*
 
 ## Choosing a provider and a model
 
-The button at the bottom left of the message box shows who answers next, like **Claude Code** and **Sonnet**.
-Click it to switch to another provider or model; the choice is kept for later. Claude Code offers its
-own model names, Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`),
-and an API key's list comes from the provider. Any other name can be typed. A custom command picks its
-model in the command itself.
+The button at the bottom left of the message box shows who answers next, like **Claude Code**, **Sonnet 5.6** and **High**.
+Click it to switch to another provider or model; the choice is kept for later. Claude Code is
+asked which models the account has (its stream-json `initialize` request, which sends no message and
+spends no tokens), and Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`).
+An API key's list comes from the provider. Any other name can be typed. A custom command picks its
+model in the command itself. Claude Code's earlier versions sit behind **Show older models**. If Claude Code can't
+list its models, the short names (Fable, Opus, Sonnet, Haiku) are offered instead.
+
+**Effort** sets how long the model thinks. It lists the levels the chosen Claude Code or Codex model takes;
+the default Codex model shows the levels all its models share. **Default** leaves it to the tool. Changing to
+a model without that level goes back to **Default**.
 
 ## Several Claude accounts
 
@@ -66,7 +72,7 @@ claude -p --verbose --input-format stream-json --output-format stream-json \
   --mcp-config '{"mcpServers":{"ardia":{"command":"ardia","args":["mcp","--data-dir","<data dir>"]}}}' \
   --strict-mcp-config --disallowed-tools mcp__ardia__browser_repl \
   --permission-prompt-tool stdio --permission-mode manual --setting-sources= \
-  --disable-slash-commands --system-prompt <rules> [--model M] (--session-id <id> | --resume <id>)
+  --disable-slash-commands --system-prompt <rules> [--model M] [--effort E] (--session-id <id> | --resume <id>)
 ```
 
 It uses your own Claude Code sign-in and doesn't load your Claude Code settings, hooks or other MCP
@@ -109,8 +115,8 @@ Add as many as you like, rename them, and pick one for each request.
 
 | Provider | How it connects |
 | --- | --- |
-| Claude Code | The stream-json agent above; for making things alone, `claude -p --output-format text --no-session-persistence --strict-mcp-config --disable-slash-commands [--model M] --append-system-prompt <rules> --tools ""`, request on stdin |
-| OpenAI Codex (ChatGPT) | `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -o <file> [-m M] -`, request on stdin, answer read from the file |
+| Claude Code | The stream-json agent above; for making things alone, `claude -p --output-format text --no-session-persistence --strict-mcp-config --disable-slash-commands [--model M] [--effort E] --append-system-prompt <rules> --tools ""`, request on stdin |
+| OpenAI Codex (ChatGPT) | `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -o <file> [-m M] [-c model_reasoning_effort=E] -`, request on stdin, answer read from the file |
 | Gemini CLI | `gemini [-m M] -p <request>` |
 | OpenCode | `opencode run --format json [-m M] <request>` |
 | Custom command | Your program and arguments, with the request added as the last argument; the answer is its output |

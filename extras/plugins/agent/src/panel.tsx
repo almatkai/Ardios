@@ -186,6 +186,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
   const [menu, setMenu] = cx.useState<boolean>(false);
   const [picking, setPicking] = cx.useState<boolean>(false);
   const [query, setQuery] = cx.useState<string>("");
+  const [older, setOlder] = cx.useState<boolean>(false);
   const lease = cx.useRef<number>(0);
   const agentLease = cx.useRef<number>(0);
   const follow = cx.useRef<Follow>(FOLLOWING);
@@ -199,6 +200,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
     setInterval(() => {
       maker.beat(lease.current);
       agent.beat(agentLease.current);
+      maker.readyModels();
       if (maker.view.busy || agent.view.busy) setBeat((on) => !on);
     }, 1000);
   }
@@ -266,6 +268,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
   const togglePicker = () => {
     if (!picking && maker.view.selected) void maker.loadModels(maker.view.selected);
     setQuery("");
+    setOlder(false);
     setPicking(!picking);
   };
   const decide = (yes: boolean) => {
@@ -314,7 +317,7 @@ export default function AgentPanel(_props: {}, cx: ViewContext<{}>) {
               <Status beat={beat} />
             </div>
           </ScrollView>
-          {picking && !view.busy ? <Picker query={query} setQuery={setQuery} close={() => setPicking(false)} manage={() => go("providers")} /> : null}
+          {picking && !view.busy ? <Picker query={query} setQuery={setQuery} older={older} showOlder={() => setOlder(true)} close={() => setPicking(false)} manage={() => go("providers")} /> : null}
           <Composer
             placeholder={view.turns.length ? "Ask a follow-up…" : "Ask or tell the Agent…"}
             value={draft}

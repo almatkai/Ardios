@@ -12,6 +12,7 @@ export type Provider = {
   kind: ProviderKind;
   name: string;
   model: string;
+  effort?: string;
   baseUrl: string;
   command: string[];
   configDir?: string;
@@ -165,6 +166,10 @@ export function isKind(value: unknown): value is ProviderKind {
   return typeof value === "string" && (KIND_ORDER as readonly string[]).includes(value);
 }
 
+export function isEffort(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(value);
+}
+
 export function isCli(kind: ProviderKind): kind is CliKind {
   return KINDS[kind].via === "cli";
 }
@@ -211,6 +216,7 @@ export function normalizeProviders(stored: unknown): Provider[] {
       kind,
       name: shortText(fields.name, 60) || KINDS[kind].label,
       model: shortText(fields.model, 200),
+      ...((kind === "claude" || kind === "codex") && isEffort(fields.effort) ? { effort: fields.effort } : {}),
       baseUrl: shortText(fields.baseUrl, 500) || KINDS[kind].baseUrl,
       command,
       ...(kind === "claude" && isAbsolute(shortText(fields.configDir, 1000)) ? { configDir: shortText(fields.configDir, 1000) } : {}),
@@ -323,6 +329,7 @@ export function cliPlan(provider: Provider, system: string, prompt: string, outp
           "--strict-mcp-config",
           "--disable-slash-commands",
           ...(model ? ["--model", model] : []),
+          ...(provider.effort ? ["--effort", provider.effort] : []),
           "--append-system-prompt",
           system,
           "--tools",
@@ -347,6 +354,7 @@ export function cliPlan(provider: Provider, system: string, prompt: string, outp
           "-o",
           outputFile,
           ...(model ? ["-m", model] : []),
+          ...(provider.effort ? ["-c", `model_reasoning_effort=${provider.effort}`] : []),
           "-",
         ],
         stdin: combinedPrompt(system, prompt),

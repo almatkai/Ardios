@@ -1,5 +1,5 @@
 import { byteLength } from "./bytes.ts";
-import { fixedModels, modelsFromApi, modelsFromCli, modelsPlan } from "./models.ts";
+import { currentChoice, fixedModels, keptEffort, modelsFromApi, modelsFromCli, modelsPlan } from "./models.ts";
 import type { ModelChoice, ModelList } from "./models.ts";
 import { replyReader } from "./streaming.ts";
 import { Cancel, Cancelled, Leases, Turns } from "./session.ts";
@@ -153,6 +153,11 @@ function firstLine(text: string): string {
   return text.trim().split("\n")[0]?.trim().slice(0, 120) ?? "";
 }
 
+function withEffort(provider: Provider, effort: string): Provider {
+  const { effort: _, ...rest } = provider;
+  return effort ? { ...rest, effort } : rest;
+}
+
 export class Maker {
   private host: Host;
   private turns = new Turns();
@@ -261,10 +266,22 @@ export class Maker {
     const chosen = model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200);
     const provider = this.provider(id);
     if (!provider || provider.model === chosen) return;
+    const effort = keptEffort(provider, chosen, this.view.models[id]);
     try {
-      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? { ...each, model: chosen } : each)));
+      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? withEffort({ ...each, model: chosen }, effort) : each)));
     } catch (error) {
       this.changed({ error: `Couldn't save the model: ${messageOf(error)}` });
+    }
+  }
+
+  async setEffort(id: string, effort: string): Promise<void> {
+    const provider = this.provider(id);
+    if (!provider || (provider.effort ?? "") === effort) return;
+    if (effort && !currentChoice(provider, this.view.models[id])?.efforts?.includes(effort)) return;
+    try {
+      await this.persistProviders(this.view.providers.map((each) => (each.id === id ? withEffort(each, effort) : each)));
+    } catch (error) {
+      this.changed({ error: `Couldn't save the effort: ${messageOf(error)}` });
     }
   }
 
@@ -278,25 +295,30 @@ export class Maker {
     this.changed({ models });
   }
 
+  readyModels(): void {
+    const provider = this.provider(this.view.selected);
+    if (this.view.ready && !this.view.busy && provider && isCli(provider.kind) && !this.view.models[provider.id]) void this.loadModels(provider.id);
+  }
+
   async loadModels(id: string): Promise<void> {
     const provider = this.provider(id);
     const known = this.view.models[id];
     if (!provider || (known && known.state !== "error")) return;
     const fixed = fixedModels(provider.kind);
-    if (fixed) {
+    if (fixed && !modelsPlan(provider)) {
       this.setModels(id, { state: "ready", choices: fixed, error: "" });
       return;
     }
-    const loading: ModelList = { state: "loading", choices: [], error: "" };
+    const loading: ModelList = { state: "loading", choices: fixed ?? [], error: "" };
     this.setModels(id, loading);
     const cancel = new Cancel();
     this.timeout(cancel, TEST_TIMEOUT_MS, "It didn't answer within 20 seconds.");
     let list: ModelList;
     try {
       const choices = await this.fetchModels(provider, cancel);
-      list = choices.length ? { state: "ready", choices, error: "" } : { state: "error", choices: [], error: `${provider.name} didn't list any models.` };
+      list = choices.length ? { state: "ready", choices, error: "" } : { state: "error", choices: fixed ?? [], error: `${provider.name} didn't list any models.` };
     } catch (error) {
-      list = { state: "error", choices: [], error: messageOf(error) };
+      list = { state: "error", choices: fixed ?? [], error: messageOf(error) };
     } finally {
       cancel.cancel();
     }
@@ -304,10 +326,10 @@ export class Maker {
   }
 
   private async fetchModels(provider: Provider, cancel: Cancel): Promise<ModelChoice[]> {
-    const plan = modelsPlan(provider.kind);
+    const plan = modelsPlan(provider);
     if (plan) {
       try {
-        const run = await this.host.processes.run({ ...plan, stdin: null, env: cliEnv(provider) }, cancel);
+        const run = await this.host.processes.run({ ...plan, env: cliEnv(provider) }, cancel);
         if (run.code !== 0) throw new ProviderError(firstLine(run.stderr) || `${plan.command} couldn't list its models.`);
         return modelsFromCli(provider.kind, run.stdout);
       } catch (error) {
@@ -385,11 +407,15 @@ export class Maker {
       return false;
     }
     const id = draft.id ?? newId(this.host.random);
+    const before = this.provider(draft.id);
+    const model = draft.model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200);
+    const effort = before?.kind === draft.kind && before.model === model ? before.effort : "";
     const provider: Provider = {
       id,
       kind: draft.kind,
       name,
-      model: draft.model.replace(/[\u0000-\u001f\u007f]+/g, "").trim().slice(0, 200),
+      model,
+      ...(effort ? { effort } : {}),
       baseUrl: draft.kind === "custom-api" ? draft.baseUrl.trim() : KINDS[draft.kind].baseUrl,
       command: draft.kind === "custom-cli" || draft.kind === "claude" ? draft.commandLine.slice(0, 64) : [],
       ...(configDir ? { configDir } : {}),

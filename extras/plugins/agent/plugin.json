@@ -2,7 +2,7 @@
   "manifest": 3,
   "id": "agent",
   "name": "Agent",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Chat with the AI you already pay for about the page you're on, let it read and act in Ardios with your OK before anything that can't be undone, and make extensions, Boosts and plugins.",
   "main": "src/main.ts",
   "capabilities": {
