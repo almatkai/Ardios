@@ -68,7 +68,17 @@ fn the_right_edge_shows_a_thin_handle_and_only_a_click_opens_the_panel(cx: &mut 
     let line = opened.drawn(cx, "dock-handle-line");
     assert_eq!(line.size.width, px(2.));
     assert!((f32::from(line.center().y) - y).abs() <= 1.0);
-    assert!(f32::from(line.left()) >= card.right(), "{line:?} {card:?}");
+    if ardia_state::platform::Platform::current().is_mac() {
+        let clear = x + 1.0 - f32::from(target.right());
+        assert!((clear - 56.0).abs() <= 1.0, "room for the Dock: {target:?}");
+        for at in [x - 30.0, f32::from(target.center().x)] {
+            move_to(&opened, cx, at, y);
+            assert!(shown(&opened, cx), "it waits for the pointer at {at}");
+        }
+        move_to(&opened, cx, x, y);
+    } else {
+        assert!(f32::from(line.left()) >= card.right(), "{line:?} {card:?}");
+    }
     assert!(target.contains(&line.center()));
     opened.settle(cx);
     assert!(
@@ -80,7 +90,7 @@ fn the_right_edge_shows_a_thin_handle_and_only_a_click_opens_the_panel(cx: &mut 
     move_to(&opened, cx, x, y + 150.0);
     let along = opened.drawn(cx, HANDLE);
     assert!(
-        along.contains(&point(px(x), px(y + 150.0))),
+        along.top() <= px(y + 150.0) && along.bottom() >= px(y + 150.0),
         "it follows the pointer along the edge: {along:?}"
     );
 

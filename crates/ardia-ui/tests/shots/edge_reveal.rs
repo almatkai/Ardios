@@ -186,3 +186,83 @@ pub(super) fn film_the_classic_strip_peeking_from_the_top_edge() {
     }
     ardia_ui::sidebar::motion_clock::run_freely();
 }
+
+struct EdgePanel;
+
+impl gpui::Render for EdgePanel {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        gpui::div()
+    }
+}
+
+pub(super) fn film_the_line_at_the_right_edge() {
+    use ardia_ui::chrome_slots::{self, DockPanel};
+    use gpui::AppContext;
+    let mut shot = Shot::open(|host, window| {
+        titled_tabs(host, window, 5);
+        host.dispatch(Action::UpdateSettings {
+            patch: SettingsPatch::new().set("appearance", "dark"),
+            from_sync: false,
+        });
+    });
+    let _panel = shot.cx.update(|cx| {
+        let view = cx.new(|_| EdgePanel);
+        chrome_slots::register_dock_panel(
+            ardia_state::docks::DockEdge::Right,
+            DockPanel {
+                id: "chat".into(),
+                title: "Chat".into(),
+                owner: "shots".into(),
+                view: view.into(),
+                starts_hidden: true,
+                own_header: false,
+                edge_handle: true,
+            },
+            cx,
+        )
+    });
+    shot.settle();
+    let size = shot
+        .cx
+        .update_window(shot.handle, |_, window, _| window.viewport_size())
+        .expect("the window is open");
+    let (width, height) = (f32::from(size.width), f32::from(size.height));
+    let y = height / 2.0;
+    for (name, from_edge) in [
+        ("away", 200.0),
+        ("near", 20.0),
+        ("edge", 1.0),
+        ("line", 64.0),
+    ] {
+        shot.pointer(gpui::point(gpui::px(width - from_edge), gpui::px(y)));
+        shot.save(&format!("dock-edge-line-{name}"), 0, height as u32);
+    }
+    shot.pointer(gpui::point(gpui::px(width - 200.0), gpui::px(y)));
+    for n in 0..60_usize {
+        let step = n as f32;
+        let from_edge = match n {
+            0..30 => 150.0 - step * 5.0,
+            30..40 => 1.0,
+            _ => (1.0 + (step - 40.0) * 5.0).min(64.0),
+        };
+        shot.cx
+            .update_window(shot.handle, |_, window, cx| {
+                window.dispatch_event(
+                    PlatformInput::MouseMove(MouseMoveEvent {
+                        position: gpui::point(gpui::px(width - from_edge), gpui::px(y + step)),
+                        pressed_button: None,
+                        modifiers: Modifiers::none(),
+                    }),
+                    cx,
+                );
+            })
+            .expect("the window is open");
+        shot.cx.run_until_parked();
+        ardia_ui::sidebar::motion_clock::advance(FRAME);
+        shot.film_frame("dock-edge-line", n, width as u32, height as u32);
+    }
+}
