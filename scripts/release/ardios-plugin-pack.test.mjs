@@ -159,7 +159,7 @@ test("the Agent packs as any and its entry passes the pin checks", () => {
   assert.ok(agent, "the Ardios catalog lists the Agent");
   assert.equal(agent.installsOff, true);
   assert.deepEqual(Object.keys(agent.artifacts), ["any"]);
-  assert.equal(agent.artifacts.any.file, "agent-plugin-0.3.0-any.tar.gz");
+  assert.equal(agent.artifacts.any.file, "agent-plugin-0.4.0-any.tar.gz");
   const result = python(pinTool, ["--pin", join(root, "apps/browser/ardios-plugins.json"), "check"]);
   assert.equal(result.status, 0, result.stderr);
 });
