@@ -30,6 +30,10 @@ Ardios, the owner's fork of Ardia (`almatkai/ardia`, bundle `dev.ardia.browser`)
    Don't merge anything the owner hasn't called finished. A PR still on `main` or on another base is retargeted first, with `gh pr edit <n> -R almatkai/ardia --base "$base"`.
 5. **Releases go out of the open release branch only, at origin's tip.** `scripts/ardios-release.sh … --publish` refuses any other branch, a release branch that isn't the open one, and a local branch behind or ahead of origin.
    - Nightlies: `scripts/ardios-release.sh nightly --publish` gives `x.y.z-nightly.1`, `.2`, … in order.
+   - **Every release gets written notes, nightlies included:** `--notes <file>`, never the script's list of commit subjects. After each update Ardios opens the new version's release page in a tab, so the notes are the first thing the owner reads, and they're how the owner remembers what went in.
+     - A nightly's notes have two sections. **New in this nightly** covers what changed since the previous nightly. **Everything in x.y.z so far** covers every change since the last stable, so no merged work is left out.
+     - A stable's notes describe every change since the previous stable, grouped by area, then list what was fixed.
+     - Write them for people who use Ardios: say what they can do now and where to find it. Never use commit subjects, PR numbers or internal names.
    - Stable: `scripts/ardios-release.sh main --publish` gives `x.y.z`.
    - Both commit the new `ardios.env` to the release branch and push it.
    - One version, two computers: whichever publishes first picks the version. The other adds its files to the same release: Windows with `scripts/ardios-release-windows.ps1 -Publish`, the Mac with `scripts/ardios-release.sh main --version <x.y.z> --publish`. Until a stable release has its DMG, keep the previous stable marked Latest (`gh release edit <previous tag> --latest`), because the install guide sends Mac users to Latest.
