@@ -21,7 +21,7 @@ fn shown_error(error: ardia_engine::EngineError) -> String {
 }
 
 pub const UNLOCK_FOR: Duration = Duration::from_secs(5 * 60);
-pub const PASSWORDS_FILE_NAME: &str = "Ardia Passwords.csv";
+pub const PASSWORDS_FILE_NAME: &str = "Ardios Passwords.csv";
 
 #[derive(Default)]
 pub struct SettingsValues {
@@ -938,7 +938,7 @@ pub fn local_copy_folder(data_dir: &std::path::Path, isolated: bool) -> std::pat
 }
 
 pub fn local_copy_path(folder: &std::path::Path, day: &str) -> std::path::PathBuf {
-    let base = format!("Ardia data {day}");
+    let base = format!("Ardios data {day}");
     let mut path = folder.join(format!("{base}.jsonl"));
     let mut n = 2;
     while path.exists() {
@@ -1387,10 +1387,10 @@ mod tests {
     fn local_copies_never_overwrite_an_earlier_one() {
         let dir = tempfile::tempdir().expect("dir");
         let first = local_copy_path(dir.path(), "2026-11-26");
-        assert!(first.ends_with("Ardia data 2026-11-26.jsonl"));
+        assert!(first.ends_with("Ardios data 2026-11-26.jsonl"));
         std::fs::write(&first, b"").expect("write");
         assert!(
-            local_copy_path(dir.path(), "2026-11-26").ends_with("Ardia data 2026-11-26 2.jsonl")
+            local_copy_path(dir.path(), "2026-11-26").ends_with("Ardios data 2026-11-26 2.jsonl")
         );
         let data = tempfile::tempdir().expect("data");
         let exported =

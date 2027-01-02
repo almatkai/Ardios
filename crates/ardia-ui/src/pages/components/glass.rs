@@ -341,7 +341,11 @@ impl Gallery {
                         .child(
                             row()
                                 .justify_between()
-                                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(crate::i18n::t(name)),
+                                )
                                 .child(caption(&look.p, detail)),
                         )
                         .child(

@@ -733,7 +733,7 @@ fn notes_page(
                 .flex_none()
                 .mr(px(PAGE_GUTTER))
                 .text_color(paper_ink)
-                .child(notes.title),
+                .child(crate::i18n::t(notes.title)),
         )
         .child(
             TextRole::Body

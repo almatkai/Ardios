@@ -1495,7 +1495,7 @@ fn post_to(
                             Some(iface),
                             "Notify",
                             &(
-                                "Ardia",
+                                ardia_ui::i18n::brand(),
                                 0u32,
                                 desktop.as_str(),
                                 summary.as_str(),

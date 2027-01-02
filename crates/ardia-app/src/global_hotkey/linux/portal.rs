@@ -107,8 +107,8 @@ const fn shortcut_id(role: HotKeyRole) -> &'static str {
 
 const fn description(role: HotKeyRole) -> &'static str {
     match role {
-        HotKeyRole::Little => "New Little Ardia Window",
-        HotKeyRole::Search => "Search with Little Ardia",
+        HotKeyRole::Little => ardia_ui::i18n::t("New Little Ardia Window"),
+        HotKeyRole::Search => ardia_ui::i18n::t("Search with Little Ardia"),
     }
 }
 
