@@ -16,8 +16,11 @@ usage="usage: scripts/ardios-release.sh <main|nightly> [--publish] [--notes <fil
   (made once with generate_keys --account <account>); its public half is ARDIOS_PUBLIC_ED_KEY.
   Environment: ARDIACORE_FRAMEWORK picks the Chromium Framework to bundle (default: the newest cached
   engine); ARDIOS_ALLOW_DIRTY=1 builds uncommitted changes (never with --publish).
-  Signing: ad hoc unless ARDIOS_SIGN_IDENTITY (a Developer ID Application identity in the keychain) and
-  ARDIOS_PROVISIONING_PROFILE (the Developer ID profile for dev.ardia.browser) are both set. Then
+  Signing: with ARDIOS_MAC_IDENTITY from ardios.env (the SHA-1 of a code signing identity in the keychain),
+  so every build keeps one designated requirement and macOS stops asking for the keychain password after
+  each update; ARDIOS_ADHOC=1 signs ad hoc instead (never with --publish). When ARDIOS_SIGN_IDENTITY (a
+  Developer ID Application identity in the keychain) and ARDIOS_PROVISIONING_PROFILE (the Developer ID
+  profile for dev.ardia.browser) are both set, they win. Then
   scripts/ardios-sign.sh signs, notarizes and staples the app, the DMG is signed and notarized too, and a
   profile granting com.apple.developer.web-browser.public-key-credential turns on iCloud Keychain passkeys.
   ARDIOS_NOTARY_PROFILE names the notarytool keychain profile (default ardios); ARDIOS_NOTARIZE=0 skips
@@ -95,6 +98,17 @@ if [ -n "$sign_identity" ] || [ -n "$provisioning_profile" ]; then
     || die "ARDIOS_SIGN_IDENTITY must be a Developer ID Application identity (its name or SHA-1)"
   [ "$publish" = 0 ] || [ "${ARDIOS_NOTARIZE:-1}" != 0 ] || die "a published Ardios is notarized: drop ARDIOS_NOTARIZE=0"
   developer_id=1
+fi
+mac_identity=""
+if [ "$developer_id" = 0 ]; then
+  if [ "${ARDIOS_ADHOC:-0}" = 1 ]; then
+    [ "$publish" = 0 ] || die "a published Ardios keeps one signature from release to release: drop ARDIOS_ADHOC=1"
+  else
+    mac_identity="${ARDIOS_MAC_IDENTITY:-}"
+    [ -n "$mac_identity" ] || die "ardios.env has no ARDIOS_MAC_IDENTITY"
+    security find-identity -v -p codesigning | grep -q "$mac_identity" \
+      || die "the keychain has no signing identity $mac_identity (ARDIOS_MAC_IDENTITY). Signed ad hoc, Ardios makes macOS ask for the keychain password after every update; ARDIOS_ADHOC=1 is for a local build only"
+  fi
 fi
 dirty="$(git -C "$root" status --porcelain --untracked-files=no)"
 if [ -n "$dirty" ]; then
@@ -181,6 +195,13 @@ plutil -lint -s "$plist" || die "Info.plist doesn't read"
 if [ "$developer_id" = 1 ]; then
   say "Sign with Developer ID"
   "$root/scripts/ardios-sign.sh" "$app" "$dist/signing" "$sign_identity" "$provisioning_profile"
+elif [ -n "$mac_identity" ]; then
+  say "Sign with $mac_identity"
+  codesign --force --deep --sign "$mac_identity" "$app" > "$dist/codesign.log" 2>&1 || { cat "$dist/codesign.log" >&2; die "signing failed"; }
+  codesign --verify --deep --strict "$app" || die "the signed app doesn't verify"
+  requirement="$(codesign -d -r- "$app" 2>&1 | grep '^designated')"
+  [[ "$requirement" == *'identifier "dev.ardia.browser"'* && "$requirement" != *cdhash* ]] \
+    || die "the app's designated requirement changes with every build, so macOS would ask for the keychain password after each update: $requirement"
 else
   say "Sign ad hoc"
   codesign --force --deep --sign - "$app" > "$dist/codesign.log" 2>&1 || { cat "$dist/codesign.log" >&2; die "signing failed"; }

@@ -137,18 +137,26 @@ pub fn is_dev_build_for(
     }
 }
 
-pub fn is_dev_build() -> bool {
-    let macos = OsKind::current().is_mac();
-    let brand = macos
+fn mac_brand() -> Option<String> {
+    OsKind::current()
+        .is_mac()
         .then(|| crate::updater::platform::info_string("ArdiaBrandName"))
-        .flatten();
+        .flatten()
+        .filter(|brand| !brand.trim().is_empty())
+}
+
+pub fn is_dev_build() -> bool {
     is_dev_build_for(
         cfg!(debug_assertions),
-        macos,
+        OsKind::current().is_mac(),
         main_bundle_id().as_deref(),
         option_env!("ARDIA_RELEASE_VERSION"),
-        brand.as_deref(),
+        mac_brand().as_deref(),
     )
+}
+
+pub fn keeps_mock_keychain(scratch: bool, team_signed: bool, branded: bool) -> bool {
+    scratch || !team_signed || branded
 }
 
 pub const PREWARM_ENV: &str = "ARDIA_PREWARM";
@@ -442,7 +450,8 @@ impl LaunchConfig {
         options.test_hooks = test_hooks;
         options.program = self.program.clone();
         options.scratch_data_dir = self.scratch;
-        options.mock_keychain = self.scratch || !team_signed();
+        options.mock_keychain =
+            keeps_mock_keychain(self.scratch, team_signed(), mac_brand().is_some());
         options.background = self.background;
         options.allow_audio = self.engine_flags.allow_audio;
         options.allow_occlusion = self.engine_flags.allow_occlusion;
