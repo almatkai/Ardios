@@ -59,6 +59,9 @@ pub(crate) mod setup_driver;
 pub(crate) mod shell_backend;
 #[path = "../sync_engine/keys/adopting.rs"]
 pub(crate) mod sync_key_adoption;
+#[cfg(test)]
+#[path = "../sync_engine/keys/unsigned.rs"]
+pub(crate) mod sync_key_unsigned;
 #[path = "../sync_engine/keys/windows.rs"]
 pub(crate) mod sync_keys;
 #[path = "../sync_engine/actions/platform/reauth.rs"]

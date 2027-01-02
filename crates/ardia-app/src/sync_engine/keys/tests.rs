@@ -1,6 +1,7 @@
 use super::*;
 use crate::os_secrets::sealed_folder::{MixingSealer, Sealer};
 use crate::platform::sync_key_adoption::AdoptingKeyStore;
+use crate::platform::sync_key_unsigned::UnsignedKeyStore;
 use parking_lot::Mutex;
 use zeroize::Zeroizing;
 
@@ -140,6 +141,103 @@ fn a_failed_secure_read_never_migrates_an_older_plaintext_key() {
     assert_eq!(legacy.load("DEVICE3").unwrap().as_slice(), &[4u8; 32]);
     adopting.delete("DEVICE3");
     assert!(adopting.lookup("DEVICE3").is_err(), "still can't tell");
+}
+
+#[derive(Clone, Default)]
+struct AskingKeychain {
+    stored: std::sync::Arc<Mutex<Option<Vec<u8>>>>,
+    prompts: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    denied: bool,
+}
+
+impl AskingKeychain {
+    fn holding(secret: &[u8]) -> Self {
+        let keychain = AskingKeychain::default();
+        *keychain.stored.lock() = Some(secret.to_vec());
+        keychain
+    }
+
+    fn prompts(&self) -> usize {
+        self.prompts.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl KeyStore for AskingKeychain {
+    fn lookup(&self, _account: &str) -> Result<Option<Zeroizing<Vec<u8>>>, String> {
+        let Some(stored) = self.stored.lock().clone() else {
+            return Ok(None);
+        };
+        self.prompts
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.denied {
+            return Err("keychain error -128".into());
+        }
+        Ok(Some(Zeroizing::new(stored)))
+    }
+
+    fn save(&self, secret: &[u8], _account: &str) -> bool {
+        *self.stored.lock() = Some(secret.to_vec());
+        true
+    }
+
+    fn reachable(&self, _account: &str) -> bool {
+        false
+    }
+
+    fn delete(&self, _account: &str) {
+        *self.stored.lock() = None;
+    }
+}
+
+#[test]
+fn an_unsigned_build_asks_the_keychain_for_the_key_only_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let keychain = AskingKeychain::holding(&[3u8; 32]);
+    for _update in 0..3 {
+        let store = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
+        assert_eq!(store.load("DEVICE").unwrap().as_slice(), &[3u8; 32]);
+        assert!(store.reachable("DEVICE"));
+    }
+    assert_eq!(keychain.prompts(), 1);
+    assert!(keychain.stored.lock().is_some());
+}
+
+#[test]
+fn a_denied_keychain_prompt_is_not_the_same_as_no_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut keychain = AskingKeychain::holding(&[3u8; 32]);
+    keychain.denied = true;
+    let store = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
+    assert!(store.lookup("DEVICE").is_err());
+    assert!(!store.reachable("DEVICE"));
+    assert!(!dir.path().join("sync-key-DEVICE").exists());
+    assert!(keychain.stored.lock().is_some());
+}
+
+#[test]
+fn an_unsigned_build_leaves_no_older_key_in_the_keychain() {
+    let dir = tempfile::tempdir().unwrap();
+    let keychain = AskingKeychain::holding(&[3u8; 32]);
+    let store = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
+    assert!(store.save(&[4u8; 32], "DEVICE"));
+    assert!(keychain.stored.lock().is_none());
+    assert_eq!(store.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
+    *keychain.stored.lock() = Some(vec![3u8; 32]);
+    store.delete("DEVICE");
+    assert_eq!(store.lookup("DEVICE"), Ok(None));
+    assert_eq!(keychain.prompts(), 0);
+}
+
+#[test]
+fn a_signed_build_moves_the_unsigned_builds_key_back_into_the_keychain() {
+    let dir = tempfile::tempdir().unwrap();
+    let keychain = AskingKeychain::holding(&[3u8; 32]);
+    let unsigned = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
+    assert!(unsigned.save(&[4u8; 32], "DEVICE"));
+    let signed = AdoptingKeyStore::new(Box::new(keychain.clone()), dir.path());
+    assert_eq!(signed.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
+    assert_eq!(keychain.stored.lock().as_deref(), Some(&[4u8; 32][..]));
+    assert!(!dir.path().join("sync-key-DEVICE").exists());
 }
 
 fn earlier_app_key(dir: &Path, account: &str, secret: &[u8], test_instance: bool) -> PathBuf {

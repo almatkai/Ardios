@@ -115,6 +115,10 @@ reset by email, because there's no one to email.
 - Where the entropy is kept: the login Keychain, as a generic password (`Ardia Sync Key`,
   account = this device's sync id, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not
   synchronizable).
+  - A Mac build with no Developer ID signature (Ardios today) keeps it in a 0600 file, `sync-key-<sync id>`, in its
+    data folder. macOS ties a keychain item to one exact unsigned build, so the keychain asked for the login password
+    after every update. The first launch copies the key out of the keychain, which asks one last time. Any program
+    running as the same user can read the file. The first signed build moves the key back into the keychain.
   - Test instances (`ARDIA_DATA_DIR`) keep it in a 0600 file in their data folder instead,
     as Chrome's mock keychain does for them.
   - A Debug build can't read an item an earlier build saved (no prompt, by design). Sync then

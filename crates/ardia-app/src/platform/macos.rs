@@ -259,9 +259,10 @@ pub(crate) mod staged_copies;
 pub(crate) mod symbols;
 #[path = "../sync_engine/actions/macos.rs"]
 pub mod sync_actions;
-#[cfg(test)]
 #[path = "../sync_engine/keys/adopting.rs"]
 pub(crate) mod sync_key_adoption;
+#[path = "../sync_engine/keys/unsigned.rs"]
+pub(crate) mod sync_key_unsigned;
 #[path = "../sync_engine/keys/macos.rs"]
 pub(crate) mod sync_keys;
 #[path = "../synthetic_input/macos/mod.rs"]

@@ -99,6 +99,9 @@ pub(crate) mod shell_backend;
 mod spawn_tests;
 #[path = "../sync_engine/keys/adopting.rs"]
 pub(crate) mod sync_key_adoption;
+#[cfg(test)]
+#[path = "../sync_engine/keys/unsigned.rs"]
+pub(crate) mod sync_key_unsigned;
 #[path = "../sync_engine/keys/linux.rs"]
 pub(crate) mod sync_keys;
 #[path = "../sync_engine/actions/platform/linux_reauth.rs"]
