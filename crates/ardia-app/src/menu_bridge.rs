@@ -291,7 +291,8 @@ impl AppCoordinator {
     pub fn diagnostics(&self) -> String {
         let state = self.store().snapshot();
         format!(
-            "Ardia {}\nengine: {:?}\nwindows: {}\ntabs: {}\nprofiles: {}\n{}",
+            "{} {}\nengine: {:?}\nwindows: {}\ntabs: {}\nprofiles: {}\n{}",
+            ardia_ui::i18n::brand(),
             crate::cli::current_app_version(),
             self.backend(),
             state.windows.len(),

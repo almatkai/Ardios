@@ -385,7 +385,7 @@ fn text(label: &'static str, size: f32, weight: FontWeight) -> Div {
         .line_height(px(size * 1.3))
         .font_weight(weight)
         .whitespace_nowrap()
-        .child(label)
+        .child(crate::i18n::t(label))
 }
 
 impl OnboardingWindowView {

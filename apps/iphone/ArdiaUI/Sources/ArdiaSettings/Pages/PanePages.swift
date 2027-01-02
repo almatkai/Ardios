@@ -192,7 +192,7 @@ struct SearchPage: View {
       Section {
         SettingToggle(.autoOpenSearch, isOn: services.binding(.autoOpenSearch))
       } footer: {
-        Text("Start typing in a new tab as soon as Ardia opens.")
+        Text("Start typing in a new tab as soon as Ardios opens.")
           .textRole(.tiny)
       }
     }

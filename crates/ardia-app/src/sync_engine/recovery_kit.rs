@@ -12,19 +12,19 @@ use files::{still_running, write_private_atomic};
 pub use page::{intro_on, moving_text_on, moving_title_on, png_size};
 pub use platform::{created_date, pdf, preview_png, qr_png};
 
-pub const PDF_NAME: &str = "Ardia Recovery Kit.pdf";
-pub const TEXT_NAME: &str = "Ardia Recovery Kit.txt";
+pub const PDF_NAME: &str = "Ardios Recovery Kit.pdf";
+pub const TEXT_NAME: &str = "Ardios Recovery Kit.txt";
 pub const TEMPORARY_FOLDER: &str = "Ardia Recovery Kit";
 pub const HIDDEN_WORD: &str = "••••••";
 pub const QR_SCALE: f64 = 8.0;
 
 pub const INTRO: &str = "If you don’t have access to the Mac on which you first turned on sync, you can still get your synced data on another Mac:";
 pub const STEPS: [&str; 3] = [
-    "Open Ardia › Settings › General › Sync, and choose the same sync folder.",
+    "Open Ardios › Settings › General › Sync, and choose the same sync folder.",
     "Click Enter Recovery Phrase.",
     "Paste the 24 words below.",
 ];
-pub const WARNING: &str = "Keep this kit somewhere safe, like a password manager or a printed copy. Anyone with these words and your sync folder can read your synced data. Ardia can’t recover the words for you: there’s no server and no other copy.";
+pub const WARNING: &str = "Keep this kit somewhere safe, like a password manager or a printed copy. Anyone with these words and your sync folder can read your synced data. Ardios can’t recover the words for you: there’s no server and no other copy.";
 pub const MOVING_TITLE: &str = "Moving to a new Mac?";
 pub const MOVING_TEXT: &str = "Scan this code with your iPhone’s camera to copy the words, then paste them on the new Mac with Universal Clipboard.";
 
@@ -34,7 +34,7 @@ pub fn hidden_words() -> Vec<String> {
 
 pub fn text(words: &[String], date: &str, device: &str) -> String {
     let mut lines: Vec<String> = vec![
-        "Ardia Recovery Kit".into(),
+        "Ardios Recovery Kit".into(),
         format!("Created {date} on {device}"),
         String::new(),
         intro_on(PLATFORM).into(),
@@ -150,12 +150,12 @@ mod tests {
         let words: Vec<String> = (1..=24).map(|i| format!("w{i}")).collect();
         let kit = text(&words, "November 26, 2026", "Studio");
         let lines: Vec<&str> = kit.split('\n').collect();
-        assert_eq!(lines[0], "Ardia Recovery Kit");
+        assert_eq!(lines[0], "Ardios Recovery Kit");
         assert_eq!(lines[1], "Created November 26, 2026 on Studio");
         assert_eq!(lines[3], intro_on(PLATFORM));
         assert_eq!(
             lines[5],
-            "1. Open Ardia › Settings › General › Sync, and choose the same sync folder."
+            "1. Open Ardios › Settings › General › Sync, and choose the same sync folder."
         );
         assert_eq!(lines[9], "Recovery phrase:");
         assert_eq!(lines[11], " 1. w1");

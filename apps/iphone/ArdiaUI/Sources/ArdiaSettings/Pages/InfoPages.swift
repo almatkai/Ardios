@@ -13,17 +13,17 @@ struct DefaultBrowserPage: View {
     ScrollView {
       VStack(spacing: Spacing.large) {
         VStack(spacing: Spacing.tight) {
-          Text(isDefault ? String(localized: "Ardia Is Your Default Browser") : String(localized: "Make Ardia Your Default Browser"))
+          Text(isDefault ? String(localized: "Ardios Is Your Default Browser") : String(localized: "Make Ardios Your Default Browser"))
             .textRole(.heading)
             .multilineTextAlignment(.center)
-          Text(isDefault ? String(localized: "Links from other apps open in Ardia.") : String(localized: "Links from other apps will open in Ardia."))
+          Text(isDefault ? String(localized: "Links from other apps open in Ardios.") : String(localized: "Links from other apps will open in Ardios."))
             .textRole(.tiny)
             .foregroundStyle(SemanticColor.supporting.scheme.style)
             .multilineTextAlignment(.center)
         }
         if !isDefault {
           VStack(alignment: .leading, spacing: 0) {
-            TileLabel(title: String(localized: "1. Open Ardia in Settings"), systemImage: "gearshape.fill", tint: SettingsTint.neutral)
+            TileLabel(title: String(localized: "1. Open Ardios in Settings"), systemImage: "gearshape.fill", tint: SettingsTint.neutral)
               .padding(.horizontal, Spacing.page)
               .padding(.vertical, Spacing.small)
             Divider().padding(.leading, inset)
@@ -31,14 +31,14 @@ struct DefaultBrowserPage: View {
               .padding(.horizontal, Spacing.page)
               .padding(.vertical, Spacing.small)
             Divider().padding(.leading, inset)
-            TileLabel(title: String(localized: "3. Select Ardia"), systemImage: SettingsPage.appIcon.tile.systemImage, tint: SettingsTint.indigo, appIcon: services.appIcon)
+            TileLabel(title: String(localized: "3. Select Ardios"), systemImage: SettingsPage.appIcon.tile.systemImage, tint: SettingsTint.indigo, appIcon: services.appIcon)
               .padding(.horizontal, Spacing.page)
               .padding(.vertical, Spacing.small)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .background(SemanticColor.panel.color, in: .rect(cornerRadius: Radius.card, style: .continuous))
           Button { actions.run(.openDefaultBrowserSettings) } label: {
-            Text("Open Ardia in Settings").lineLimit(nil).multilineTextAlignment(.center)
+            Text("Open Ardios in Settings").lineLimit(nil).multilineTextAlignment(.center)
           }
           .buttonStyle(.ardia(.primary, fullWidth: true))
         }
@@ -94,7 +94,7 @@ struct AboutPage: View {
       Section {
         VStack(spacing: Spacing.tight) {
           AppIconImage(icon: services.appIcon, side: 72).shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-          Text("Ardia").textRole(.heading)
+          Text("Ardios").textRole(.heading)
           Text(services.appVersion).textRole(.tiny).foregroundStyle(SemanticColor.supporting.scheme.style).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity)

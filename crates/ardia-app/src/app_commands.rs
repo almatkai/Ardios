@@ -81,10 +81,12 @@ pub fn about_links(version: &str) -> [(&'static str, String); 3] {
 pub const RELEASE_NOTES_KEY: &str = "ACReleaseNotesURL";
 
 pub fn last_freeze() -> String {
+    let report = ardia_profile::report::last_freeze_text().unwrap_or_else(|| NO_FREEZES.to_owned());
     format!(
-        "Ardia {}\n{}",
+        "{} {}\n{}",
+        ardia_ui::i18n::brand(),
         crate::cli::current_app_version(),
-        ardia_profile::report::last_freeze_text().unwrap_or_else(|| NO_FREEZES.to_owned())
+        ardia_ui::i18n::tr(&report)
     )
 }
 

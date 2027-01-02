@@ -110,7 +110,7 @@ fun SyncCodeScanner(sync: AndroidSync, onDone: () -> Unit, onType: () -> Unit) {
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when (access) {
-                        CameraAccess.Denied -> Blocked("Ardia needs the camera to scan the code. You can turn it on in Settings, or enter the code instead.") {
+                        CameraAccess.Denied -> Blocked("Ardios needs the camera to scan the code. You can turn it on in Settings, or enter the code instead.") {
                             GlassButton(onClick = { context.startActivity(CameraAccessCheck.appSettings(context)) }) { Text("Open Settings") }
                         }
                         CameraAccess.Unsupported -> Blocked("This phone’s camera isn’t available. Enter the code instead.")

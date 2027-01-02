@@ -43,8 +43,8 @@ use crate::policy::AppPolicy;
 use crate::shell::{self, ShellMode};
 
 pub fn apply_brand() -> bool {
-    crate::updater::platform::info_string("ArdiaBrandName")
-        .is_some_and(|brand| ardia_ui::i18n::set_brand(&brand))
+    let brand = crate::updater::platform::info_string("ArdiaBrandName");
+    ardia_ui::i18n::set_brand(brand.as_deref().unwrap_or("Ardios"))
 }
 
 pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {

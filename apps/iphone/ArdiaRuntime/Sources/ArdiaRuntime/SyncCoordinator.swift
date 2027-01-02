@@ -809,7 +809,7 @@ public final class SyncCoordinator {
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard let bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) else {
-      folderProblem = String(localized: "Ardia can’t keep access to this folder. Choose another.")
+      folderProblem = String(localized: "Ardios can’t keep access to this folder. Choose another.")
       return false
     }
     let startsOver = health == .needsReset
@@ -832,7 +832,7 @@ public final class SyncCoordinator {
       folderProblem = String(localized: "This folder belongs to a different recovery phrase.")
       return false
     case .unavailable:
-      folderProblem = String(localized: "Ardia can’t read this folder. Make sure it’s downloaded in Files.")
+      folderProblem = String(localized: "Ardios can’t read this folder. Make sure it’s downloaded in Files.")
       return false
     }
     await retirePending()
@@ -840,7 +840,7 @@ public final class SyncCoordinator {
     let allowed = await legacyInboxAllowsSync()
     guard !Task.isCancelled else { return false }
     guard allowed else {
-      folderProblem = String(localized: "Ardia is still applying history changes from before the update. Try again in a moment.")
+      folderProblem = String(localized: "Ardios is still applying history changes from before the update. Try again in a moment.")
       return false
     }
     do {
@@ -876,7 +876,7 @@ public final class SyncCoordinator {
       return !Task.isCancelled
     } catch {
       guard !Task.isCancelled else { return false }
-      folderProblem = String(localized: "Ardia couldn’t finish connecting. Try again.")
+      folderProblem = String(localized: "Ardios couldn’t finish connecting. Try again.")
       return false
     }
   }
@@ -926,7 +926,7 @@ public final class SyncCoordinator {
 
   private func changeFolder(to url: URL, bookmark: Data, pairing: SyncPairing, session: SyncClient) async -> Bool {
     guard let secret = try? secrets.startSecret(deviceId: pairing.deviceId) else {
-      folderProblem = String(localized: "Ardia couldn’t finish connecting. Try again.")
+      folderProblem = String(localized: "Ardios couldn’t finish connecting. Try again.")
       return false
     }
     let check = await Self.check(secret: secret, folder: url)
@@ -942,7 +942,7 @@ public final class SyncCoordinator {
       try await session.session.changeFolder(folder: folder, folderIdentity: identity)
     } catch {
       guard !Task.isCancelled else { return false }
-      folderProblem = String(localized: "Ardia couldn’t finish connecting. Try again.")
+      folderProblem = String(localized: "Ardios couldn’t finish connecting. Try again.")
       if case .sync(.damaged) = CoreMapping.error(folding: error) { health = .needsReset } else { health = .folderProblem }
       return false
     }

@@ -53,7 +53,12 @@ impl Gallery {
                         .text_color(p.text_tab)
                         .w(px(100.)),
                 )
-                .child(role.apply(div()).flex_1().min_w(px(160.)).child(example))
+                .child(
+                    role.apply(div())
+                        .flex_1()
+                        .min_w(px(160.))
+                        .child(crate::i18n::t(example)),
+                )
                 .child(metric(p, format!("{size} / {line} pt   ·   {}", weight.0)))
         });
         stack()

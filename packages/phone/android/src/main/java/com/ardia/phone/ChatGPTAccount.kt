@@ -143,7 +143,7 @@ internal class ChatGPTAccount(context: Context) {
                 refreshing?.let { runCatching { it.await() } }
                 val current = connection ?: original
                 forget()
-                if (!revoke(current)) noteProblem("Disconnected on this phone, but OpenAI didn’t confirm it. You can also remove Ardia in ChatGPT’s settings.")
+                if (!revoke(current)) noteProblem("Disconnected on this phone, but OpenAI didn’t confirm it. You can also remove Ardios in ChatGPT’s settings.")
             } finally {
                 disconnecting = false
             }

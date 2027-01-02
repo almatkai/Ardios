@@ -164,7 +164,7 @@ fn ensure_shortcut(folder: &Path, executable: &Path) -> windows::core::Result<()
 fn notifier() -> anyhow::Result<ToastNotifier> {
     let key = windows_registry::CURRENT_USER
         .create(format!(r"Software\Classes\AppUserModelId\{APP_ID}"))?;
-    key.set_string("DisplayName", "Ardia")?;
+    key.set_string("DisplayName", ardia_ui::i18n::brand())?;
     key.set_string("CustomActivator", format!("{{{ACTIVATOR:?}}}"))?;
     ensure_shortcut(&programs_folder()?, &std::env::current_exe()?)?;
     Ok(ToastNotificationManager::CreateToastNotifierWithId(
