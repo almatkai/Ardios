@@ -68,14 +68,16 @@ public nonisolated struct CoreTab: Hashable, Sendable, Identifiable {
   public var isPrivate: Bool
   public var spaceId: String?
   public var lastActiveMs: Int64
+  public var pinnedKey: String?
 
-  public init(id: String, url: String, title: String, isPrivate: Bool, spaceId: String? = nil, lastActiveMs: Int64) {
+  public init(id: String, url: String, title: String, isPrivate: Bool, spaceId: String? = nil, lastActiveMs: Int64, pinnedKey: String? = nil) {
     self.id = id
     self.url = url
     self.title = title
     self.isPrivate = isPrivate
     self.spaceId = spaceId
     self.lastActiveMs = lastActiveMs
+    self.pinnedKey = pinnedKey
   }
 
   public var hasPage: Bool { !url.isEmpty }
@@ -102,6 +104,7 @@ public nonisolated enum CoreTabAction: Hashable, Sendable {
   case select(id: String?)
   case close(id: String)
   case closeAll
+  case tieToPin(id: String, key: String)
 }
 
 public nonisolated enum CoreEvent: Hashable, Sendable {

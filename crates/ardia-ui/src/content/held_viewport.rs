@@ -237,6 +237,11 @@ impl HeldPageSpans {
     pub(crate) fn reserve_side_panel(&mut self, room: f32) {
         self.0[0].1 = (self.0[0].1 - room).max(0.0);
     }
+    pub(crate) fn rest_side_panel(&mut self, room: f32) {
+        for span in &mut self.0[1..] {
+            span.1 = (span.1 - room).max(0.0);
+        }
+    }
     pub(crate) fn reserve_docks(&mut self, side: f32, clamp: impl Fn(f32) -> [f32; 2]) {
         for (i, res) in [side, 0.0, 0.0].into_iter().enumerate() {
             let [l, r] = clamp((self.0[i].1 - res).max(0.0));

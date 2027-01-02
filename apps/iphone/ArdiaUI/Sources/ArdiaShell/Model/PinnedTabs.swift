@@ -26,6 +26,7 @@ nonisolated public struct PinnedTabs: Hashable, Sendable {
 
   public func tab(for link: PinnedLink, in snapshot: CoreTabsSnapshot) -> String? {
     let open = snapshot.tabs.filter { !$0.isPrivate }
+    if let tied = open.first(where: { $0.pinnedKey == link.key }) { return tied.id }
     if let remembered = opened[link.key], remembered.address == Self.addressKey(link.url), open.contains(where: { $0.id == remembered.tab }) {
       return remembered.tab
     }
@@ -52,6 +53,12 @@ nonisolated public struct PinnedTabs: Hashable, Sendable {
 }
 
 extension AppModel {
+  public func tie(tab id: String, to link: PinnedLink) {
+    pinnedTabs.remember(link, tab: id)
+    guard tabs.tabs.first(where: { $0.id == id })?.pinnedKey != link.key else { return }
+    apply(.tieToPin(id: id, key: link.key))
+  }
+
   public func pinnedTab(for link: PinnedLink) -> String? {
     pinnedTabs.tab(for: link, in: tabs)
   }
@@ -59,12 +66,12 @@ extension AppModel {
   public func openPinned(_ link: PinnedLink) -> Bool {
     if let id = pinnedTab(for: link) {
       guard selectTab(id: id) else { return false }
-      pinnedTabs.remember(link, tab: id)
+      tie(tab: id, to: link)
       return true
     }
     guard let validated = try? core.validateExternalUrl(link.url, source: .sync), validated.kind == .web else { return false }
     guard openPage(validated), let opened = selectedTab?.id else { return false }
-    pinnedTabs.remember(link, tab: opened)
+    tie(tab: opened, to: link)
     return true
   }
 }

@@ -733,6 +733,7 @@ pub fn bind_for(platform: Platform, cx: &mut App) {
 pub fn signature(state: &BrowserState) -> u64 {
     let mut hasher = DefaultHasher::new();
     1u8.hash(&mut hasher);
+    state.settings.page_screenshots.hash(&mut hasher);
     if let Some(shortcuts) = state.settings.get("shortcuts") {
         shortcuts.to_string().hash(&mut hasher);
     }
@@ -759,7 +760,7 @@ pub fn sync(state: &BrowserState, cx: &mut App) -> bool {
     {
         return false;
     }
-    let sources = default_sources(platform, &state.profile_order);
+    let sources = state.shortcut_sources(platform);
     let map = resolve_bindings_on(&sources, &state.settings.shortcuts, &layer);
     install_on(platform, &sources, &map, signature, cx);
     true
@@ -805,7 +806,7 @@ pub fn page_command_for_keys_on(
     {
         return Some(SAFE_MODE_COMMAND.to_owned());
     }
-    let sources = default_sources(platform, &state.profile_order);
+    let sources = state.shortcut_sources(platform);
     let map = resolve_bindings_on(&sources, &state.settings.shortcuts, &hint_layer(platform));
     page_command_on(platform, &sources, &map, keys, little_ardia, reach)
 }
@@ -964,7 +965,7 @@ pub(crate) fn with_hint_map<R>(
     let layer = hint_layer(platform);
     let key = hint_key(state, platform, &layer);
     let resolve = || {
-        let sources = default_sources(platform, &state.profile_order);
+        let sources = state.shortcut_sources(platform);
         resolve_bindings_on(&sources, &state.settings.shortcuts, &layer)
     };
     RESOLVED.with_borrow_mut(|resolved| {
@@ -982,6 +983,7 @@ fn hint_key(state: &BrowserState, platform: Platform, layer: &ShiftLayer) -> u64
     let mut hasher = DefaultHasher::new();
     platform.hash(&mut hasher);
     layer.hash(&mut hasher);
+    state.settings.page_screenshots.hash(&mut hasher);
     for (command, keys) in &state.settings.shortcuts {
         command.hash(&mut hasher);
         keys.hash(&mut hasher);

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -49,6 +50,7 @@ object DeckLiftPhysics {
     private const val LEAST_TRAVEL = 0.18f
     private const val MOST_TRAVEL = 0.35f
     const val PICTURE_WAIT_MS = 500L
+    const val RESTS_AT = 0.985f
 
     fun travel(pose: DeckTransitionPose): Float {
         val page = pose.pageFrame
@@ -91,7 +93,6 @@ class DeckLift(
     private var travel = 0f
     private var pull = 0f
     private var side = 0f
-    private var taken: Job? = null
     private var motion: Job? = null
     private var pulling = false
 
@@ -99,9 +100,12 @@ class DeckLift(
         val held = transition.active?.takeIf { it.phase == DeckTransitionPhase.Pulling }
         if (held == null) {
             val next = stage() ?: return false
-            taken = picture()
             transition.beginPull(next)
             scope.launch(start = CoroutineStart.UNDISPATCHED) { transition.syncPull() }
+            scope.launch {
+                withFrameNanos {}
+                transition.showUnder()
+            }
         }
         motion?.cancel()
         val pose = transition.active?.pose ?: return false
@@ -123,8 +127,8 @@ class DeckLift(
         val near = DeckLiftPhysics.thuds(to, thudded)
         if (near && !thudded) thud()
         thudded = near
-        scope.launch { transition.progress.snapTo(to) }
-        scope.launch { transition.offset.snapTo(at) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { transition.progress.snapTo(to) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { transition.offset.snapTo(at) }
     }
 
     fun end(velocity: Offset, flicked: Boolean) {
@@ -152,12 +156,26 @@ class DeckLift(
         return true
     }
 
+    fun back(to: DeckStage, show: () -> Unit) {
+        motion?.cancel()
+        pulling = false
+        val serial = transition.beginReturn(to)
+        show()
+        motion = scope.launch {
+            transition.syncPull(reveals = 1f)
+            withFrameNanos {}
+            transition.progress.animateTo(0f, BrowserMotion.settle.spec())
+            transition.finish(serial)
+        }
+    }
+
     private fun land(speed: Float, velocity: Offset) {
         val serial = transition.active?.serial ?: return
         motion?.cancel()
         motion = scope.launch {
             launch {
-                withTimeoutOrNull(DeckLiftPhysics.PICTURE_WAIT_MS) { taken?.join() }
+                snapshotFlow { transition.progress.value }.first { it >= DeckLiftPhysics.RESTS_AT }
+                withTimeoutOrNull(DeckLiftPhysics.PICTURE_WAIT_MS) { picture()?.join() }
                 if (transition.land(serial)) enter()
             }
             launch { transition.offset.animateTo(Offset.Zero, sideSpec, velocity * 0.5f) }
@@ -184,10 +202,10 @@ class DeckLift(
 
     companion object {
         private const val MOST_SPEED = 9f
-        private val landSpec: AnimationSpec<Float> = spring(dampingRatio = 0.86f, stiffness = 260f, visibilityThreshold = 0.001f)
-        private val fallSpec: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = 0.001f)
-        private val revealSpec: AnimationSpec<Float> = tween(240, easing = EmphasizedDecelerate)
-        private val sideSpec: AnimationSpec<Offset> = spring(dampingRatio = 0.9f, stiffness = 260f, visibilityThreshold = Offset.VisibilityThreshold)
+        private val landSpec: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 620f, visibilityThreshold = 0.001f)
+        private val fallSpec: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
+        private val revealSpec: AnimationSpec<Float> = tween(150, easing = EmphasizedDecelerate)
+        private val sideSpec: AnimationSpec<Offset> = spring(dampingRatio = 1f, stiffness = 620f, visibilityThreshold = Offset.VisibilityThreshold)
     }
 }
 

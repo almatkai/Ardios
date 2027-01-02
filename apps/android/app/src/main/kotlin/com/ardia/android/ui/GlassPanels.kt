@@ -35,13 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
@@ -96,13 +99,15 @@ private fun titleOf(panel: GlassPanel): String = when (panel) {
 @Composable
 fun GlassPanels(browser: Browser, state: GlassBarState, backdrop: GlassBackdrop) {
     val dark = glassDark()
-    val panel = state.panel
+    val panel = state.panel?.takeIf { it != GlassPanel.Tabs }
     var shown by remember { mutableStateOf<GlassPanel?>(null) }
     var height by remember { mutableIntStateOf(0) }
     val still = LocalReduceMotion.current
     val frame = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     val open = remember { Animatable(0f) }
     val leaving = remember { Animatable(1f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    fun restOf(part: GlassPart): Rect? = state.frames[part]?.translate(-origin)
     val density = LocalDensity.current
     val ime = WindowInsets.ime.getBottom(density)
     val top = WindowInsets.statusBars.getTop(density)
@@ -110,7 +115,7 @@ fun GlassPanels(browser: Browser, state: GlassBarState, backdrop: GlassBackdrop)
         if (panel != null) {
             leaving.snapTo(1f)
             if (shown == null) {
-                state.frames[panel.part]?.let { frame.snapTo(it) }
+                restOf(panel.part)?.let { frame.snapTo(it) }
                 open.snapTo(0f)
                 height = 0
             }
@@ -118,7 +123,7 @@ fun GlassPanels(browser: Browser, state: GlassBarState, backdrop: GlassBackdrop)
             open.animateTo(1f, tween(if (still) 0 else 200))
         } else {
             val from = shown ?: return@LaunchedEffect
-            val rest = state.frames[from.part]
+            val rest = restOf(from.part)
             launch { open.animateTo(0f, tween(if (still) 0 else 160)) }
             launch { leaving.animateTo(0f, tween(if (still) 100 else 150, delayMillis = if (still) 0 else 110)) }
             if (rest != null && !still) frame.animateTo(rest, tween(260, easing = EmphasizedDecelerate))
@@ -127,13 +132,13 @@ fun GlassPanels(browser: Browser, state: GlassBarState, backdrop: GlassBackdrop)
         }
     }
     BackHandler(enabled = panel != null) { state.close() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         val stage = constraints
         val current = shown
         if (current != null) {
-            val left = state.frames[GlassPart.Spaces]?.left ?: 0f
-            val right = state.frames[GlassPart.Plus]?.right ?: stage.maxWidth.toFloat()
-            val bottomAtRest = state.frames[current.part]?.bottom ?: stage.maxHeight.toFloat()
+            val left = restOf(GlassPart.Spaces)?.left ?: 0f
+            val right = restOf(GlassPart.Plus)?.right ?: stage.maxWidth.toFloat()
+            val bottomAtRest = restOf(current.part)?.bottom ?: stage.maxHeight.toFloat()
             val lifted = stage.maxHeight - ime - with(density) { GlassPanelSize.pad.toPx() }
             val bottom = if (ime > 0) minOf(bottomAtRest, lifted) else bottomAtRest
             val wide = right - left
@@ -189,7 +194,7 @@ fun GlassPanels(browser: Browser, state: GlassBarState, backdrop: GlassBackdrop)
                 ) { PanelContent(browser, state, current, dark) }
             }
         }
-        CalloutPill(state, dark, backdrop)
+        CalloutPill(state, restOf(GlassPart.Spaces), dark, backdrop)
     }
 }
 
@@ -199,7 +204,7 @@ private fun PanelContent(browser: Browser, state: GlassBarState, panel: GlassPan
         GlassPanel.Profiles -> ProfilesPanel(browser, state, dark)
         GlassPanel.Spaces -> SpacesPanel(browser, state, dark)
         GlassPanel.Address -> AddressPanel(browser, state, dark)
-        GlassPanel.Tabs -> TabsPanel(browser, state, dark)
+        GlassPanel.Tabs -> TabsPanel(browser, state, dark, onRight = false, head = null)
         GlassPanel.Create -> CreatePanel(browser, state, dark)
         is GlassPanel.EditSpace -> SpaceEditor(browser, state, panel, dark)
         is GlassPanel.EditProfile -> ProfileEditor(browser, state, panel, dark)
@@ -208,12 +213,12 @@ private fun PanelContent(browser: Browser, state: GlassBarState, panel: GlassPan
 }
 
 @Composable
-private fun CalloutPill(state: GlassBarState, dark: Boolean, backdrop: GlassBackdrop) {
+private fun CalloutPill(state: GlassBarState, spot: Rect?, dark: Boolean, backdrop: GlassBackdrop) {
     val callout = state.callout
     var last by remember { mutableStateOf(callout) }
     if (callout != null) last = callout
     val told = last ?: return
-    val anchor = state.frames[GlassPart.Spaces] ?: return
+    val anchor = spot ?: return
     val density = LocalDensity.current
     val gap = with(density) { GlassPanelSize.calloutGap.toPx() }
     val tall = with(density) { Bar.height.toPx() }
@@ -241,7 +246,7 @@ private fun CalloutPill(state: GlassBarState, dark: Boolean, backdrop: GlassBack
                 val under = when {
                     told.profile.id == Incognito.ID -> null
                     space != null -> told.profile.name
-                    else -> GlassBarWords.spaceCount(told.profile.spaces.size)
+                    else -> told.within
                 }
                 if (under != null) Text(under, style = MaterialType.bodySmall, color = GlassInk.quietInk(dark), maxLines = 1)
             }

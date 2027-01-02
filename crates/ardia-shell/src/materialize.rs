@@ -239,6 +239,9 @@ impl Materializer<'_> {
     {
         if let Some(style) = style {
             element.style().refine(&style.base);
+            if style.occludes {
+                element = element.occlude();
+            }
             if let Some(hover) = &style.hover {
                 let hover = hover.clone();
                 element = element.hover(move |base| refined(base, &hover));
@@ -246,6 +249,9 @@ impl Materializer<'_> {
         }
         let handlers = node.handlers;
         let generation = self.snapshot.generation;
+        if handlers.click.is_some() || handlers.mouse_down.is_some() {
+            element = crate::press::claims(element);
+        }
         if let Some(handler) = handlers.mouse_down {
             let sink = self.sink.clone();
             element =

@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates
+!packages/core-rs
+!third_party
+**/target
+**/node_modules

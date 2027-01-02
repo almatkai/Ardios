@@ -1,14 +1,19 @@
 package com.ardia.android.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -23,8 +28,7 @@ import com.ardia.design.LocalArdiaDarkTheme
 import com.ardia.mobile.Tab
 import kotlin.math.abs
 import kotlin.math.floor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 internal object SoftPicture {
     const val WIDE = 18
@@ -63,15 +67,39 @@ internal object SoftPicture {
     }
 }
 
+@Stable
+private class BackdropShade(image: ImageBitmap, settled: Boolean) {
+    var image by mutableStateOf(image)
+        private set
+    var before by mutableStateOf<ImageBitmap?>(null)
+        private set
+    val share = Animatable(if (settled) 1f else 0f)
+
+    suspend fun become(next: ImageBitmap) {
+        if (next !== image) {
+            share.snapTo(0f)
+            before = image
+            image = next
+        }
+        share.animateTo(1f, BrowserMotion.fade.spec())
+        before = null
+    }
+}
+
 @Composable
 internal fun DeckBackdrop(browser: Browser, tabs: List<Tab>, incognito: Boolean, scroll: () -> Float, pictureRevision: Long) {
     val veil = GlassInk.veil(LocalArdiaDarkTheme.current)
-    val soft = remember(pictureRevision) { mutableStateMapOf<String, ImageBitmap>() }
+    val scope = rememberCoroutineScope()
+    val shades = remember { mutableStateMapOf<String, BackdropShade>() }
     LaunchedEffect(tabs, pictureRevision) {
+        val fresh = mutableSetOf<String>()
         snapshotFlow { floor(scroll()).toInt() }.collect { near ->
-            (near - 1..near + 2).mapNotNull(tabs::getOrNull).filter { it.id !in soft }.forEach { tab ->
-                val picture = browser.pictures.load(tab.id, tab.snapshotFile) ?: return@forEach
-                soft[tab.id] = withContext(Dispatchers.Default) { SoftPicture.of(picture) }
+            (near - 1..near + 2).mapNotNull(tabs::getOrNull).filter { it.id !in fresh }.forEach { tab ->
+                val held = browser.pictures.softened(tab.id)
+                val image = browser.pictures.soften(tab.id, tab.snapshotFile) ?: return@forEach
+                fresh += tab.id
+                val shade = shades.getOrPut(tab.id) { BackdropShade(held ?: image, settled = held != null) }
+                scope.launch { shade.become(image) }
             }
         }
     }
@@ -82,10 +110,17 @@ internal fun DeckBackdrop(browser: Browser, tabs: List<Tab>, incognito: Boolean,
                 val at = scroll()
                 val near = floor(at).toInt()
                 val whole = IntSize(size.width.toInt() + 1, size.height.toInt() + 1)
+                fun paint(picture: ImageBitmap, share: Float) = drawImage(picture, dstSize = whole, alpha = share, filterQuality = FilterQuality.High)
                 listOf(near, near + 1).forEach { index ->
-                    val picture = tabs.getOrNull(index)?.let { soft[it.id] } ?: return@forEach
+                    val tab = tabs.getOrNull(index) ?: return@forEach
                     val share = if (index == near) 1f else (1f - abs(index - at)).coerceIn(0f, 1f)
-                    drawImage(picture, dstSize = whole, alpha = share, filterQuality = FilterQuality.High)
+                    val shade = shades[tab.id]
+                    if (shade == null) {
+                        browser.pictures.softened(tab.id)?.let { paint(it, share) }
+                    } else {
+                        shade.before?.let { paint(it, share) }
+                        paint(shade.image, share * shade.share.value)
+                    }
                 }
                 drawRect(veil)
             },

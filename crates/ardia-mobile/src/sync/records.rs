@@ -25,6 +25,7 @@ pub struct SyncView {
     pub logins_truncated: bool,
     pub search: Option<SyncSearch>,
     pub look: Option<ardia_mobile_sync::companion::view::ViewLook>,
+    pub space_rules: Option<ardia_mobile_sync::companion::view::ViewSpaceRules>,
 }
 
 impl From<View> for SyncView {
@@ -49,8 +50,15 @@ impl From<View> for SyncView {
                     .collect(),
             }),
             look: view.look,
+            space_rules: view.space_rules,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct SyncPinned {
+    pub key: String,
+    pub view: SyncView,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

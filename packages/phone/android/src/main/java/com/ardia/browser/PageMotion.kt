@@ -31,6 +31,24 @@ class ProgressThrottle(private val minimumIntervalMillis: Long = 100) {
     }
 }
 
+class DragCounter(private val slop: Float) {
+    private var downY = Float.NaN
+
+    fun touched(y: Float) {
+        downY = y
+    }
+
+    fun starts(y: Float): Boolean {
+        if (downY.isNaN() || abs(y - downY) <= slop) return false
+        downY = Float.NaN
+        return true
+    }
+
+    fun released() {
+        downY = Float.NaN
+    }
+}
+
 class ScrollDirectionTracker(private val threshold: Double = 24.0, private val resizeSettleMillis: Long = 1_000) {
     var direction = ScrollDirection.Up
         private set

@@ -20,6 +20,7 @@ members = [
   "crates/ardia-flight-recorder",
   "crates/ardia-profile",
   "crates/ardia-shell",
+  "crates/ardia-sync-link",
   "crates/ardia-sync-merge",
   "crates/ardia-browsing-core",
   "crates/ardia-sync-protocol",
@@ -102,6 +103,7 @@ ardia-fs = { path = "crates/ardia-fs" }
 ardia-platform = { path = "crates/ardia-platform" }
 ardia-units = { path = "crates/ardia-units" }
 ardia-sync = { path = "crates/ardia-sync" }
+ardia-sync-link = { path = "crates/ardia-sync-link" }
 ardia-webkit = { path = "crates/ardia-webkit" }
 ardia-dev-dylib = { path = "crates/ardia-dev-dylib" }
 ardia-import-core = { path = "packages/core-rs/crates/ardia-import-core" }

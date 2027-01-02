@@ -1,7 +1,7 @@
 export const ACT_TOOL = "mcp__ardia__browser_act";
 export const REPL_TOOL = "mcp__ardia__browser_repl";
 
-export type Launch = { session: string; resume: boolean; model: string; dataDir: string; system: string; ardia: string[] };
+export type Launch = { session: string; resume: boolean; model: string; effort?: string; dataDir: string; system: string; ardia: string[] };
 
 export function mcpConfig(ardia: string[], dataDir: string): string {
   const [command = "ardia", ...prefix] = ardia;
@@ -17,6 +17,7 @@ export function launchArgs(launch: Launch): string[] {
     "stream-json",
     "--output-format",
     "stream-json",
+    "--include-partial-messages",
     "--tools",
     "",
     "--mcp-config",
@@ -33,6 +34,7 @@ export function launchArgs(launch: Launch): string[] {
     "--system-prompt",
     launch.system,
     ...(model ? ["--model", model] : []),
+    ...(launch.effort ? ["--effort", launch.effort] : []),
     launch.resume ? "--resume" : "--session-id",
     launch.session,
   ];

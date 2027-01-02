@@ -3,6 +3,7 @@ pub mod cycle;
 pub mod legacy;
 pub mod logins;
 pub mod pinned;
+pub mod pinning;
 pub mod saves;
 pub mod send_state;
 pub mod state;
@@ -13,6 +14,8 @@ pub use cycle::{
     BookmarkInput, CycleInput, CycleOutput, Mutation, ProfileKey, Received, Removal, RemovalsDone,
     SendInput,
 };
+pub use pinned::{ViewPinned, ViewPinnedSection};
+pub use pinning::{PinInput, PinPlace, Pinned};
 pub use saves::LoginInput;
 pub use send_state::{SendPublished, SendState};
 pub use state::{Companion, CompanionError, CompanionState, LoadInput, Loaded, Saved};

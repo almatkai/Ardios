@@ -1,5 +1,6 @@
 import { byteLength } from "./bytes.ts";
 import { combinedPrompt } from "./prompts.ts";
+import { joinPath, trimSlash } from "./targets.ts";
 import { parseUrl } from "./url.ts";
 
 export type CliKind = "claude" | "codex" | "gemini" | "opencode" | "custom-cli";
@@ -11,8 +12,10 @@ export type Provider = {
   kind: ProviderKind;
   name: string;
   model: string;
+  effort?: string;
   baseUrl: string;
   command: string[];
+  configDir?: string;
 };
 
 export type KindInfo = {
@@ -20,7 +23,6 @@ export type KindInfo = {
   via: "cli" | "api";
   bin: string;
   install: string;
-  defaultModel: string;
   modelHint: string;
   baseUrl: string;
   keyRequired: boolean;
@@ -33,7 +35,6 @@ const cli = (label: string, bin: string, install: string, modelHint: string): Ki
   via: "cli",
   bin,
   install,
-  defaultModel: "",
   modelHint,
   baseUrl: "",
   keyRequired: false,
@@ -41,24 +42,26 @@ const cli = (label: string, bin: string, install: string, modelHint: string): Ki
   host: "",
 });
 
+const PICK_LATER = "Pick one from the list after saving, or type a name";
+
 export const KINDS: Record<ProviderKind, KindInfo> = {
   claude: cli(
     "Claude Code",
     "claude",
     "Install Claude Code (npm install -g @anthropic-ai/claude-code), then run claude once in Terminal to sign in with your Claude account.",
-    "Empty uses your Claude Code default; or sonnet, opus, or a full model name",
+    "Empty uses your Claude Code default; or a model name",
   ),
   codex: cli(
     "OpenAI Codex (ChatGPT)",
     "codex",
     "Install Codex (npm install -g @openai/codex), then run codex login in Terminal to sign in with your ChatGPT account.",
-    "Empty uses your Codex default; or a model name like gpt-5",
+    "Empty uses your Codex default; or a model name",
   ),
   gemini: cli(
     "Gemini CLI",
     "gemini",
     "Install the Gemini CLI (npm install -g @google/gemini-cli), then run gemini once in Terminal to sign in with your Google account.",
-    "Empty uses your Gemini CLI default; or a model name like gemini-2.5-pro",
+    "Empty uses your Gemini CLI default; or a model name",
   ),
   opencode: cli(
     "OpenCode",
@@ -77,8 +80,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "claude-sonnet-5-5",
-    modelHint: "A Claude model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://api.anthropic.com/v1",
     keyRequired: true,
     keysUrl: "https://console.anthropic.com/settings/keys",
@@ -89,8 +91,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "gpt-5",
-    modelHint: "An OpenAI model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://api.openai.com/v1",
     keyRequired: true,
     keysUrl: "https://platform.openai.com/api-keys",
@@ -101,8 +102,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "openrouter/auto",
-    modelHint: "An OpenRouter model id like anthropic/claude-sonnet-4.5",
+    modelHint: PICK_LATER,
     baseUrl: "https://openrouter.ai/api/v1",
     keyRequired: true,
     keysUrl: "https://openrouter.ai/settings/keys",
@@ -113,8 +113,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "gemini-pro-latest",
-    modelHint: "A Gemini model name",
+    modelHint: PICK_LATER,
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     keyRequired: true,
     keysUrl: "https://aistudio.google.com/apikey",
@@ -125,8 +124,7 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
     via: "api",
     bin: "",
     install: "",
-    defaultModel: "",
-    modelHint: "The model name your server uses, like llama3.1",
+    modelHint: "The model name your server uses",
     baseUrl: "http://localhost:11434/v1",
     keyRequired: false,
     keysUrl: "",
@@ -163,6 +161,10 @@ export function isKind(value: unknown): value is ProviderKind {
   return typeof value === "string" && (KIND_ORDER as readonly string[]).includes(value);
 }
 
+export function isEffort(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(value);
+}
+
 export function isCli(kind: ProviderKind): kind is CliKind {
   return KINDS[kind].via === "cli";
 }
@@ -182,7 +184,7 @@ export function newProvider(kind: ProviderKind, id: string, existing: Provider[]
   const taken = new Set(existing.map((provider) => provider.name));
   let name = info.label;
   for (let count = 2; taken.has(name); count++) name = `${info.label} ${count}`;
-  return { id, kind, name, model: info.defaultModel, baseUrl: info.baseUrl, command: [] };
+  return { id, kind, name, model: "", baseUrl: info.baseUrl, command: [] };
 }
 
 function shortText(value: unknown, limit: number): string {
@@ -209,11 +211,52 @@ export function normalizeProviders(stored: unknown): Provider[] {
       kind,
       name: shortText(fields.name, 60) || KINDS[kind].label,
       model: shortText(fields.model, 200),
+      ...((kind === "claude" || kind === "codex") && isEffort(fields.effort) ? { effort: fields.effort } : {}),
       baseUrl: shortText(fields.baseUrl, 500) || KINDS[kind].baseUrl,
       command,
+      ...(kind === "claude" && isAbsolute(shortText(fields.configDir, 1000)) ? { configDir: shortText(fields.configDir, 1000) } : {}),
     });
   }
   return out;
+}
+
+function isAbsolute(path: string): boolean {
+  return /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(path);
+}
+
+export function accountDir(typed: string, home: string | null): string {
+  const text = typed.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!text) return "";
+  const tilde = /^~(?=$|[\\/])/.test(text);
+  if (tilde && !home) throw new ProviderError("Ardios couldn't find your home folder. Enter the config folder's full path.");
+  const path = trimSlash(tilde ? `${trimSlash(home!)}${text.slice(1)}` : text);
+  if (!isAbsolute(path)) throw new ProviderError("Enter the config folder's full path, like ~/.claude-work.");
+  return home && path === joinPath(home, ".claude") ? "" : path;
+}
+
+export function cliEnv(provider: Provider): Record<string, string> {
+  return { NO_COLOR: "1", TERM: "dumb", ...(provider.kind === "claude" && provider.configDir ? { CLAUDE_CONFIG_DIR: provider.configDir } : {}) };
+}
+
+export function signInFix(provider: Provider): string {
+  const dir = provider.kind === "claude" ? provider.configDir : "";
+  if (!dir) return "Run claude once in Terminal to sign in.";
+  const command = dir.startsWith("/") ? `CLAUDE_CONFIG_DIR=${formatCommandLine([dir])} claude` : `$env:CLAUDE_CONFIG_DIR='${dir.replace(/'/g, "''")}'; claude`;
+  return `Run ${command} once in ${dir.startsWith("/") ? "Terminal" : "PowerShell"} to sign in to this account.`;
+}
+
+const PLANS: Record<string, string> = { pro: "Pro", max: "Max", team: "Team", enterprise: "Enterprise" };
+
+export function accountOf(stdout: string): { signedIn: boolean; who: string } | null {
+  let fields: { [key: string]: unknown };
+  try {
+    fields = fieldsOf(JSON.parse(stdout));
+  } catch {
+    return null;
+  }
+  if (typeof fields.loggedIn !== "boolean") return null;
+  const who = [shortText(fields.email, 200), PLANS[shortText(fields.subscriptionType, 40)] ?? ""].filter(Boolean).join(" · ");
+  return { signedIn: fields.loggedIn, who };
 }
 
 export function parseCommandLine(text: string): string[] {
@@ -281,6 +324,7 @@ export function cliPlan(provider: Provider, system: string, prompt: string, outp
           "--strict-mcp-config",
           "--disable-slash-commands",
           ...(model ? ["--model", model] : []),
+          ...(provider.effort ? ["--effort", provider.effort] : []),
           "--append-system-prompt",
           system,
           "--tools",
@@ -305,6 +349,7 @@ export function cliPlan(provider: Provider, system: string, prompt: string, outp
           "-o",
           outputFile,
           ...(model ? ["-m", model] : []),
+          ...(provider.effort ? ["-c", `model_reasoning_effort=${provider.effort}`] : []),
           "-",
         ],
         stdin: combinedPrompt(system, prompt),
@@ -390,10 +435,10 @@ export function cliAnswer(plan: CliPlan, stdout: string, fileText: string | null
 
 export type Exit = { code: number | null; signal: number | null };
 
-export function exitProblem(name: string, exit: Exit, stderr: string, answered: boolean): string | null {
+export function exitProblem(name: string, exit: Exit, stderr: string, answered: boolean, stdout = ""): string | null {
   if (exit.code === 0 && answered) return null;
   const how = exit.code !== null ? `exited with code ${exit.code}` : exit.signal !== null ? `was stopped by signal ${exit.signal}` : "ended";
-  const detail = stderr.trim().slice(-1500);
+  const detail = (stderr.trim() || stdout.trim()).slice(-1500);
   const login = /log ?in|sign ?in|auth|credential|api key|unauthori[sz]ed|401/i.test(detail)
     ? `\n\nIf you aren't signed in, open Terminal and sign in to ${name} first.`
     : "";
@@ -430,9 +475,9 @@ function base(provider: Provider): string {
 }
 
 function modelOf(provider: Provider): string {
-  const typed = provider.model.trim() || KINDS[provider.kind].defaultModel;
+  const typed = provider.model.trim();
   const model = provider.kind === "gemini-api" ? typed.replace(/^models\//, "") : typed;
-  if (!model) throw new ProviderError(`Enter a model name for ${provider.name}.`);
+  if (!model) throw new ProviderError(`Pick a model for ${provider.name} first.`);
   if (/[\s/?#]/.test(model) && provider.kind === "gemini-api") throw new ProviderError("A Gemini model name has no spaces or slashes.");
   return model;
 }
@@ -503,6 +548,20 @@ export function testRequest(provider: Provider, key: string | null): HttpRequest
       return { url: `${root}/models`, method: "GET", headers: secret ? { authorization: `Bearer ${secret}` } : {} };
     default:
       throw new ProviderError(`${provider.name} isn't an API provider.`);
+  }
+}
+
+export function modelsRequest(provider: Provider, key: string | null): HttpRequest {
+  const request = testRequest(provider, key);
+  switch (provider.kind) {
+    case "anthropic":
+      return { ...request, url: request.url.replace(/limit=1$/, "limit=100") };
+    case "gemini-api":
+      return { ...request, url: request.url.replace(/pageSize=1$/, "pageSize=1000") };
+    case "openrouter":
+      return { ...request, url: request.url.replace(/\/key$/, "/models") };
+    default:
+      return request;
   }
 }
 
@@ -604,6 +663,15 @@ function collectChat(provider: Provider, events: { [key: string]: unknown }[]): 
   return out;
 }
 
+function collect(provider: Provider, events: { [key: string]: unknown }[]): Collected {
+  if (provider.kind === "anthropic") return collectAnthropic(provider, events);
+  return provider.kind === "gemini-api" ? collectGemini(provider, events) : collectChat(provider, events);
+}
+
+export function deltaText(provider: Provider, event: unknown): string {
+  return collect(provider, [fieldsOf(event)]).text;
+}
+
 export function apiAnswer(provider: Provider, status: number, body: string): string {
   const problem = statusProblem(provider, status, body);
   if (problem) throw new ProviderError(problem);
@@ -611,9 +679,7 @@ export function apiAnswer(provider: Provider, status: number, body: string): str
   const whole = trimmed.startsWith("{") || trimmed.startsWith("[") ? parsedBody(trimmed) : null;
   const raw = whole === null ? sseEvents(body) : Array.isArray(whole) ? whole : [whole];
   if (raw.length === 0) throw new ProviderError(`${provider.name} sent an answer Agent couldn't read.`);
-  const events = raw.map(fieldsOf);
-  const collected =
-    provider.kind === "anthropic" ? collectAnthropic(provider, events) : provider.kind === "gemini-api" ? collectGemini(provider, events) : collectChat(provider, events);
+  const collected = collect(provider, raw.map(fieldsOf));
   const cut = ["max_tokens", "MAX_TOKENS", "length"].includes(collected.stop);
   if (cut) throw new ProviderError(`${provider.name}'s answer was cut off at its length limit. Ask for something smaller.`);
   if (collected.stop === "refusal") throw new ProviderError(`${provider.name} declined this request.`);

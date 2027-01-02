@@ -1,4 +1,5 @@
 use super::{Command, CommandSpec};
+use crate::settings::Settings;
 use crate::shortcuts::Platform;
 
 pub const VIDEO_TOUR_URL: Option<&str> = None;
@@ -56,6 +57,24 @@ impl Command {
     }
 }
 
+pub const SCREENSHOTS_OFF: &str =
+    "Ardia's screenshots are off. Turn them on in Settings › Shortcuts";
+
+impl Settings {
+    pub fn turned_off(&self, command: Command) -> Option<&'static str> {
+        (!self.page_screenshots
+            && matches!(
+                command,
+                Command::Capture | Command::CaptureVisiblePage | Command::CaptureFullPage
+            ))
+        .then_some(SCREENSHOTS_OFF)
+    }
+
+    pub fn turned_off_id(&self, id: &str) -> Option<&'static str> {
+        self.turned_off(Command::parse_id(id)?.0)
+    }
+}
+
 pub fn refusal_of(id: &str) -> Option<String> {
     let reason = Command::parse_id(id)?.0.refusal()?;
     Some(format!("{id} can't run here: {reason}"))
@@ -105,6 +124,34 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn turning_screenshots_off_frees_their_keys_for_other_commands() {
+        use crate::shortcuts::{Shortcut, set_override};
+        let area = Shortcut::parse_glyphs("⇧⌘2").unwrap();
+        let visible = Shortcut::parse_glyphs("⇧⌘1").unwrap();
+        let mut state = crate::BrowserState::default();
+        let map = state.shortcut_map(Platform::Mac);
+        assert_eq!(map.command_for(&area), Some("capture"));
+        assert_eq!(map.command_for(&visible), Some("captureVisiblePage"));
+
+        let settings = std::sync::Arc::make_mut(&mut state.settings);
+        settings.page_screenshots = false;
+        set_override(&mut settings.shortcuts, "capture", Some(&visible));
+        let map = state.shortcut_map(Platform::Mac);
+        assert_eq!(map.command_for(&area), None);
+        assert_eq!(map.command_for(&visible), None);
+        for id in ["capture", "captureVisiblePage", "captureFullPage"] {
+            assert_eq!(state.settings.turned_off_id(id), Some(SCREENSHOTS_OFF));
+            assert_eq!(map.bindings_for(id), Some(&[][..]), "{id}");
+        }
+        assert_eq!(state.settings.turned_off_id("print"), None);
+
+        let settings = std::sync::Arc::make_mut(&mut state.settings);
+        settings.page_screenshots = true;
+        let map = state.shortcut_map(Platform::Mac);
+        assert_eq!(map.command_for(&visible), Some("capture"));
     }
 
     #[test]

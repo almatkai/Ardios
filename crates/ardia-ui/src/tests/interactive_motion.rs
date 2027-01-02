@@ -968,6 +968,8 @@ pub(crate) fn open_dock(
             owner: "plugin:test".into(),
             view,
             starts_hidden: false,
+            own_header: false,
+            edge_handle: false,
         };
         crate::chrome_slots::register_dock_panel(e, p, cx)
     });

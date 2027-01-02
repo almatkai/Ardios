@@ -25,7 +25,8 @@
     "phone-darwin-notify": "a Darwin notification on iPhone, which any process on the device can post by name and which carries no payload",
     "phone-legacy": "the Expo iPhone app's browser.db (and its -wal), read once by the native core on first launch",
     "search-engine": "the reply body of the chosen search engine's suggestion endpoint, fetched by the app's URLSession",
-    "ai-model": "the answer of an AI model the Agent plugin asked for, from a command-line tool the user is signed in to or an API the user added a key for, which can hold any text the model or a prompt-injecting page chose"
+    "ai-model": "the answer of an AI model the Agent plugin asked for, from a command-line tool the user is signed in to or an API the user added a key for, which can hold any text the model or a prompt-injecting page chose",
+    "sync-link": "a device on the network: any computer that dials the sync server built into Ardia or run on its own, the server a device dials, or an invitation code someone pasted or scanned"
   },
   "customEvents": {
     "ardia:media-element": "Page-world shim names a media element for the isolated world to track; only an HTMLMediaElement is taken, and only its own playback state is read",
@@ -2256,6 +2257,33 @@
       "detected": false
     },
     {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#SpaceMembersAdapter",
+      "source": "sync",
+      "guard": "One sync id per record: a space is joined only when this computer already holds both profiles, otherwise the record waits",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for SpaceMembersAdapter",
+        "crates/ardia-sync/src/skipped_profile_tests.rs#a_space_keeps_its_profiles_names_and_choice_on_another_computer"
+      ]
+    },
+    {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#PeopleAdapter",
+      "source": "sync",
+      "guard": "A profile's name, icon and colour: an empty name is skipped, a colour must be a known key, and only a profile this computer already holds is renamed",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for PeopleAdapter",
+        "crates/ardia-sync/src/skipped_profile_tests.rs#a_space_keeps_its_profiles_names_and_choice_on_another_computer"
+      ]
+    },
+    {
+      "id": "rust-sync-adapter:ardia-sync/src/adapters/space_people.rs#SpaceFrontsAdapter",
+      "source": "sync",
+      "guard": "One sync id per record: which profile a space shows, matched to a space and a profile this computer already holds, otherwise the record waits",
+      "checks": [
+        "crates/ardia-sync/src/adapters/space_people.rs#impl Adapter for SpaceFrontsAdapter",
+        "crates/ardia-sync/src/phone_interop_tests.rs#the_phone_sees_which_profiles_a_space_holds_and_switches_it_on_the_mac"
+      ]
+    },
+    {
       "id": "rust-sync-adapter:ardia-sync/src/adapters/tabs.rs#DeviceTabsAdapter",
       "source": "sync",
       "guard": "Port of sync-adapter:adapters.ts#deviceTabsAdapter: device tab lists decoded; a recent-device tab opens only through sendable_url (http or https, a parsed host, no leading space or BOM), in SyncAction::OpenRemoteTab; the Recent Tabs menu sends only the device and the URL it showed (syncOpenTab:), and the tab opens only while the engine's own copy of that device's list still has it, in a window of that profile",
@@ -3946,13 +3974,15 @@
     {
       "id": "agent:stream",
       "source": "ai-model",
-      "guard": "The Agent plugin reads Claude Code's stream-json output as hostile: each line is parsed on its own with parseLine and a line that isn't a known event is dropped, stdout is capped at 16 MB and the process is stopped past it, assistant text and tool results are shown only as text or Markdown and never run, refs are learned only from browser_act tool results the Agent asked for, and a bundle in the final answer goes through the agent:model-answer checks before anything is shown",
+      "guard": "The Agent plugin reads Claude Code's stream-json output as hostile: each line is parsed on its own with parseLine and a line that isn't a known event is dropped, stdout is capped at 16 MB and the process is stopped past it, assistant text and tool results are shown only as text or Markdown and never run, refs are learned only from browser_act tool results the Agent asked for, and a bundle in the final answer goes through the agent:model-answer checks before anything is shown. What `claude auth status` prints is read only for loggedIn, email and subscriptionType, cut to one short line of text",
       "checks": [
         "extras/plugins/agent/src/agent/stream.ts#export function parseLine(",
         "extras/plugins/agent/src/cli.ts#export const MAX_STDOUT_CHARS",
         "extras/plugins/agent/src/agent/refs.ts#learn(output: string): void {",
         "extras/plugins/agent/src/agent/agent.ts#private hear(event: AgentEvent, tab: Tab): void {",
         "extras/plugins/agent/src/protocol.ts#export function madeBundle(",
+        "extras/plugins/agent/src/protocol.ts#export function changedBundle(",
+        "extras/plugins/agent/src/providers.ts#export function accountOf(",
         "extras/plugins/agent/test/stream.test.ts",
         "extras/plugins/agent/test/open.test.ts",
         "extras/plugins/agent/test/agent.test.ts"
@@ -4156,6 +4186,52 @@
         "crates/ardia-sync/src/cloud_folders.rs#google_drive_mount_candidates",
         "crates/ardia-sync/src/cloud_folders.rs#validated_cloud_root",
         "crates/ardia-sync/src/cloud_folders.rs#dropbox_info_parser_bounds_size_and_rejects_traversal_and_control_bytes"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server.rs#PairDoor",
+      "source": "sync-link",
+      "guard": "A stranger can only offer a 256-bit token that works once within two minutes; five wrong ones close the invitation, names are cleaned and bounded, and nothing is sent back before the owner approves the digits taken from that very connection",
+      "checks": [
+        "crates/ardia-sync-link/src/server.rs#impl ProtocolHandler for PairDoor",
+        "crates/ardia-sync-link/src/access.rs#pub fn redeem",
+        "crates/ardia-sync-link/src/wire.rs#pub(crate) fn pairing_code",
+        "crates/ardia-sync-link/tests/link.rs#an_invitation_works_once_and_a_refusal_lets_nobody_in"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server.rs#SyncDoor",
+      "source": "sync-link",
+      "guard": "Only a device key on the allow-list is served; its requests are bounded and name sealed files in the fixed layout, create-only, inside the served folder and, on a computer, inside that computer's own chain",
+      "checks": [
+        "crates/ardia-sync-link/src/server.rs#impl ProtocolHandler for SyncDoor",
+        "crates/ardia-sync-link/src/server.rs#fn admit",
+        "crates/ardia-sync-link/src/store.rs#pub fn write",
+        "crates/ardia-sync-link/tests/link.rs#a_stranger_gets_nothing"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:address.rs#Invitation",
+      "source": "sync-link",
+      "guard": "A pasted or scanned code is bounded in length, must hold a whole token and an address with a valid server key, and every later connection must prove that key",
+      "checks": [
+        "crates/ardia-sync-link/src/address.rs#pub fn decode",
+        "crates/ardia-sync-link/src/client.rs#pub async fn begin",
+        "crates/ardia-sync-link/tests/link.rs#a_code_that_isnt_an_invitation_is_refused"
+      ],
+      "detected": false
+    },
+    {
+      "id": "sync-link:server_link.rs#ServerLink",
+      "source": "sync-link",
+      "guard": "What a server answers is bounded and only sealed files with valid names are read; each is opened with the sync key before it is applied, so a server can withhold files but not write them",
+      "checks": [
+        "crates/ardia-sync/src/server_link.rs#impl ServerLink",
+        "crates/ardia-sync-link/src/client.rs#pub async fn read",
+        "crates/ardia-sync-link/tests/link.rs#another_server_at_the_same_address_is_never_trusted"
       ],
       "detected": false
     }

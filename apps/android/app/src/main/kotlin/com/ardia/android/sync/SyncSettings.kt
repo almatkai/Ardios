@@ -82,15 +82,19 @@ fun syncStatusWords(state: SyncState, now: Long = System.currentTimeMillis()): S
         now - health.syncedAtMs < DateUtils.MINUTE_IN_MILLIS -> "Synced just now"
         else -> "Synced ${DateUtils.getRelativeTimeSpanString(health.syncedAtMs, now, DateUtils.MINUTE_IN_MILLIS)}"
     }
-    SyncHealth.Offline -> if (state.usesDrive) "Can’t reach Google Drive right now" else "Can’t reach the sync folder right now"
-    SyncHealth.FolderProblem -> if (state.usesDrive) "Reconnect Google Drive" else "Choose the sync folder again"
+    SyncHealth.Offline -> if (state.usesDrive) "Can’t reach Google Drive right now" else state.link?.let { "Can’t reach ${it.words()} right now" } ?: "Can’t reach the sync folder right now"
+    SyncHealth.FolderProblem -> if (state.link != null) "Scan a new code" else if (state.usesDrive) "Reconnect Google Drive" else "Choose the sync folder again"
     SyncHealth.NeedsReset -> "Needs to be set up again"
-    SyncHealth.ChainMissing -> "Your computer stopped syncing to this folder"
+    SyncHealth.ChainMissing -> if (state.link != null) "Waiting for your computer to turn on sync" else "Your computer stopped syncing to this folder"
 }
 
-fun syncProblemTitle(state: SyncState): String = if (state.usesDrive) "Reconnect Google Drive" else "Choose Your Sync Folder Again"
+fun syncProblemTitle(state: SyncState): String = if (state.link != null) "Connect This Phone Again" else if (state.usesDrive) "Reconnect Google Drive" else "Choose Your Sync Folder Again"
 
 private val SyncState.usesDrive: Boolean get() = pairing?.usesDrive == true
+
+private val SyncState.link: LinkPlace? get() = pairing?.link
+
+private fun LinkPlace.words(): String = if (isComputer) "your computer" else "your server"
 
 private enum class SyncSetupStage { Overview, Connect, Phrase }
 
@@ -126,7 +130,20 @@ fun SyncSettingsPage(sync: AndroidSync) {
     }
     LaunchedEffect(Unit) { sync.start() }
     val legacySyncProblem = state.legacySyncProblem
-    if (state.pairing == null && legacySyncProblem != null) {
+    val linkCode = state.linkCode
+    if (linkCode != null) {
+        BackHandler { sync.cancelLink() }
+        LinkCodeCheck(linkCode, onCancel = sync::cancelLink)
+    } else if (state.linkWaitsForPhrase && state.pairing == null) {
+        BackHandler(enabled = !state.connecting) { sync.cancelLink() }
+        SettingsHero(
+            title = "Your Server Is Connected",
+            subtitle = "Now add your recovery phrase. Your server never sees it.",
+            leading = { SettingsHeroTile(ArdiaSymbols.checkmarkIcloudFill, SettingsBadgeTints.green) },
+        )
+        SyncPhraseEntry(sync = sync, onDone = { scope.launch { sync.finishWaitingLink() } })
+        Problem(state.problem)
+    } else if (state.pairing == null && legacySyncProblem != null) {
         SettingsHero(
             title = "Sync With Computer",
             subtitle = legacySyncProblem,
@@ -215,6 +232,7 @@ private fun SyncConnectSteps(
 ) {
     val context = LocalContext.current
     var scanning by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val canScan = remember(context) { offersSyncCodeScan(context) }
     val scheme = MaterialTheme.colorScheme
     SettingsHero(
@@ -228,7 +246,7 @@ private fun SyncConnectSteps(
                 SetupStep(
                     number = 1,
                     title = "Show the Code on Your Computer",
-                    detail = "Settings › General › Sync › Connect Another Device",
+                    detail = "Settings › General › Sync › Connect a Device. Scan it here and you are done.",
                     progress = if (state.phraseAdded) StepProgress.Done else StepProgress.Current,
                 ) {
                     if (state.phraseAdded) {
@@ -261,6 +279,15 @@ private fun SyncConnectSteps(
                                     Spacer(Modifier.width(6.dp))
                                     Text("Scan Code", style = MaterialType.labelMedium, maxLines = 1)
                                 }
+                            }
+                            GlassButton(
+                                onClick = { typing = true },
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            ) {
+                                Symbol(ArdiaSymbols.docOnDoc, size = 16.dp, tint = scheme.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Enter Code", style = MaterialType.labelMedium, maxLines = 1)
                             }
                             GlassButton(
                                 onClick = onEnterPhrase,
@@ -336,7 +363,32 @@ private fun SyncConnectSteps(
         }
     }
     Problem(state.problem)
-    if (scanning) SyncCodeScanner(sync, onDone = { scanning = false })
+    if (scanning) {
+        SyncCodeScanner(
+            sync,
+            onDone = { scanning = false },
+            onType = {
+                scanning = false
+                typing = true
+            },
+        )
+    }
+    if (typing) SyncCodeEntry(sync, onDone = { typing = false })
+}
+
+@Composable
+private fun LinkCodeCheck(code: String, onCancel: () -> Unit) {
+    SettingsHero(
+        title = code,
+        subtitle = "Check that your computer shows the same code, then approve this phone there. If the codes differ, cancel.",
+        leading = { SettingsHeroTile(ArdiaSymbols.macbookAndIphone, SettingsBadgeTints.blue) },
+        action = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
+                GlassButton(onClick = onCancel) { Text("Cancel") }
+            }
+        },
+    )
 }
 
 @Composable
@@ -413,7 +465,15 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                 }
                 GlassField(
                     value = phrase,
-                    onValueChange = { phrase = it.take(1024) },
+                    onValueChange = {
+                        if (sync.isWholeLinkCode(it)) {
+                            phrase = ""
+                            sync.useLink(it)
+                            onDone()
+                        } else {
+                            phrase = it.take(1024)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     textStyle = MaterialType.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -432,7 +492,12 @@ private fun SyncPhraseEntry(sync: AndroidSync, onDone: () -> Unit) {
                             onClick = {
                                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                                 val pasted = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-                                if (!pasted.isNullOrBlank()) phrase = pasted.take(1024)
+                                if (pasted != null && sync.isLinkCode(pasted)) {
+                                    sync.useLink(pasted)
+                                    onDone()
+                                } else if (!pasted.isNullOrBlank()) {
+                                    phrase = pasted.take(1024)
+                                }
                             },
                         ) {
                             Symbol(ArdiaSymbols.docOnDoc, size = 16.dp, tint = scheme.onSurface)
@@ -465,6 +530,8 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
     val now by rememberMinuteClock()
     var confirmStop by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val pairing = state.pairing ?: return
     val scheme = MaterialTheme.colorScheme
     val busy = state.cycling || state.connecting
@@ -502,7 +569,8 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             }
         }
     }
-    healthAdvice(state.health, pairing.usesDrive)?.let { Explain(it) }
+    val link = pairing.link
+    healthAdvice(state.health, pairing.usesDrive, link)?.let { Explain(it) }
     val devices = state.view?.devices.orEmpty().filter { !it.isCurrent }
     if (devices.isNotEmpty()) {
         SettingsGroup(header = "Devices") {
@@ -523,7 +591,25 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
                 onClick = { naming = true },
             )
         }
-        if (pairing.usesDrive) {
+        if (link != null) {
+            item {
+                SettingsNavRow(
+                    title = pairing.folderName,
+                    detail = if (state.health == SyncHealth.FolderProblem) "Scan a new code to connect again" else "Direct and end-to-end encrypted",
+                    leading = { SettingsIconBadge(ArdiaSymbols.macbook, SettingsBadgeTints.blue) },
+                    enabled = !state.connecting,
+                    onClick = { scanning = true },
+                )
+            }
+            item {
+                SettingsNavRow(
+                    title = "Use a folder instead",
+                    leading = { SettingsIconBadge(ArdiaSymbols.folderFill, SettingsBadgeTints.blue) },
+                    enabled = !state.connecting,
+                    onClick = choose,
+                )
+            }
+        } else if (pairing.usesDrive) {
             val reconnect = state.health == SyncHealth.FolderProblem
             item {
                 SettingsNavRow(
@@ -577,6 +663,17 @@ private fun PairedPage(sync: AndroidSync, state: SyncState, choose: () -> Unit, 
             )
         }
     }
+    if (scanning) {
+        SyncCodeScanner(
+            sync,
+            onDone = { scanning = false },
+            onType = {
+                scanning = false
+                typing = true
+            },
+        )
+    }
+    if (typing) SyncCodeEntry(sync, onDone = { typing = false })
     if (confirmStop) {
         GlassDialog(
             onDismissRequest = { confirmStop = false },
@@ -626,11 +723,11 @@ private fun DeviceRow(device: ViewDevice, now: Long) {
     )
 }
 
-private fun healthAdvice(health: SyncHealth, drive: Boolean): String? = when (health) {
-    SyncHealth.FolderProblem -> if (drive) "Ardia can’t open Google Drive. Tap Google Drive below and choose your computer’s Google account." else "Ardia can’t open the sync folder. Choose it again below."
+private fun healthAdvice(health: SyncHealth, drive: Boolean, link: LinkPlace?): String? = when (health) {
+    SyncHealth.FolderProblem -> if (link != null) "This phone was removed or lost its key. Make a new code and scan it." else if (drive) "Ardia can’t open Google Drive. Tap Google Drive below and choose your computer’s Google account." else "Ardia can’t open the sync folder. Choose it again below."
     SyncHealth.NeedsReset -> "This phone’s sync data can’t be read. Stop syncing, then connect again with your recovery phrase."
-    SyncHealth.ChainMissing -> if (drive) "Your computer’s sync data is gone from Google Drive. Turn sync back on on your computer, or choose where it syncs now." else "Your computer’s sync data is gone from this folder. Turn sync back on on your computer, or choose the folder it uses now."
-    SyncHealth.Offline -> "Ardia will try again in a minute."
+    SyncHealth.ChainMissing -> if (link != null) "There’s no sync data there yet. Turn on sync on your computer." else if (drive) "Your computer’s sync data is gone from Google Drive. Turn sync back on on your computer, or choose where it syncs now." else "Your computer’s sync data is gone from this folder. Turn sync back on on your computer, or choose the folder it uses now."
+    SyncHealth.Offline -> if (link?.isComputer == true) "Your computer has to be on, awake, and running Ardia. Changes wait here until then." else "Ardia will try again in a minute."
     else -> null
 }
 

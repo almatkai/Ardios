@@ -1,11 +1,14 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::common::{Opened, primary_keys};
+use ardia_shell::{MemorySource, MountSpec, RuntimeConfig, ShellRuntime, ShellView};
 use ardia_state::windows::WindowKind;
 use ardia_state::{Action, model::TabLayout, settings::SettingsPatch};
 use ardia_ui::chrome_slots::{self, Composition, Contribution, SlotId};
+use ardia_ui::shell_widgets::ardia_widgets;
 use gpui::{TestAppContext, div, prelude::*};
 
 fn open(cx: &mut TestAppContext) -> Opened {
@@ -406,6 +409,218 @@ fn crowded_trailing_actions_scroll_without_swiping_tabs_or_covering_leading_cont
     assert!(browser.bounds(cx, "tool-0").unwrap().origin.x < first.origin.x);
     swipe(&browser, cx, field.center());
     assert_eq!(browser.active(), order[1]);
+}
+
+#[gpui::test]
+fn a_labelled_trailing_control_is_never_cut_off(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    browser.settle(cx);
+    let original = browser.drawn(cx, "url-field");
+    let labelled = cx.update(|cx| {
+        chrome_slots::register(
+            Contribution::new(
+                "tools",
+                SlotId::ToolbarTrailing,
+                Composition::Append,
+                |_, _| {
+                    div()
+                        .debug_selector(|| "labelled".to_owned())
+                        .w(gpui::px(76.))
+                        .h(gpui::px(24.))
+                        .flex_none()
+                        .into_any_element()
+                },
+            ),
+            cx,
+        )
+    });
+    for width in [1280., 500.] {
+        cx.simulate_window_resize(
+            browser.handle.into(),
+            gpui::size(gpui::px(width), gpui::px(600.)),
+        );
+        for layout in [TabLayout::Top, TabLayout::Sidebar] {
+            for compact in [true, false] {
+                set_toolbar(&browser, cx, layout, compact);
+                browser.settle(cx);
+                let scroll = browser.drawn(cx, "plugin-toolbar-scroll");
+                let button = browser.drawn(cx, "labelled");
+                let field = browser.drawn(cx, "url-field");
+                assert!(
+                    scroll.left() <= button.left() && button.right() <= scroll.right(),
+                    "{width} {layout:?} {compact}: {button:?} {scroll:?}"
+                );
+                assert!(field.right() <= scroll.left(), "{field:?} {scroll:?}");
+            }
+        }
+    }
+    assert!(cx.update(|cx| labelled.dispose(cx)));
+    let browser = open(cx);
+    browser.settle(cx);
+    assert_eq!(browser.drawn(cx, "url-field"), original);
+}
+
+#[gpui::test]
+fn plugin_controls_take_the_ink_of_the_toolbar_they_sit_on(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    let seen = Rc::new(RefCell::new(std::collections::HashMap::new()));
+    let handles = cx.update(|cx| {
+        [SlotId::ToolbarLeading, SlotId::ToolbarTrailing].map(|slot| {
+            let seen = Rc::clone(&seen);
+            chrome_slots::register(
+                Contribution::new("tools", slot, Composition::Append, move |_, _| {
+                    let seen = Rc::clone(&seen);
+                    gpui::canvas(
+                        |_, _, _| {},
+                        move |_, (), window, _| {
+                            seen.borrow_mut().insert(slot, window.text_style().color);
+                        },
+                    )
+                    .size(gpui::px(24.))
+                    .flex_none()
+                    .into_any_element()
+                }),
+                cx,
+            )
+        })
+    });
+    browser.settle(cx);
+    let plain = seen.borrow().clone();
+    assert_eq!(plain.len(), 2);
+    let site = |hex: u32| {
+        let [_, r, g, b] = hex.to_be_bytes().map(|part| f32::from(part) / 255.);
+        ardia_theme::RgbaColor { r, g, b, a: 1. }
+    };
+    for color in [site(0x0b57d0), site(0xffe08a)] {
+        browser.act(
+            cx,
+            Action::UpdatePage {
+                tab: browser.active(),
+                update: ardia_state::actions::PageUpdate {
+                    theme_color: Some(Some(color)),
+                    ..Default::default()
+                },
+            },
+        );
+        browser.settle(cx);
+        let ink = ardia_ui::content::toolbar::site_ink(color).icon;
+        for (slot, shown) in seen.borrow().iter() {
+            assert_eq!(*shown, ink, "{slot:?} on {color:?}");
+        }
+    }
+    assert_ne!(*seen.borrow(), plain);
+    cx.update(|cx| {
+        for handle in handles {
+            assert!(handle.dispose(cx));
+        }
+    });
+}
+
+#[gpui::test]
+fn a_plugins_icon_can_follow_the_ink_of_the_text_around_it(cx: &mut TestAppContext) {
+    const LIMIT: Duration = Duration::from_secs(20);
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    let source = MemorySource::new();
+    source.insert(
+        "spark.tsx",
+        r#"import { Icon } from "ardia/widgets";
+export default () => <Icon name="sparkles" size={13} color="current" />;"#,
+    );
+    let runtime =
+        ShellRuntime::spawn(RuntimeConfig::memory(source).widgets(Arc::new(ardia_widgets())))
+            .expect("the shell runtime starts");
+    let shell = cx.update(|cx| {
+        cx.new(|cx| ShellView::manual(runtime.clone(), MountSpec::new("spark.tsx"), cx))
+    });
+    let ink = Rc::new(Cell::new(gpui::red()));
+    let handle = cx.update(|cx| {
+        let (shell, ink) = (shell.clone(), Rc::clone(&ink));
+        chrome_slots::register(
+            Contribution::new(
+                "tools",
+                SlotId::ToolbarTrailing,
+                Composition::Append,
+                move |_, _| {
+                    div()
+                        .size(gpui::px(24.))
+                        .text_color(ink.get())
+                        .child(shell.clone())
+                        .into_any_element()
+                },
+            ),
+            cx,
+        )
+    });
+    let drawn_in = |cx: &mut TestAppContext| {
+        browser.settle(cx);
+        let icon = browser.bounds(cx, "shell-icon")?;
+        browser.visual(cx).update(|window, _| {
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .monochrome_sprites
+                .iter()
+                .find(|sprite| icon.scale(scale).contains(&sprite.bounds.center()))
+                .map(|sprite| sprite.color)
+        })
+    };
+    let deadline = Instant::now() + LIMIT;
+    while drawn_in(cx).is_none() {
+        assert!(Instant::now() < deadline, "the icon never got there");
+        cx.update(|cx| shell.update(cx, |view, cx| view.flush(LIMIT, cx)));
+    }
+    assert_eq!(drawn_in(cx), Some(gpui::red()));
+    ink.set(gpui::green());
+    browser.settle(cx);
+    browser.visual(cx).update(|window, _| window.refresh());
+    assert_eq!(drawn_in(cx), Some(gpui::green()));
+    cx.update(|cx| assert!(handle.dispose(cx)));
+    assert!(runtime.shutdown(LIMIT));
+}
+
+#[gpui::test]
+fn trailing_controls_never_cover_the_address_in_a_tiny_toolbar(cx: &mut TestAppContext) {
+    let _clock = crate::common::SteppedClock::start();
+    let browser = open(cx);
+    for control in [28., 76.] {
+        let handle = cx.update(|cx| {
+            chrome_slots::register(
+                Contribution::new(
+                    "tools",
+                    SlotId::ToolbarTrailing,
+                    Composition::Append,
+                    move |_, _| {
+                        div()
+                            .w(gpui::px(control))
+                            .h(gpui::px(24.))
+                            .flex_none()
+                            .into_any_element()
+                    },
+                ),
+                cx,
+            )
+        });
+        for width in (270..=500).step_by(10) {
+            cx.simulate_window_resize(
+                browser.handle.into(),
+                gpui::size(gpui::px(width as f32), gpui::px(600.)),
+            );
+            for layout in [TabLayout::Top, TabLayout::Sidebar] {
+                set_toolbar(&browser, cx, layout, false);
+                browser.settle(cx);
+                let scroll = browser.drawn(cx, "plugin-toolbar-scroll");
+                let field = browser.drawn(cx, "url-field");
+                assert!(
+                    field.right() <= scroll.left() && scroll.size.width >= gpui::px(28.),
+                    "{control} {width} {layout:?}: {field:?} {scroll:?}"
+                );
+            }
+        }
+        assert!(cx.update(|cx| handle.dispose(cx)));
+    }
 }
 
 #[gpui::test]

@@ -2,6 +2,7 @@ package com.ardia.android.ui
 
 import com.ardia.android.glass.glassFade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +56,7 @@ import com.ardia.mobile.SettingKey
 import com.ardia.mobile.SettingValue
 import com.ardia.mobile.Tab
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 internal class DeckVisits {
     private var wasLeaving = true
@@ -161,11 +163,32 @@ fun TabDeck(
         }
     }
     val flying = active?.takeUnless { it.phase == DeckTransitionPhase.SettlingTab || transition.lifting }
+    val barCollapsed by browser.barCollapsed.collectAsState()
+    val folds = flying != null && barCollapsed
+    val foldShare = animateFloatAsState(if (folds) 1f else 0f, BrowserMotion.reveal.spec(), label = "deckFold")
+    val fold: () -> Float = remember(transition) { { transition.folded(foldShare.value) } }
     val rise = with(density) { DeckTransitionPose.CHROME_RISE.dp.toPx() }
     GlassTheme {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val geometry = with(density) { DeckGeometry.on(maxWidth.toPx(), maxHeight.toPx(), status.toPx(), navigation.toPx(), playerRoom.toPx(), density.density) }
             val gridGeometry = remember(maxWidth, maxHeight, status) { TabGridGeometry.of(maxWidth.value, maxHeight.value, status.value) }
+            val selectedFrame = remember(selectedId, gridGeometry) { arrayOfNulls<DeckRect>(1) }
+            val focused = DeckRect(geometry.focusLeading, geometry.cardTop, geometry.cardWidth, geometry.cardHeight)
+            val openSidebar = {
+                val centred = if (grid) selected else scroll.value.roundToInt()
+                val tab = tabs.getOrNull(centred.coerceIn(0, tabs.lastIndex.coerceAtLeast(0)))
+                val frame = if (grid) selectedFrame[0] else focused
+                when {
+                    glassBar.docked != null -> Unit
+                    tab == null -> (all.firstOrNull { it.id == selectedId } ?: all.lastOrNull())?.let { browser.showTab(it.id) } ?: browser.showStart()
+                    frame == null -> browser.showTab(tab.id)
+                    else -> {
+                        onOpenTab(tab, frame, if (grid) gridGeometry.corner else DeckGeometry.CORNER, if (grid) 6f else 10f)
+                        browser.showTab(tab.id)
+                    }
+                }
+                glassBar.toggleTabs()
+            }
             Box(Modifier.fillMaxSize().glassSource(LocalGlassBackdrop.current)) {
                 DeckBackdrop(browser, tabs, incognito, { scroll.value }, pictureRevision)
                 Box(with(glassBar) { Modifier.fillMaxSize().graphicsLayer { alpha = cardsAlpha() }.slid(24.dp) }) {
@@ -195,11 +218,12 @@ fun TabDeck(
                             groups = groups,
                             groupNames = groupNames,
                             onNewGroup = onNewGroup,
+                            selectedFrameRef = selectedFrame,
                         )
                     } else {
                         DeckCards(browser, tabs, geometry, hand, transition.hiddenTabId, exiting, backEnabled, onOpenTab, pictureRevision, groups, groupNames, chrome, Modifier.zoomed(transition), onNewGroup, nextAfter)
                         DeckIcons(tabs, geometry, hand, Modifier.graphicsLayer { translationY = (1f - chrome()) * rise }.glassFade(chrome)) { index ->
-                            if (!exiting) onOpenTab(tabs[index], DeckRect(geometry.focusLeading, geometry.cardTop, geometry.cardWidth, geometry.cardHeight), DeckGeometry.CORNER, 10f)
+                            if (!exiting) onOpenTab(tabs[index], focused, DeckGeometry.CORNER, 10f)
                         }
                     }
                 }
@@ -209,6 +233,7 @@ fun TabDeck(
                         transition = flying,
                         controller = transition,
                         pictureRevision = pictureRevision,
+                        playerRoom = playerRoom,
                     )
                 }
             }
@@ -221,15 +246,19 @@ fun TabDeck(
                     DeckTransitionPageBar(
                         browser = browser,
                         tab = flying.tab,
+                        folds = folds,
+                        fold = fold,
                         modifier = (if (exiting) Modifier.zIndex(1f) else Modifier.clearAndSetSemantics {}).glassFade { transition.active?.pose?.pageBarAlpha(transition.currentProgress()) ?: 0f },
                     )
                 }
                 DeckControls(
                     browser = browser,
+                    tabCount = ordered.size,
                     searchable = ordered.isNotEmpty(),
                     passing = exiting || transition.lifting,
                     onSearch = { searching = true },
-                    modifier = (if (exiting) Modifier.clearAndSetSemantics {} else Modifier).glassFade(controls),
+                    onSidebar = { if (!exiting && !overlayVisible) openSidebar() },
+                    modifier = (if (exiting) Modifier.clearAndSetSemantics {} else Modifier).foldingAway(fold = fold).glassFade(controls),
                 )
             }
         }

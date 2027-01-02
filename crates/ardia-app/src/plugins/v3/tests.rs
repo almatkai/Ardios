@@ -1488,6 +1488,8 @@ fn replacing_a_dock_panel_keeps_one_view_mounted(cx: &mut TestAppContext) {
                 title: title.into(),
                 edge: ardia_state::docks::DockEdge::Right,
                 hidden: false,
+                header: true,
+                edge_handle: false,
             }),
             None,
         )
@@ -1561,7 +1563,7 @@ fn agent_installs_starts_and_draws_its_panel_in_the_real_runtime(cx: &mut TestAp
         panic!("the dock holds the plugin's shell view");
     };
     settle_until(cx, &panel, "the chat panel", |texts| {
-        ["Agent", "New", "Send"]
+        ["New chat", "Bring your own AI", "Find Installed Tools"]
             .iter()
             .all(|label| texts.iter().any(|text| text == label))
     });
@@ -1605,7 +1607,7 @@ fn agent_context_line_follows_the_active_tab_to_a_new_page(cx: &mut TestAppConte
         panic!("the dock holds the plugin's shell view");
     };
     settle_until(cx, &panel, "the chat panel", |texts| {
-        texts.iter().any(|text| text == "Send")
+        texts.iter().any(|text| text == "New chat")
     });
     world
         .host
@@ -1622,7 +1624,7 @@ fn agent_context_line_follows_the_active_tab_to_a_new_page(cx: &mut TestAppConte
     settle_until(cx, &panel, "the new page in the context line", |texts| {
         texts
             .iter()
-            .any(|text| text == "On xn--bcher-kva.example.org · Home feed")
+            .any(|text| text == "xn--bcher-kva.example.org · Home feed")
     });
     cx.update(|cx| {
         let mounted = state.borrow().mounts("plugin:agent");
@@ -1641,14 +1643,38 @@ fn agent_context_line_follows_the_active_tab_to_a_new_page(cx: &mut TestAppConte
 
 #[cfg(unix)]
 fn press(cx: &mut TestAppContext, panel: &gpui::Entity<ShellView>, label: &str) {
+    press_beside(
+        cx,
+        panel,
+        label,
+        |kind| matches!(kind, NodeKind::Text(text) if text == label),
+    );
+}
+
+#[cfg(unix)]
+fn press_icon(cx: &mut TestAppContext, panel: &gpui::Entity<ShellView>, icon: &str) {
+    press_beside(cx, panel, icon, |kind| {
+        matches!(kind, NodeKind::Widget(widget) if named(&widget.name, "Icon")
+            && widget.props.get("name").and_then(Value::as_str) == Some(icon))
+    });
+}
+
+#[cfg(unix)]
+fn press_beside(
+    cx: &mut TestAppContext,
+    panel: &gpui::Entity<ShellView>,
+    label: &str,
+    is_face: impl Fn(&NodeKind) -> bool,
+) {
     let snapshot = cx.update(|cx| panel.read(cx).snapshot().cloned()).unwrap();
     let handler = snapshot
         .nodes
         .iter()
         .find_map(|node| {
-            let labelled = node.children.iter().any(|child| {
-                matches!(&snapshot.nodes[*child as usize].kind, NodeKind::Text(text) if text == label)
-            });
+            let labelled = node
+                .children
+                .iter()
+                .any(|child| is_face(&snapshot.nodes[*child as usize].kind));
             labelled.then_some(node.handlers.click).flatten()
         })
         .unwrap_or_else(|| panic!("nothing to press named {label}"));
@@ -1750,19 +1776,21 @@ fn agent_asks_before_an_irreversible_click_in_the_real_runtime(cx: &mut TestAppC
         panic!("the dock holds the plugin's shell view");
     };
     settle_until(cx, &panel, "the chat", |texts| {
-        texts.iter().any(|text| text == "Send")
+        texts.iter().any(|text| text == "Claude Code")
     });
     type_into(cx, &panel, "Post thanks");
-    settle_until(cx, &panel, "the typed request", |_| true);
-    press(cx, &panel, "Send");
+    settle_until(cx, &panel, "the typed request", |texts| {
+        texts.iter().any(|text| text == "⌘↩")
+    });
+    press_icon(cx, &panel, "arrow.up");
     settle_until(cx, &panel, "the confirmation card", |texts| {
         texts
             .iter()
             .any(|text| text == "button \u{201c}Post\u{201d}")
-            && texts.iter().any(|text| text == "No")
-            && texts.iter().any(|text| text == "Yes")
+            && texts.iter().any(|text| text == "Don't Allow")
+            && texts.iter().any(|text| text == "Allow")
     });
-    press(cx, &panel, "Yes");
+    press(cx, &panel, "Allow");
     let log = scenario.with_extension("json.log");
     let deadline = Instant::now() + WAIT;
     let allowed = || {
@@ -2986,6 +3014,39 @@ fn dock_plugin(world: &World, id: &str, hidden: bool, main: &str) {
     );
 }
 
+#[gpui::test]
+fn a_dock_says_whether_it_brings_its_own_header(cx: &mut TestAppContext) {
+    let world = World::new();
+    let state = std::rc::Rc::new(std::cell::RefCell::new(UiState::new(true)));
+    for (id, header) in [("own", json!(false)), ("stock", json!(true))] {
+        world.plugin(
+            id,
+            json!({
+                "manifest": 3, "id": id, "name": id,
+                "capabilities": { "chrome": true },
+                "contributes": { "docks": [{
+                    "id": id, "title": id, "edge": "right", "view": "panel.tsx", "header": header
+                }] }
+            }),
+            &[("panel.tsx", "export default () => null;")],
+        );
+        world.approve(id);
+    }
+    cx.update(|cx| {
+        for op in world.sink.take() {
+            state.borrow_mut().apply(op, cx);
+        }
+    });
+    let shown = cx.update(|_| {
+        ardia_ui::chrome_slots::shown_dock_panels(&ardia_state::docks::Docks::default())
+    });
+    let own: Vec<(&str, bool)> = shown
+        .iter()
+        .map(|(_, panel)| (panel.id.as_ref(), panel.own_header))
+        .collect();
+    assert_eq!(own, [("own", true), ("stock", false)]);
+}
+
 const DOCK_OUTCOME: &str = r#"
 import { dockShown, hideDock, showDock, toggleDock } from "ardia/chrome";
 import { get, set } from "ardia/storage";
@@ -3101,6 +3162,8 @@ fn the_ui_answers_dock_panel_info_from_the_live_slot_table(cx: &mut TestAppConte
                     title: "Agent".into(),
                     edge: ardia_state::docks::DockEdge::Right,
                     hidden: true,
+                    header: true,
+                    edge_handle: false,
                 }),
                 None,
             ),

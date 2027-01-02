@@ -14,10 +14,11 @@ use serde_json::{Map, Value, json};
 
 use super::homes::{member_home, row_home};
 use super::small::arrange_window;
+use super::unpinned::is_unpinned;
 use super::{
     GROUP_LOOK, PIN_GROUP, PIN_NEST_GROUP, PIN_NEST_TAB, PIN_ORDER, PIN_ROW, PIN_TAB, ROW,
-    anchor_in, home_window, looked_color, marked_tile, new_group_id, new_tab_id, pin_sync,
-    synced_home, tab_mut,
+    UNPINNED, anchor_in, home_window, looked_color, marked_tile, new_group_id, new_tab_id,
+    pin_sync, synced_home, tab_mut,
 };
 use crate::adapters::CycleContext;
 
@@ -295,6 +296,58 @@ fn remove_quietly(s: &mut BrowserState, ids: &[TabId]) {
     s.groups = Arc::new(groups::leave_groups(&s.groups, &gone));
 }
 
+fn in_use(s: &BrowserState, t: &Tab) -> bool {
+    t.page.has_page()
+        || s.windows
+            .get(&t.window_id)
+            .is_some_and(|w| w.active_tab_ids.values().any(|a| *a == t.id))
+}
+
+fn unpinned_heirs(
+    s: &BrowserState,
+    gone: &IndexSet<String>,
+    park: &WindowId,
+    unpinned: impl Fn(&str) -> bool,
+) -> HashSet<String> {
+    let mut best: HashMap<&str, (u8, &TabId)> = HashMap::new();
+    for t in gone.iter().filter_map(|id| s.tabs.get(id.as_str())) {
+        if !unpinned(t.pin_key()) {
+            continue;
+        }
+        let rank = if in_use(s, t) {
+            2
+        } else {
+            u8::from(t.window_id != *park)
+        };
+        let held = best.entry(t.pin_key()).or_insert((rank, &t.id));
+        if rank > held.0 {
+            *held = (rank, &t.id);
+        }
+    }
+    best.into_values().map(|(_, id)| id.to_string()).collect()
+}
+
+fn move_out_of_park(s: &mut BrowserState, id: &str, park: &WindowId, to: &WindowId) {
+    if s.tabs.get(id).is_none_or(|t| t.window_id != *park) || !s.windows.contains_key(to) {
+        return;
+    }
+    let tab = TabId::new(id);
+    s.groups = Arc::new(groups::leave_groups(
+        &s.groups,
+        &HashSet::from([tab.clone()]),
+    ));
+    let windows = Arc::make_mut(&mut s.windows);
+    if let Some(w) = windows.get_mut(park) {
+        Arc::make_mut(w).tab_ids.retain(|t| *t != tab);
+    }
+    if let Some(w) = windows.get_mut(to) {
+        Arc::make_mut(w).tab_ids.push(tab);
+    }
+    if let Some(t) = tab_mut(s, id) {
+        t.window_id = to.clone();
+    }
+}
+
 pub fn apply_pinned(
     cx: &CycleContext,
     profile: &ProfileId,
@@ -362,6 +415,7 @@ pub fn pinned_state(
     }
     let visible: &IndexMap<String, Value> =
         &super::claims::claim_unsynced(&mut s, profile, visible, records);
+    let new_loose_window = home.clone();
     let new_pin_window = if shown { home.clone() } else { park.clone() };
     let scope: HashSet<WindowId> = [home.clone(), park.clone()].into_iter().collect();
     let mut ids = Ids::default();
@@ -720,6 +774,9 @@ pub fn pinned_state(
                 .map(|t| t.id.to_string()),
         );
     }
+    let heirs = unpinned_heirs(&s, &gone_tabs, &park, |key| {
+        is_unpinned(records.record(&format!("{UNPINNED}{key}")).map(|r| &r.v))
+    });
     let removable: Vec<TabId> = gone_tabs
         .iter()
         .filter(|id| {
@@ -729,12 +786,14 @@ pub fn pinned_state(
             let Some(w) = s.windows.get(&t.window_id) else {
                 return false;
             };
-            let kept =
-                t.page.has_page() || w.active_tab_ids.values().any(|a| a.as_str() == id.as_str());
-            !kept
-                && w.tab_ids.iter().any(|other| {
-                    other.as_str() != id.as_str() && !gone_tabs.contains(other.as_str())
-                })
+            !heirs.contains(id.as_str())
+                && !in_use(&s, t)
+                && (w.id == park
+                    || w.tab_ids.iter().any(|other| {
+                        other.as_str() != id.as_str()
+                            && (heirs.contains(other.as_str())
+                                || !gone_tabs.contains(other.as_str()))
+                    }))
         })
         .map(|id| TabId::new(id.as_str()))
         .collect();
@@ -743,8 +802,13 @@ pub fn pinned_state(
         if let Some(tab) = tab_mut(&mut s, id) {
             tab.pin = None;
             tab.pinned_url = None;
-            tab.pin_key = None;
+            if !heirs.contains(id.as_str()) {
+                tab.pin_key = None;
+            }
         }
+    }
+    for id in &heirs {
+        move_out_of_park(&mut s, id, &park, &new_loose_window);
     }
     for k in changed {
         let key = k

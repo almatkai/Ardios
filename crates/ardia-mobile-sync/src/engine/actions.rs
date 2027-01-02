@@ -1,7 +1,7 @@
 use super::{HistoryRemoval, ReceivedTab, SyncEngine, float};
 use crate::companion::{
-    BookmarkInput, CompanionError, LoginInput, Mutation, ProfileKey, RemovalsDone, Saved,
-    SendInput, SendState,
+    BookmarkInput, CompanionError, LoginInput, Mutation, PinInput, PinPlace, ProfileKey,
+    RemovalsDone, Saved, SendInput, SendState, View,
 };
 use crate::error::SyncError;
 use crate::keys::SyncKeys;
@@ -139,6 +139,54 @@ impl SyncEngine {
         };
         let (result, _) =
             self.with_host(|companion, host, _| companion.remove_bookmark(&input, host));
+        mutated(result).map(|_| ())
+    }
+
+    pub fn pin(
+        &mut self,
+        known_key: Option<&str>,
+        url: &str,
+        title: &str,
+        place: PinPlace,
+        profile_sync_id: &str,
+    ) -> Result<String, SyncError> {
+        self.check_live()?;
+        self.load()?;
+        let key = match known_key {
+            Some(key) => key.to_owned(),
+            None => (self.options.file_ids)()?,
+        };
+        let input = PinInput {
+            profile: profile_sync_id.to_owned(),
+            key,
+            url: url.to_owned(),
+            title: title.to_owned(),
+            place,
+        };
+        let (result, _) = self.with_host(|companion, host, now| companion.pin(&input, host, now));
+        let pinned = result.map_err(|e| SyncError::Sync(e.to_string()))?;
+        mutated(Ok(pinned.mutation)).map(|_| pinned.key)
+    }
+
+    pub fn current_view(&self) -> Result<View, SyncError> {
+        self.companion
+            .current_view()
+            .map_err(|e| SyncError::Sync(e.to_string()))
+    }
+
+    pub fn unpin(&mut self, key: &str, profile_sync_id: &str) -> Result<(), SyncError> {
+        self.check_live()?;
+        self.load()?;
+        let (result, _) =
+            self.with_host(|companion, host, now| companion.unpin(key, profile_sync_id, host, now));
+        mutated(result).map(|_| ())
+    }
+
+    pub fn show_person(&mut self, space: &str, owner: &str) -> Result<(), SyncError> {
+        self.check_live()?;
+        self.load()?;
+        let (result, _) =
+            self.with_host(|companion, host, now| companion.show_person(space, owner, host, now));
         mutated(result).map(|_| ())
     }
 

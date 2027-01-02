@@ -8,10 +8,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -36,6 +40,15 @@ object CameraAccessCheck {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
+private val SAME_VIEW = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .build()
+
+private val SCAN_RESOLUTION = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .setResolutionStrategy(ResolutionStrategy(Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+    .build()
+
 class QrCameraSession(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
@@ -45,8 +58,9 @@ class QrCameraSession(
 ) {
     private var provider: ProcessCameraProvider? = null
     private var closed = false
-    private val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+    private val preview = Preview.Builder().setResolutionSelector(SAME_VIEW).build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
     private val analysis = ImageAnalysis.Builder()
+        .setResolutionSelector(SCAN_RESOLUTION)
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         .build()
         .also { it.setAnalyzer(analyzer.executor, analyzer) }

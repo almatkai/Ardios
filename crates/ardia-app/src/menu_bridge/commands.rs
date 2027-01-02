@@ -108,7 +108,11 @@ impl AppCoordinator {
         let need_window = || window.clone().ok_or_else(|| "there's no window".to_owned());
         let need_tab = || tab.clone().ok_or_else(|| "there's no tab".to_owned());
         let act = |action| self.menu_action(action);
-        if let Some(reason) = Command::parse_id(command).and_then(|(parsed, _)| parsed.refusal()) {
+        if let Some(reason) = Command::parse_id(command).and_then(|(parsed, _)| {
+            parsed
+                .refusal()
+                .or_else(|| state.settings.turned_off(parsed))
+        }) {
             return Err(reason.to_owned());
         }
         let Some(parsed) = BridgeCommand::parse(command) else {

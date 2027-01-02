@@ -22,6 +22,7 @@ pub const LOGIN_PATH_TIMEOUT: Duration = Duration::from_secs(3);
 pub const PIPE_POLL: Duration = Duration::from_millis(25);
 pub const STDIN_CHUNK: usize = 512;
 pub const MAX_LOGIN_OUTPUT: usize = 64 * 1024;
+const USER_TOOL_DIRS: [&str; 3] = [".local/bin", ".opencode/bin", ".bun/bin"];
 const PATH_MARK: &str = "__ARDIA_LOGIN_PATH__";
 const PATH_END: &str = "__ARDIA_LOGIN_PATH_END__";
 const WATCHDOG_SHELL: &str = "/bin/sh";
@@ -373,6 +374,16 @@ fn merged(login: &str, current: &str) -> String {
     seen.join(":")
 }
 
+fn with_user_tools(path: &str, home: &Path) -> String {
+    let dirs: Vec<String> = USER_TOOL_DIRS
+        .iter()
+        .map(|dir| home.join(dir))
+        .filter(|dir| dir.is_absolute() && dir.is_dir())
+        .filter_map(|dir| dir.to_str().map(str::to_owned))
+        .collect();
+    merged(path, &dirs.join(":"))
+}
+
 fn login_output(text: &str) -> Option<String> {
     let (_, rest) = text.rsplit_once(PATH_MARK)?;
     let (path, _) = rest.split_once(PATH_END)?;
@@ -466,9 +477,13 @@ pub fn login_path() -> Option<String> {
             {
                 return Some(current);
             }
-            Some(match ask_login_shell() {
+            let path = match ask_login_shell() {
                 Some(login) => merged(&login, &current),
                 None => current,
+            };
+            Some(match std::env::home_dir() {
+                Some(home) => with_user_tools(&path, &home),
+                None => path,
             })
         })
         .clone()
@@ -670,6 +685,21 @@ pub(crate) mod tests {
             .parse()
             .unwrap();
         assert!(pid_gone(job), "the inherited background job is ended");
+    }
+
+    #[test]
+    fn tools_an_installer_added_only_to_the_interactive_shell_are_found() {
+        let home = tempfile::tempdir().unwrap();
+        let tools = home.path().join(".opencode/bin");
+        std::fs::create_dir_all(&tools).unwrap();
+        let tools = tools.to_str().unwrap();
+        assert_eq!(
+            with_user_tools("/usr/bin:/bin", home.path()),
+            format!("/usr/bin:/bin:{tools}")
+        );
+        let listed = format!("{tools}:/usr/bin");
+        assert_eq!(with_user_tools(&listed, home.path()), listed);
+        assert_eq!(with_user_tools("/usr/bin", Path::new("")), "/usr/bin");
     }
 
     #[test]

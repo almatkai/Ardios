@@ -1,4 +1,11 @@
 import com.android.build.api.variant.HostTestBuilder
+import com.android.tools.profgen.ArtProfile
+import com.android.tools.profgen.ArtProfileSerializer
+import com.android.tools.profgen.Diagnostics
+import com.android.tools.profgen.DexFile
+import com.android.tools.profgen.HumanReadableProfile
+import com.android.tools.profgen.ObfuscationMap
+import com.android.tools.profgen.save
 import groovy.json.JsonSlurper
 
 plugins {
@@ -393,7 +400,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = if (releaseTarget) providers.gradleProperty("ardiaVersionCode").get().toInt() else if (upgradeTarget == "dev") 2 else 1
-        versionName = if (releaseTarget) providers.gradleProperty("ardiaVersionName").get() else "0.1.0"
+        versionName = if (releaseTarget) providers.gradleProperty("ardiaVersionName").get() else providers.gradleProperty("ardiaTestName").getOrElse("0.1.0")
         if (releaseTarget) {
             val commit = providers.gradleProperty("ardiaCommit").orNull
             require(commit != null && commit.matches(Regex("[0-9a-f]{40}"))) { "A release build needs -PardiaCommit=<the full commit it builds>" }
@@ -463,7 +470,40 @@ tasks.withType<Test>().configureEach {
     dependsOn(mobileCore.tasks.matching { it.name == "buildArdiaHostCore" })
 }
 
+abstract class EmbedArtProfile : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val rules: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dexes: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val destination: DirectoryProperty
+
+    @TaskAction
+    fun embed() {
+        val code = dexes.get().asFile.walkTopDown().filter { it.extension == "dex" }.sortedBy { it.name }.map { dex -> dex.inputStream().use { DexFile(it, dex.name) } }.toList()
+        if (code.isEmpty()) throw GradleException("found no dex files in ${dexes.get().asFile}")
+        val readable = HumanReadableProfile(rules.get().asFile, Diagnostics { throw GradleException(it) }) ?: throw GradleException("could not read ${rules.get().asFile}")
+        val out = destination.get().asFile.resolve("art-profile/baseline.prof")
+        out.parentFile.mkdirs()
+        ArtProfile(readable, ObfuscationMap.Empty, code, "base.apk").save(out, ArtProfileSerializer.V0_1_5_S)
+    }
+}
+
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val named = variant.name.replaceFirstChar(Char::uppercase)
+        val embedArtProfile = tasks.register<EmbedArtProfile>("embed${named}ArtProfile") {
+            dependsOn("minify${named}WithR8")
+            rules.set(layout.buildDirectory.file("intermediates/r8_art_profile/${variant.name}/minify${named}WithR8/baseline-prof.txt"))
+            dexes.set(layout.buildDirectory.dir("intermediates/dex/${variant.name}/minify${named}WithR8"))
+            destination.set(layout.buildDirectory.dir("generated/art-profile/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(embedArtProfile, EmbedArtProfile::destination)
+    }
     beforeVariants(selector().withBuildType("debug")) { variant ->
         if (releaseTarget) variant.enable = false
     }

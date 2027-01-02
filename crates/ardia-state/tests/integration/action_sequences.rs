@@ -3,7 +3,7 @@ use crate::common::{
 };
 use ardia_state::actions::{Action, GroupPatch, NewTab, PageUpdate, ProfileLane};
 use ardia_state::arrangement::Arrangement;
-use ardia_state::docks::{DockEdge, DockOp};
+use ardia_state::docks::{DockEdge, DockOp, FloatFrame};
 use ardia_state::ids::{EntryId, GroupId, IdGen, ProfileId, SplitId, TabId, WindowId};
 use ardia_state::model::{Orientation, PageEngine, PageKind, TabPin};
 use ardia_state::saved_layout::{
@@ -384,7 +384,7 @@ fn op() -> impl Strategy<Value = Op> {
         1 => (n, n, any::<bool>()).prop_map(|(g, turn, pins)| Op::UntidyTabs(g, turn, pins)),
         1 => (n, maybe()).prop_map(|(e, w)| Op::RestoreClosed(e, w)),
         1 => n.prop_map(Op::PromotePeekBehind),
-        1 => (n, 0u8..4, 0u8..8, n).prop_map(|(w, edge, kind, k)| Op::Dock(w, edge, kind, k)),
+        1 => (n, 0u8..4, 0u8..10, n).prop_map(|(w, edge, kind, k)| Op::Dock(w, edge, kind, k)),
     ]
 }
 
@@ -512,6 +512,16 @@ fn dock_op(edge: u8, kind: u8, k: u8) -> DockOp {
         4 => DockOp::Activate { edge, panel },
         5 => DockOp::AddPanel { edge, panel },
         6 => DockOp::RemovePanel { edge, panel },
+        7 => DockOp::Dock { edge, panel },
+        8 => DockOp::Float {
+            panel,
+            frame: FloatFrame {
+                x: i32::from(k) - 90,
+                y: i32::from(k) * 9,
+                width: u32::from(k) * 7,
+                height: u32::from(k) * 5,
+            },
+        },
         _ => DockOp::MovePanel {
             panel,
             edge,
@@ -1442,7 +1452,7 @@ classify_actions! {
     layout_without_an_op {
         OpenBackgroundWindow CancelFreshTab UnloadTopApp PopOutTopApp SelectTabs RemoveClosedPin
         RenameTileFolder CreateProfileAs OpenInContainer MoveTabToContainer ReorderProfiles
-        OpenPeekAt CreatePerson CreateSpace DeletePerson SetSpacePerson CreatePersonInSpace
+        OpenPeekAt CreatePerson CreateSpace DeletePerson SetSpacePerson ShowSpacePerson JoinSpace CreatePersonInSpace
     }
     not_layout {
         SetWindowFrame SetFullScreen ToggleSidebar SetSidebarPeeking SetLastTabKeepsWindow

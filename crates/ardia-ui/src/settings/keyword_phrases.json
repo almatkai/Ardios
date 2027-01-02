@@ -148,6 +148,7 @@
   "plugins.plugins": ["plugin", "add-on", "addon", "install plugin", "ardia plugins"],
   "shortcuts.menuCommands": ["shortcuts", "keyboard shortcuts", "hotkeys", "keybindings", "remap", "menu shortcuts", "customize keyboard shortcuts", "mouse button", "middle click", "mouse shortcut", "side button"],
   "shortcuts.extensionShortcuts": ["hotkeys", "extension shortcuts"],
+  "shortcuts.pageScreenshots": ["screenshot", "screenshots", "capture", "cleanshot", "shottr", "snip", "screen grab", "copy screenshot"],
   "shortcuts.undoReopensClosedTab": ["undo", "undo close tab", "reopen", "restore tab", "arc", "cmd z"],
   "shortcuts.peekModifier": ["peek", "preview", "shift click", "option click", "arc"],
   "shortcuts.splitLinkModifier": ["split view", "split screen", "side by side", "option click", "alt click", "option shift click", "download", "dia"],

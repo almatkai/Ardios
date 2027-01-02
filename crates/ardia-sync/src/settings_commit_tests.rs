@@ -158,6 +158,8 @@ fn history_synced(engine: &SyncEngine) -> bool {
         .unwrap_or(true)
 }
 
+static COUNTING: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 fn refused_counted() -> u64 {
     ardia_telemetry::counts::take(ardia_telemetry::consent_now().as_ref())
         .get(SETTING_EDITS_REFUSED)
@@ -187,6 +189,7 @@ fn a_setting_beside_a_bulk_change_over_the_read_cap_survives_quit_and_relaunch()
 
 #[test]
 fn a_setting_whose_own_step_is_refused_is_never_shown_as_applied() {
+    let _counting = COUNTING.lock();
     let _started = ardia_telemetry::test_client::start_shared(true);
     refused_counted();
     let (data, _folder, fs, on) = set_up(SMALL_CAP);
@@ -212,6 +215,7 @@ fn a_setting_whose_own_step_is_refused_is_never_shown_as_applied() {
 
 #[test]
 fn a_setting_that_crashes_while_it_is_saved_never_holds_up_the_next_one_or_a_quit() {
+    let _counting = COUNTING.lock();
     let _started = ardia_telemetry::test_client::start_shared(true);
     refused_counted();
     let (data, _folder, fs, on) = set_up(SMALL_CAP);
@@ -345,6 +349,7 @@ fn expected_answers(steps: &Steps) -> Vec<(usize, bool)> {
 
 #[test]
 fn every_order_of_three_settings_that_save_fail_or_crash_answers_each_once_in_turn() {
+    let _counting = COUNTING.lock();
     let _quiet = ardia_telemetry::test_client::quiet_unless_counting();
     let (_data, _folder, _fs, on) = set_up(SMALL_CAP);
     let arrivals = [
@@ -370,6 +375,7 @@ fn every_order_of_three_settings_that_save_fail_or_crash_answers_each_once_in_tu
 
 #[test]
 fn a_quit_ends_after_every_order_of_two_settings_that_save_fail_or_crash() {
+    let _counting = COUNTING.lock();
     let _quiet = ardia_telemetry::test_client::quiet_unless_counting();
     let orders = every_order(2, &[NextComes::WhileSaving, NextComes::WhileShowing]);
     assert_eq!(orders.len(), 4 + 8 * 4);

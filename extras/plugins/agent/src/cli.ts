@@ -26,7 +26,7 @@ type Running = {
   received: number;
   onData: ((data: string) => void) | null;
   overflow: boolean;
-  progress: (received: number) => void;
+  progress: (received: number, data: string) => void;
   done: (result: RunResult) => void;
   fail: (error: Error) => void;
 };
@@ -76,7 +76,7 @@ export class ProcessHub {
     }
     if (run.onData) run.onData(event.data);
     else run.stdout += event.data;
-    run.progress(run.received);
+    run.progress(run.received, event.data);
   }
 
   private finish(id: number, run: Running, event: Exited): void {
@@ -89,7 +89,7 @@ export class ProcessHub {
     if (this.pending === 0) this.early = [];
   }
 
-  async run(plan: RunPlan, cancel: Cancel, progress: (received: number) => void = () => {}): Promise<RunResult> {
+  async run(plan: RunPlan, cancel: Cancel, progress: (received: number, data: string) => void = () => {}): Promise<RunResult> {
     const { id, backlog } = await this.started(plan, cancel);
     return new Promise<RunResult>((resolve, reject) => {
       let finished = false;

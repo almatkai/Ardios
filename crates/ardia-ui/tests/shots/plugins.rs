@@ -213,6 +213,8 @@ pub(super) fn shoot_plugin_chrome_slots_and_docks() {
                     owner: "shots".into(),
                     view: view.into(),
                     starts_hidden: false,
+                    own_header: false,
+                    edge_handle: false,
                 },
                 cx,
             )

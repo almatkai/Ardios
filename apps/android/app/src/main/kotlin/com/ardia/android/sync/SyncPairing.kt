@@ -16,12 +16,16 @@ data class SyncPairing(
     val chainSeen: Boolean = false,
     val ghosts: List<String> = emptyList(),
     val driveAccount: String? = null,
+    val link: LinkPlace? = null,
 ) {
     val folder: SyncFolderPlace get() = SyncFolderPlace(treeUri, subfolder, folderName)
 
     val usesDrive: Boolean get() = driveAccount != null
 
-    val location: SyncLocation get() = driveAccount?.let(SyncLocation::Drive) ?: SyncLocation.Folder(folder)
+    val usesLink: Boolean get() = link != null
+
+    val location: SyncLocation
+        get() = link?.let(SyncLocation::Link) ?: driveAccount?.let(SyncLocation::Drive) ?: SyncLocation.Folder(folder)
 
     fun at(location: SyncLocation): SyncPairing = when (location) {
         is SyncLocation.Folder -> copy(
@@ -30,6 +34,15 @@ data class SyncPairing(
             folderName = location.place.name,
             folderIdentity = folderIdentity.takeIf { sameFolderAs(location.place) && it.isNotEmpty() } ?: location.identity,
             driveAccount = null,
+            link = null,
+        )
+        is SyncLocation.Link -> copy(
+            treeUri = "",
+            subfolder = null,
+            folderName = location.name,
+            folderIdentity = location.identity,
+            driveAccount = null,
+            link = location.place,
         )
         is SyncLocation.Drive -> copy(
             treeUri = "",
@@ -37,6 +50,7 @@ data class SyncPairing(
             folderName = location.name,
             folderIdentity = location.identity,
             driveAccount = location.account,
+            link = null,
         )
     }
 
@@ -54,6 +68,8 @@ data class SyncPairing(
         .put("chainSeen", chainSeen)
         .put("ghosts", JSONArray(ghosts))
         .put("driveAccount", driveAccount ?: JSONObject.NULL)
+        .put("linkAddress", link?.address ?: JSONObject.NULL)
+        .put("linkIsComputer", link?.isComputer == true)
 
     companion object {
         const val VERSION = 1
@@ -68,7 +84,9 @@ data class SyncPairing(
                 val deviceId = json.getString("deviceId")
                 val treeUri = json.getString("treeUri")
                 val driveAccount = json.optString("driveAccount").takeIf { !json.isNull("driveAccount") && it.isNotEmpty() }
-                val placed = if (driveAccount != null) DriveAuthorization.isAccount(driveAccount) && treeUri.isEmpty() else treeUri.isNotEmpty()
+                val linkAddress = json.optString("linkAddress").takeIf { !json.isNull("linkAddress") && it.isNotEmpty() }
+                val link = linkAddress?.let { LinkPlace.of(it, json.optBoolean("linkIsComputer")) }
+                val placed = if (linkAddress != null) link != null && driveAccount == null && treeUri.isEmpty() else if (driveAccount != null) DriveAuthorization.isAccount(driveAccount) && treeUri.isEmpty() else treeUri.isNotEmpty()
                 if (!isDeviceId(deviceId) || !placed) {
                     null
                 } else {
@@ -82,6 +100,7 @@ data class SyncPairing(
                         chainSeen = json.optBoolean("chainSeen"),
                         ghosts = uniqueIds(strings(json.optJSONArray("ghosts")), excluding = deviceId),
                         driveAccount = driveAccount,
+                        link = link,
                     )
                 }
             }

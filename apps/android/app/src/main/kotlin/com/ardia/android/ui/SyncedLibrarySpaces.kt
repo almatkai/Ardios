@@ -270,20 +270,7 @@ private fun SpacePage(browser: Browser, sync: AndroidSync?, profile: ViewProfile
         val now = spaceOpenMemory[profile.syncId] ?: SpaceOpen()
         spaceOpenMemory[profile.syncId] = now.copy(expanded = now.expanded + deviceId)
     }
-    fun open(url: String, title: String, pinnedKey: String?) {
-        if (openSynced(browser, url, title, profile.syncId, pinnedKey)) onOpened() else browser.notice("This link can’t open here")
-    }
-    val actions = LinkActions(
-        open = ::open,
-        openInBackground = { url, title, pinnedKey ->
-            if (openSynced(browser, url, title, profile.syncId, pinnedKey, select = false)) browser.notice("Opened in a new tab") else browser.notice("This link can’t open here")
-        },
-        copy = { url ->
-            copyLink(context, url)
-            browser.notice("Link Copied")
-        },
-        share = { url, title -> runCatching { shareLink(context, url, title) } },
-    )
+    val actions = linkActions(browser, profile.syncId, onOpened)
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
@@ -317,15 +304,41 @@ private fun SpacePage(browser: Browser, sync: AndroidSync?, profile: ViewProfile
     }
 }
 
-private class LinkActions(
+internal class LinkActions(
     val open: (url: String, title: String, pinnedKey: String?) -> Unit,
     val openInBackground: (url: String, title: String, pinnedKey: String?) -> Unit,
     val copy: (url: String) -> Unit,
     val share: (url: String, title: String) -> Unit,
+    val bookmark: (url: String, title: String) -> Unit,
+    val openAll: (links: List<SideLink>) -> Unit,
 )
 
 @Composable
-private fun LinkMenu(expanded: Boolean, url: String, title: String, pinnedKey: String?, actions: LinkActions, onDismiss: () -> Unit) {
+internal fun linkActions(browser: Browser, spaceId: String?, onOpened: () -> Unit = {}): LinkActions {
+    val context = LocalContext.current
+    return LinkActions(
+        open = { url, title, pinnedKey ->
+            if (openSynced(browser, url, title, spaceId, pinnedKey)) onOpened() else browser.notice("This link can’t open here")
+        },
+        openInBackground = { url, title, pinnedKey ->
+            if (openSynced(browser, url, title, spaceId, pinnedKey, select = false)) browser.notice("Opened in a new tab") else browser.notice("This link can’t open here")
+        },
+        copy = { url ->
+            copyLink(context, url)
+            browser.notice("Link Copied")
+        },
+        share = { url, title -> runCatching { shareLink(context, url, title) } },
+        bookmark = { url, title -> browser.addBookmark(url, title, spaceId) },
+        openAll = { links ->
+            links.drop(1).forEach { openSynced(browser, it.url, it.title, spaceId, it.key, select = false) }
+            val first = links.firstOrNull()
+            if (first != null && openSynced(browser, first.url, first.title, spaceId, first.key)) onOpened()
+        },
+    )
+}
+
+@Composable
+internal fun LinkMenu(expanded: Boolean, url: String, title: String, pinnedKey: String?, actions: LinkActions, onDismiss: () -> Unit, more: MenuItems.() -> Unit = {}) {
     ExpressiveMenu(expanded = expanded, onDismissRequest = onDismiss) {
         menuItem(text = { Text("Open") }, leadingIcon = { Symbol(ArdiaSymbols.arrowUpForward) }, onClick = { onDismiss(); actions.open(url, title, pinnedKey) })
         menuItem(text = { Text("Open in New Tab") }, leadingIcon = { Symbol(ArdiaSymbols.plus) }, onClick = { onDismiss(); actions.openInBackground(url, title, pinnedKey) })
@@ -333,6 +346,7 @@ private fun LinkMenu(expanded: Boolean, url: String, title: String, pinnedKey: S
             menuItem(text = { Text("Copy Link") }, leadingIcon = { Symbol(ArdiaSymbols.docOnDoc) }, onClick = { onDismiss(); actions.copy(url) })
             menuItem(text = { Text("Share") }, leadingIcon = { Symbol(ArdiaSymbols.squareAndArrowUp) }, onClick = { onDismiss(); actions.share(url, title) })
         }
+        more()
     }
 }
 
@@ -355,7 +369,7 @@ private fun LinkRow(row: SpaceRow.Link, menu: String?, onMenu: (String?) -> Unit
             }
             Text(row.title, modifier = Modifier.weight(1f), style = MaterialType.bodyLarge.copy(fontWeight = FontWeight.Medium), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        LinkMenu(menu == row.key, row.url, row.title, row.pinnedKey, actions) { onMenu(null) }
+        LinkMenu(menu == row.key, row.url, row.title, row.pinnedKey, actions, { onMenu(null) })
     }
 }
 
@@ -462,7 +476,7 @@ private fun PinnedTile(tile: ViewPinnedTile, modifier: Modifier, menu: String?, 
                 }
             }
         } else {
-            LinkMenu(menu == key, tab.url, title, tab.key, actions) { onMenu(null) }
+            LinkMenu(menu == key, tab.url, title, tab.key, actions, { onMenu(null) })
         }
     }
 }

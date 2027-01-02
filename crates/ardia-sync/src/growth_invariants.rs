@@ -309,7 +309,7 @@ pub(super) fn enable_all_types(engine: &SyncEngine) {
     }
 }
 
-fn pair(a: &Node, b: &Node, folder: &Path) {
+pub(super) fn pair(a: &Node, b: &Node, folder: &Path) {
     let path = folder.to_string_lossy().into_owned();
     enable_all_types(&a.engine);
     enable_all_types(&b.engine);
@@ -1658,12 +1658,15 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
         )
     };
 
-    let expected_app: BTreeSet<String> =
-        ["set:", "share:", "prof:", "pth:", "pta:", "ptab:", "dev:"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
+    let expected_app: BTreeSet<String> = [
+        "set:", "share:", "prof:", "pth:", "pta:", "ptab:", "space:", "who:", "person:", "front:",
+        "dev:",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
     let expected_profile: BTreeSet<String> = [
+        "unpin:",
         "tilefold:",
         "pinrow:",
         "pord:g:",
@@ -1792,6 +1795,22 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
         (format!("pta:{remote_sync_id}"), json!({ "on": true })),
         (format!("ptab:{remote_sync_id}"), json!({ "on": true })),
         (
+            format!("space:{remote_sync_id}"),
+            json!({ "s": "remote-space-001" }),
+        ),
+        (
+            format!("who:{remote_sync_id}"),
+            json!({ "o": "remote-owner-001" }),
+        ),
+        (
+            format!("person:{remote_sync_id}"),
+            json!({ "n": "Remote", "c": "blue", "i": null }),
+        ),
+        (
+            format!("front:{remote_sync_id}"),
+            json!({ "p": "remote-owner-001" }),
+        ),
+        (
             "dev:REMOTE".into(),
             json!({ "n": "Remote", "k": "mac", "f": ["send"] }),
         ),
@@ -1807,6 +1826,7 @@ fn all_registered_sync_engine_adapters_are_enumerated_and_stay_o1() {
             json!({ "u": "https://pin.example.com/", "t": "Pin", "pos": "V" }),
         ),
         ("plet:t1".into(), json!({ "l": "P" })),
+        ("unpin:t9".into(), json!(1)),
         (
             "otab:t:o1".into(),
             json!({ "u": "https://otab.example.com/", "t": "Open", "pos": "V", "a": now_ts }),

@@ -88,22 +88,29 @@ data class GlassPower(val lens: Boolean, val chroma: Boolean)
 @Composable
 fun rememberGlassPower(): GlassPower {
     val context = LocalContext.current
-    return remember(context) {
+    return remember(context) { DevicePower.of(context.applicationContext) }
+}
+
+private object DevicePower {
+    private var known: GlassPower? = null
+
+    fun of(context: Context): GlassPower = known ?: run {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
-        GlassPower(GlassSpec.lensOn(Build.VERSION.SDK_INT, manager.isLowRamDevice, memory.totalMem), GlassSpec.chromaOn(memory.totalMem))
+        GlassPower(GlassSpec.lensOn(Build.VERSION.SDK_INT, manager.isLowRamDevice, memory.totalMem), GlassSpec.chromaOn(memory.totalMem)).also { known = it }
     }
 }
 
 @Stable
 class GlassBackdrop {
     internal var under by mutableStateOf<GlassBackdrop?>(null)
+    internal var over by mutableStateOf<GlassBackdrop?>(null)
     internal class Source(val layer: GraphicsLayer) {
         var origin by mutableStateOf(Offset.Zero)
     }
 
     private val sources = mutableStateListOf<Source>()
-    internal val source: Source? get() = sources.lastOrNull()?.takeUnless { it.layer.isReleased }
+    internal val source: Source? get() = over?.source ?: sources.lastOrNull()?.takeUnless { it.layer.isReleased }
     internal val stack: List<Source> get() = under?.stack.orEmpty() + listOfNotNull(source)
     var floor by mutableStateOf<Color?>(null)
     internal val ground: Color? get() = floor ?: under?.ground
@@ -272,8 +279,10 @@ private class GlassLens(private val shader: RuntimeShader, private val chroma: F
     }
 
     companion object {
+        private var shared: RuntimeShader? = null
+
         fun build(chroma: Boolean): GlassLens? =
-            runCatching { GlassLens(RuntimeShader(GLASS_AGSL), if (chroma) GlassSpec.CHROMA else 0f) }
+            runCatching { GlassLens(shared ?: RuntimeShader(GLASS_AGSL).also { shared = it }, if (chroma) GlassSpec.CHROMA else 0f) }
                 .onFailure { Log.w("ArdiaGlass", "glass shader unavailable", it) }
                 .getOrNull()
     }

@@ -5,6 +5,7 @@ import ArdiaWeb
 import SwiftUI
 
 struct BarActions {
+  var openSidebar: () -> Void
   var openDeck: () -> Void
   var newTab: () -> Void
   var newIncognitoTab: () -> Void
@@ -44,6 +45,7 @@ struct PageBar: View {
   let actions: BarActions
   @Binding var pillWidth: CGFloat
 
+  @Environment(AppModel.self) private var model
   @Environment(\.searchMorphNamespace) private var morph
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.glassClarity) private var clarity
@@ -55,6 +57,7 @@ struct PageBar: View {
   private var fold: CGFloat { presentation == .folded ? 1 : 0 }
   private var hidden: Bool { presentation == .hidden }
   private var incognito: Bool { page.isPrivate }
+  private var sidebarSymbol: String { model.sidebar.onRight ? "sidebar.right" : "sidebar.left" }
   private var showsForward: Bool { page.canGoForward }
 
   var body: some View {
@@ -130,8 +133,9 @@ struct PageBar: View {
   }
 
   private var tabsButton: some View {
-    Button(action: actions.openDeck) {
-      TabCountGlyph(count: tabCount)
+    Button(action: actions.openSidebar) {
+      Image(systemName: sidebarSymbol)
+        .font(.system(size: BarGlyph.sidebar, weight: .medium))
         .foregroundStyle(.primary)
         .frame(width: geometry.control, height: geometry.control)
         .contentShape(.rect)
@@ -141,12 +145,13 @@ struct PageBar: View {
     .buttonStyle(.ardiaGlyphOnGlass)
     .roundMenuPreview()
     .contextMenu { tabsMenu }
-    .accessibilityLabel(String(localized: "Tabs"))
+    .accessibilityLabel(String(localized: "Sidebar"))
     .accessibilityShowsLargeContentViewer {
-      Label(String(localized: "Tabs"), systemImage: "square.on.square")
+      Label(String(localized: "Sidebar"), systemImage: sidebarSymbol)
     }
     .accessibilityValue(tabCount == 1 ? String(localized: "1 tab") : String(localized: "\(tabCount) tabs"))
     .accessibilityHint(String(localized: "Touch and hold for tab options."))
+    .accessibilityAction(named: String(localized: "Tab Cards"), actions.openDeck)
     .accessibilityAction(named: String(localized: "New Tab"), actions.newTab)
     .accessibilityAction(named: String(localized: "Previous Tab"), actions.previousTab)
     .accessibilityAction(named: String(localized: "Next Tab"), actions.nextTab)
@@ -156,6 +161,7 @@ struct PageBar: View {
   private var tabsMenu: some View {
     Button(String(localized: "New Tab"), systemImage: "plus", action: actions.newTab)
     Button(String(localized: "New Incognito Tab"), systemImage: "eyes", action: actions.newIncognitoTab)
+    Button(String(localized: "Tab Cards"), systemImage: "square.on.square", action: actions.openDeck)
     if !recentTabs.isEmpty {
       Divider()
       ForEach(recentTabs) { tab in
@@ -463,6 +469,7 @@ private enum BarGlyph {
   static let search: CGFloat = 17 * pointPerSide
   static let menu: CGFloat = 23.3 * pointPerSide
   static let addressEnds = SearchAnchorEnds(leading: "magnifyingglass", leadingSize: search, trailing: "ellipsis", trailingSize: menu)
+  static let sidebar: CGFloat = 18
   static let deckGhost: CGFloat = 18
   static let deckSearch: CGFloat = 14
 }

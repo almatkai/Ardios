@@ -217,7 +217,10 @@ pub fn menu_marks(
     marks.disable(
         COMMANDS
             .iter()
-            .filter(|spec| spec.command.refusal().is_some())
+            .filter(|spec| {
+                spec.command.refusal().is_some()
+                    || state.settings.turned_off(spec.command).is_some()
+            })
             .map(|spec| spec.command.id()),
     );
     let w = window.and_then(|id| state.window(id.as_str()));

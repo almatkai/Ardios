@@ -285,6 +285,11 @@ impl Companion {
         Ok(out)
     }
 
+    pub fn current_view(&self) -> Result<View, CompanionError> {
+        let c = self.state().ok_or(CompanionError::NotLoaded)?;
+        Ok(build_view(&c.scopes, &c.device))
+    }
+
     pub fn view(&mut self) -> Result<View, CompanionError> {
         let c = self.state().ok_or(CompanionError::NotLoaded)?;
         let view = build_view(&c.scopes, &c.device);

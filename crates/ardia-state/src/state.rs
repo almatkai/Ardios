@@ -13,7 +13,7 @@ use crate::persistence::migrations::WRITTEN_SESSION_VERSION;
 use crate::persistence::session::SessionData;
 use crate::profiles::{Profile, ProfileDataToDelete};
 use crate::settings::{AddressBar, Appearance, OnLaunch, Settings, SettingsMeta};
-use crate::shortcuts::{Platform, ShortcutMap, default_sources};
+use crate::shortcuts::{Platform, ShortcutMap, ShortcutSource, default_sources};
 use crate::splits::{MAX_SPLIT_PANES, SplitView};
 use crate::tabs::Tab;
 use crate::windows::{BrowserWindow, WindowKind};
@@ -1185,11 +1185,19 @@ impl BrowserState {
         )
     }
 
+    pub fn shortcut_sources(&self, platform: Platform) -> Vec<ShortcutSource> {
+        let mut sources = default_sources(platform, &self.profile_order);
+        for source in &mut sources {
+            if self.settings.turned_off_id(&source.id).is_some() {
+                source.keys.clear();
+                source.fixed = true;
+            }
+        }
+        sources
+    }
+
     pub fn shortcut_map(&self, platform: Platform) -> ShortcutMap {
-        ShortcutMap::resolve(
-            &default_sources(platform, &self.profile_order),
-            &self.settings.shortcuts,
-        )
+        ShortcutMap::resolve(&self.shortcut_sources(platform), &self.settings.shortcuts)
     }
 
     pub fn shortcut_map_on(
@@ -1198,7 +1206,7 @@ impl BrowserState {
         layer: &crate::shortcuts::ShiftLayer,
     ) -> ShortcutMap {
         ShortcutMap::resolve_on(
-            &default_sources(platform, &self.profile_order),
+            &self.shortcut_sources(platform),
             &self.settings.shortcuts,
             layer,
         )

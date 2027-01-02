@@ -395,6 +395,7 @@ struct Recorded {
     launch_cards: std::collections::HashSet<TabId>,
     user_zooms: Vec<(WindowId, TabId)>,
     sidebar_edges: HashMap<WindowId, crate::sidebar::edge_peek::SidebarEdgeSink>,
+    dock_edges: HashMap<WindowId, crate::sidebar::edge_peek::SidebarEdgeSink>,
     calls: Vec<HostCall>,
     #[cfg(any(test, feature = "preview"))]
     onboarding_record: Option<crate::host::OnboardingRecord>,
@@ -538,6 +539,15 @@ impl MockUiHost {
         event: crate::sidebar::edge_peek::SidebarEdgeEvent,
     ) -> bool {
         let sink = self.recorded.lock().sidebar_edges.get(window).cloned();
+        sink.map(|sink| sink(event)).is_some()
+    }
+
+    pub fn native_dock_edge(
+        &self,
+        window: &WindowId,
+        event: crate::sidebar::edge_peek::SidebarEdgeEvent,
+    ) -> bool {
+        let sink = self.recorded.lock().dock_edges.get(window).cloned();
         sink.map(|sink| sink(event)).is_some()
     }
 
@@ -1500,6 +1510,22 @@ impl UiHost for MockUiHost {
         match watch {
             Some((_, sink)) => recorded.sidebar_edges.insert(window_id, sink),
             None => recorded.sidebar_edges.remove(&window_id),
+        };
+    }
+
+    fn watch_dock_edge(
+        &self,
+        _window: &gpui::Window,
+        window_id: WindowId,
+        watch: Option<(
+            crate::sidebar::edge_peek::SidebarEdgeWatch,
+            crate::sidebar::edge_peek::SidebarEdgeSink,
+        )>,
+    ) {
+        let mut recorded = self.recorded.lock();
+        match watch {
+            Some((_, sink)) => recorded.dock_edges.insert(window_id, sink),
+            None => recorded.dock_edges.remove(&window_id),
         };
     }
 
@@ -2734,6 +2760,14 @@ impl UiHost for MockUiHost {
                 ) =>
             {
                 crate::sync_api::SyncAnswer::Folder(None)
+            }
+            crate::sync_api::SyncAction::Link(crate::sync_api::LinkAction::Look)
+                if !matches!(
+                    recorded.sync_answers.front(),
+                    Some(crate::sync_api::SyncAnswer::Link(_))
+                ) =>
+            {
+                crate::sync_api::SyncAnswer::Done
             }
             _ => recorded
                 .sync_answers

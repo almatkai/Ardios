@@ -170,16 +170,15 @@ private fun EditorButtons(dark: Boolean, done: String, onDone: () -> Unit, onCan
 
 private fun warningFor(browser: Browser, space: BarSpace): String? {
     if (!browser.spaces.canDelete(space)) return null
-    val count = browser.spaces.tabsIn(setOf(space.id)).size
-    val shelter = browser.spaces.lineup.value.profileOf(space.id).spaces.first { it.id != space.id }.name
-    return if (count == 0) "Delete ${space.name}?" else "Delete ${space.name}? Its ${GlassBarWords.tabCount(count)} will move to $shelter."
+    val count = browser.spaces.tabsIn(browser.spaces.membersOf(space)).size
+    return if (count == 0) "Delete ${space.name}?" else "Delete ${space.name}? Its ${GlassBarWords.tabCount(count)} will close."
 }
 
 private fun warningFor(browser: Browser, profile: BarProfile): String? {
     if (!browser.spaces.canDelete(profile)) return null
     val count = browser.spaces.tabsIn(profile.spaces.map { it.id }.toSet()).size
-    val tabs = if (count == 0) "" else " its ${GlassBarWords.tabCount(count)},"
-    return "Delete ${profile.name}? This removes its spaces,$tabs and signs you out of its sites."
+    val tabs = if (count == 0) "" else "closes its ${GlassBarWords.tabCount(count)} and "
+    return "Delete ${profile.name}? This ${tabs}signs you out of its sites."
 }
 
 @Composable
@@ -192,7 +191,7 @@ internal fun SpaceEditor(browser: Browser, state: GlassBarState, panel: GlassPan
     val done: () -> Unit = {
         state.close()
         if (editing != null) {
-            browser.spaces.changeSpace(editing.id, name, color, icon)
+            browser.spaces.changeSpace(editing, name, color, icon)
         } else {
             val id = browser.spaces.createSpace(name, color, icon)
             NativeTelemetry.count(Counted.SpacesCreated)
@@ -224,9 +223,9 @@ internal fun ProfileEditor(browser: Browser, state: GlassBarState, panel: GlassP
         if (editing != null) {
             browser.spaces.changeProfile(editing.id, name, color)
         } else {
-            val space = browser.spaces.createProfile(name, color)
+            val profile = browser.spaces.createProfile(name, color)
             NativeTelemetry.count(Counted.ProfilesCreated)
-            browser.spaces.lineup.value.space(space)?.let { state.goTo(browser, it, down = true, still = still, profileChange = true) }
+            state.showProfile(browser, browser.spaces.current, profile, down = true, still = still)
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {

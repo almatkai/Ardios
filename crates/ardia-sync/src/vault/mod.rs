@@ -1,3 +1,4 @@
+mod server;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -8,6 +9,8 @@ pub(crate) use unix::held;
 pub(crate) use windows::held;
 
 use super::drive::{Credentials, Drive, MEDIA_LIMIT};
+use super::server_link::{self, ServerLink};
+use ardia_sync_link::LinkError;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -120,6 +123,7 @@ pub struct Vault {
     ubiquity: Arc<dyn Ubiquity>,
     sealed_limit: usize,
     drive: Option<Drive>,
+    server: Option<Result<Arc<ServerLink>, LinkError>>,
 }
 
 impl Vault {
@@ -130,6 +134,7 @@ impl Vault {
             ubiquity,
             sealed_limit: MAX_SEALED_FILE_BYTES,
             drive: None,
+            server: None,
         }
     }
 
@@ -140,6 +145,7 @@ impl Vault {
             ubiquity: Arc::new(PlainFolders),
             sealed_limit: MEDIA_LIMIT,
             drive: Some(Drive::new(credentials)),
+            server: None,
         }
     }
 
@@ -163,6 +169,9 @@ impl Vault {
         if let Some(exists) = self.drive_chain_exists() {
             return exists.unwrap_or(false);
         }
+        if let Some(exists) = self.server_chain_exists() {
+            return exists.unwrap_or(true);
+        }
         match self.local_chain_state() {
             Ok(exists) => exists,
             Err(problem) => !missing(&problem),
@@ -170,6 +179,9 @@ impl Vault {
     }
 
     pub fn create_chain(&self) -> std::io::Result<()> {
+        if let Some(made) = self.on_server(|link, chain| link.create_chain(chain)) {
+            return made.map_err(|problem| std::io::Error::other(server_link::told(problem)));
+        }
         if let Some(drive) = &self.drive {
             return drive
                 .create_chain(self.keys.chain_tag())
@@ -180,6 +192,13 @@ impl Vault {
 
     pub fn status(&self) -> ChainStatus {
         if let Some(exists) = self.drive_chain_exists() {
+            return match exists {
+                Ok(true) => ChainStatus::Ok,
+                Ok(false) => ChainStatus::Missing,
+                Err(_) => ChainStatus::Unavailable,
+            };
+        }
+        if let Some(exists) = self.server_chain_exists() {
             return match exists {
                 Ok(true) => ChainStatus::Ok,
                 Ok(false) => ChainStatus::Missing,
@@ -197,6 +216,9 @@ impl Vault {
     }
 
     pub fn delete_chain(&self) -> std::io::Result<()> {
+        if let Some(emptied) = self.on_server(|link, chain| link.empty_chain(chain)) {
+            return emptied.map_err(|problem| std::io::Error::other(server_link::told(problem)));
+        }
         if let Some(drive) = &self.drive {
             return drive
                 .delete_chain(self.keys.chain_tag())
@@ -223,6 +245,14 @@ impl Vault {
         if let Some(drive) = &self.drive {
             return self.write_to_drive(drive, &tag, id, &sealed);
         }
+        if let Some(written) = self.on_server(|link, chain| link.write(chain, &tag, id, &sealed)) {
+            return match written {
+                Err(LinkError::Missing) if !self.chain_exists() => {
+                    Err(TransportError::ChainMissing)
+                }
+                other => other.map_err(server_link::failed),
+            };
+        }
         self.write_local(&tag, id, &sealed)
     }
 
@@ -240,6 +270,9 @@ impl Vault {
     {
         if let Some(drive) = &self.drive {
             return self.read_drive_with(drive, scope, &is_known);
+        }
+        if self.server.is_some() {
+            return self.read_server_with(scope, &is_known);
         }
         let mut listing = Listing::default();
         let scope_tag = self.keys.scope_tag(scope);
@@ -471,13 +504,18 @@ impl Vault {
         if let Some(drive) = &self.drive {
             return self.remove_from_drive(drive, scope, ids);
         }
+        let tag = self.keys.scope_tag(scope);
+        if let Some(removed) = self.on_server(|link, chain| link.remove(chain, &tag, ids)) {
+            return removed.map_err(server_link::failed);
+        }
         self.remove_local_files(&self.keys.scope_tag(scope), ids)
     }
 }
 
 impl Transport for Vault {
     fn max_payload_bytes(&self) -> Option<usize> {
-        self.drive.as_ref().map(|_| MEDIA_LIMIT - 4096)
+        let server = self.server.as_ref().map(|_| server_link::PAYLOAD_LIMIT);
+        self.drive.as_ref().map(|_| MEDIA_LIMIT - 4096).or(server)
     }
 
     fn count_oversized(&self, count: u64) {

@@ -72,6 +72,7 @@ object Bar {
     val height = 56.dp
     val field = 42.dp
     val inset = 6.dp
+    val slimInset = 2.dp
     val pad = 6.dp
     val edge = 16.dp
     val gap = 4.dp

@@ -41,6 +41,7 @@ public nonisolated final class CoreRuntime: CoreServices, CoreNavigationServices
     var recentTabsChanges: [TabsChange] = []
     var cacheGeneration: UInt64 = 0
     var newTabSpaceId: String?
+    var phoneSpaceIds: Set<String> = []
   }
 
   public typealias Opener = @Sendable (CoreConfig) async throws -> CoreClient
@@ -448,9 +449,14 @@ public nonisolated final class CoreRuntime: CoreServices, CoreNavigationServices
     state.withLock { $0.newTabSpaceId = id }
   }
 
+  func setPhoneSpaces(_ ids: Set<String>) {
+    state.withLock { $0.phoneSpaceIds = ids }
+  }
+
   private func newTabSpace(in client: CoreClient, openerId: String?) -> String? {
     if let openerId, let opener = currentTabsSnapshot(client).open.first(where: { $0.id == openerId }) { return opener.spaceId }
     guard let id = state.withLock({ $0.newTabSpaceId }) else { return nil }
+    if state.withLock({ $0.phoneSpaceIds.contains(id) }) { return id }
     let spaces = client.tabs.spaces()
     return spaces.isEmpty || spaces.contains(where: { $0.id == id }) ? id : nil
   }
@@ -468,6 +474,8 @@ public nonisolated final class CoreRuntime: CoreServices, CoreNavigationServices
       case .select(let id): .select(id: id)
       case .close(let id): .close(id: id)
       case .closeAll: .closeAll
+      case .tieToPin(let id, let key):
+        .update(id: id, patch: TabPatch(url: nil, title: nil, faviconUrl: nil, themeColor: nil, snapshotFile: nil, pinnedKey: key))
       }
     let (_, patched) = try applyMobileWithSnapshot(mobile, client: client, nowMs: nowMs)
     return CoreMapping.snapshot(patched ?? currentTabsSnapshot(client))

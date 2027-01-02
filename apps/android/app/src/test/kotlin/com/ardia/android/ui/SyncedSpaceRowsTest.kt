@@ -27,7 +27,7 @@ class SyncedSpaceRowsTest {
         devices: List<ViewDeviceTabs> = emptyList(),
     ) = ViewProfile(
         syncId = "home", name = "Home", color = null, icon = null, isDefault = true, theme = null, sendTargets = emptyList(),
-        deviceTabs = devices, pinned = pinned, bookmarks = bookmarks, history = emptyList(), loginsOwner = "home",
+        deviceTabs = devices, pinned = pinned, bookmarks = bookmarks, history = emptyList(), loginsOwner = "home", space = null, isFront = false, person = null,
     )
 
     private val tree = profile(

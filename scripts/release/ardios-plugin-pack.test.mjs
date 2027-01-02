@@ -147,7 +147,7 @@ test("the shipped Ardios catalog passes the pin checks", () => {
 test("the Agent packs as any and its entry passes the pin checks", () => {
   const scratch = testFolder("ardios-pack-");
   const { path } = pack(join(root, "extras/plugins/agent"), join(scratch, "out"));
-  assert.match(path, /agent-plugin-0\.1\.0-any\.tar\.gz$/);
+  assert.match(path, /agent-plugin-0\.4\.0-any\.tar\.gz$/);
   const listing = spawnSync("tar", ["-tzf", path], { encoding: "utf8" });
   assert.equal(listing.status, 0, listing.stderr);
   const names = listing.stdout.trim().split("\n");
@@ -159,7 +159,7 @@ test("the Agent packs as any and its entry passes the pin checks", () => {
   assert.ok(agent, "the Ardios catalog lists the Agent");
   assert.equal(agent.installsOff, true);
   assert.deepEqual(Object.keys(agent.artifacts), ["any"]);
-  assert.equal(agent.artifacts.any.file, "agent-plugin-0.1.0-any.tar.gz");
+  assert.equal(agent.artifacts.any.file, "agent-plugin-0.4.0-any.tar.gz");
   const result = python(pinTool, ["--pin", join(root, "apps/browser/ardios-plugins.json"), "check"]);
   assert.equal(result.status, 0, result.stderr);
 });

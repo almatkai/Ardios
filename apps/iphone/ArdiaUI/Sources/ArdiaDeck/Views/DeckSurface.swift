@@ -13,6 +13,7 @@ struct DeckSurface: View {
   let actions: DeckCardActions
   let onIncognito: () -> Void
   let onNewTab: (Bool) -> Void
+  let onSidebar: () -> Void
 
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,7 +34,7 @@ struct DeckSurface: View {
           .frame(width: geometry.width, height: geometry.height)
           .clipShape(DeckUncovered(covers: transition.covers))
       }
-      DeckChromeLayer(deck: deck, transition: transition, geometry: geometry, onIncognito: onIncognito, onNewTab: onNewTab)
+      DeckChromeLayer(deck: deck, transition: transition, geometry: geometry, onIncognito: onIncognito, onNewTab: onNewTab, onSidebar: onSidebar)
     }
     .environment(\.colorScheme, incognito ? .dark : scheme)
     .frame(width: geometry.width, height: geometry.height)
@@ -247,11 +248,12 @@ private struct DeckChromeLayer: View {
   let geometry: DeckGeometry
   let onIncognito: () -> Void
   let onNewTab: (Bool) -> Void
+  let onSidebar: () -> Void
 
   var body: some View {
     let chrome = chromeOpacity
     let bar = barOpacity
-    DeckChrome(deck: deck, geometry: geometry, onIncognito: onIncognito, onNewTab: onNewTab, headerOpacity: chrome, barOpacity: bar, raisedHandedOff: transition.bar?.handed == true)
+    DeckChrome(deck: deck, geometry: geometry, onIncognito: onIncognito, onNewTab: onNewTab, onSidebar: onSidebar, headerOpacity: chrome, barOpacity: bar, raisedHandedOff: transition.bar?.handed == true)
       .allowsHitTesting(chrome > 0.99)
       .accessibilityHidden(chrome < 0.99)
   }

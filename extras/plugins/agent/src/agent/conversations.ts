@@ -34,7 +34,7 @@ function stepOf(value: unknown): Step | null {
   const raw = value as Record<string, unknown>;
   if (typeof raw.id !== "string" || typeof raw.label !== "string" || typeof raw.detail !== "string") return null;
   const state = STATES.includes(raw.state as StepState) ? (raw.state as StepState) : "failed";
-  return { id: raw.id, label: raw.label, detail: raw.detail, state: state === "running" ? "failed" : state };
+  return { id: raw.id, label: raw.label, detail: raw.detail, state: state === "running" ? "failed" : state, ...(raw.said === true ? { said: true as const } : {}) };
 }
 
 function turnOf(value: unknown): Turn | null {
@@ -42,7 +42,15 @@ function turnOf(value: unknown): Turn | null {
   const raw = value as Record<string, unknown>;
   if ((raw.role !== "you" && raw.role !== "agent") || typeof raw.text !== "string") return null;
   const steps = Array.isArray(raw.steps) ? raw.steps.map(stepOf).filter((step): step is Step => step !== null) : [];
-  return { role: raw.role, text: raw.text, steps, resultId: null, note: typeof raw.note === "string" ? raw.note : null };
+  return {
+    role: raw.role,
+    text: raw.text,
+    steps,
+    resultId: null,
+    note: typeof raw.note === "string" ? raw.note : null,
+    ...(typeof raw.by === "string" ? { by: raw.by.slice(0, 300) } : {}),
+    ...(typeof raw.took === "number" && Number.isFinite(raw.took) ? { took: raw.took } : {}),
+  };
 }
 
 function fileOf(id: string): string {
@@ -94,11 +102,13 @@ export class Conversations {
   async save(summary: Summary, turns: Turn[]): Promise<Summary> {
     if (!ID.test(summary.id) || !ID.test(summary.session)) throw new Error("That conversation id isn't valid.");
     const saved: Summary = { ...summary, title: titleOf(summary.title), updatedAt: this.now() };
-    const stored = turns.map((turn) => ({
+    const stored = turns.filter((turn) => turn.role === "you" || turn.text || turn.steps.length || turn.note || turn.by).map((turn) => ({
       role: turn.role,
       text: turn.text,
       note: turn.note,
-      steps: turn.steps.map((step) => ({ id: step.id, label: step.label, state: step.state, detail: cut(step.detail, STORED_DETAIL_CHARS) })),
+      by: turn.by,
+      took: turn.took,
+      steps: turn.steps.map((step) => ({ id: step.id, label: step.label, state: step.state, said: step.said, detail: cut(step.detail, STORED_DETAIL_CHARS) })),
     }));
     await this.files.writeFile(fileOf(saved.id), JSON.stringify(stored));
     const next = [saved, ...(await this.list()).filter((each) => each.id !== saved.id)];

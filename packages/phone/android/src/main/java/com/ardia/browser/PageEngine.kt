@@ -35,6 +35,7 @@ interface Page : AutoCloseable {
     val fullscreen: StateFlow<FullscreenVideo?>
     val events: SharedFlow<PageEvent>
     val scrollRevision: StateFlow<Long> get() = NO_SCROLL_REVISION
+    val dragRevision: StateFlow<Long> get() = NO_SCROLL_REVISION
 
     fun load(url: String)
 

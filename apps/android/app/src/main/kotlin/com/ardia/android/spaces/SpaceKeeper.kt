@@ -4,7 +4,6 @@ import android.content.Context
 import com.ardia.android.core.CoreStore
 import com.ardia.mobile.TabAction
 import com.ardia.mobile.TabSpaces
-import com.ardia.mobile.ViewProfile
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,32 +25,64 @@ class SpaceKeeper(private val store: CoreStore, saved: String?, private val save
         enter(opening.id)
     }
 
-    fun noteSynced(profiles: List<ViewProfile>) {
-        val synced = profiles.map { SyncedSpace(it.syncId, it.loginsOwner.ifEmpty { it.syncId }, it.name, it.color, it.icon, it.isDefault) }
-        if (synced == bookState.value.synced) return
-        change { it.copy(synced = synced) }
-        enter(current.id)
+    private val awaitedState = MutableStateFlow<String?>(null)
+    val awaited: StateFlow<String?> = awaitedState.asStateFlow()
+
+    var tellProfile: (place: String, profileId: String) -> Unit = { _, _ -> }
+
+    fun noteSynced(synced: List<SyncedSpace>, rules: SpaceRules): Map<String, String> {
+        val before = bookState.value
+        if (synced == before.synced && rules == before.rules) return emptyMap()
+        val here = current
+        val pending = awaitedState.value
+        val noted = before.noting(synced, rules)
+        noted.joined.forEach { (from, to) ->
+            val tabs = store.snapshot.value.open.filter { it.spaceId == from }.map { it.id }
+            if (tabs.isNotEmpty()) store.apply(TabAction.MoveTabsToSpace(tabs, to))
+        }
+        change { noted.book }
+        val lineup = lineupState.value
+        val stays = lineup.space(noted.joined[here.id] ?: here.id) ?: lineup.frontOf(here.place) ?: lineup.holding(null)
+        val asked = (noted.chosen[stays.place] ?: pending)?.takeIf { it != stays.id && lineup.space(it)?.place == stays.place }
+        change { it.copy(fronts = it.fronts + (noted.chosen - stays.place)) }
+        enter(stays.id)
+        if (asked != null) awaitedState.value = asked
+        return noted.joined
     }
 
     fun enter(id: String): Boolean {
         val lineup = lineupState.value
         val space = lineup.space(id) ?: return false
-        change { it.entering(space) }
+        val waiting = awaitedState.value?.let(lineup::space)?.takeIf { it.place != space.place }
+        awaitedState.value = null
+        change { book -> (if (waiting == null) book else book.entering(waiting)).entering(space) }
         runCatching { store.tabs.setSpaces(TabSpaces(current = space.id, defaultId = lineup.defaultSpace, known = lineup.spaces.map { it.id })) }
         store.refreshTabs()
         return true
     }
 
-    fun returningTo(profileId: String): BarSpace? = lineupState.value.returningTo(profileId, bookState.value)
+    fun memberFor(place: BarSpace, profileId: String): BarSpace {
+        lineupState.value.memberFor(place.place, profileId)?.let { return it }
+        val id = SPACE_PREFIX + UUID.randomUUID()
+        change { it.copy(spaces = it.spaces + PhoneSpace(id, profileId, place.name, place.color ?: SpaceBook.homeSpace.color, place.icon ?: SpaceBook.homeSpace.icon, place.place)) }
+        return lineupState.value.holding(id)
+    }
 
-    fun webProfileOf(spaceId: String?): String? = bookState.value.webProfileOf(spaceId)
+    fun tell(space: BarSpace) {
+        val synced = bookState.value.synced
+        if (synced.any { it.place == space.place } && synced.any { it.owner == space.profileId }) tellProfile(space.place, space.profileId)
+    }
 
-    fun keptWebProfiles(): Set<String> = bookState.value.profiles.map { it.id }.toSet()
+    fun webProfileOf(spaceId: String?): String? = lineupState.value.webProfileOf(spaceId)
+
+    fun keptWebProfiles(): Set<String> = bookState.value.let { book -> book.profiles.map { it.id }.toSet() + book.syncedOwners }
+
+    fun frontAt(id: String): String? = lineupState.value.let { lineup -> lineup.space(id)?.let { lineup.frontOf(it.place) }?.id }
 
     fun nameOf(id: String): String? = lineupState.value.space(id)?.name?.ifBlank { null }
 
     fun createSpace(name: String, color: String, icon: String, profileId: String = current.profileId): String {
-        val id = "phone-space-" + UUID.randomUUID()
+        val id = SPACE_PREFIX + UUID.randomUUID()
         change { it.copy(spaces = it.spaces + PhoneSpace(id, profileId, tidy(name, "Space"), color, icon)) }
         return id
     }
@@ -59,39 +90,48 @@ class SpaceKeeper(private val store: CoreStore, saved: String?, private val save
     fun createProfile(name: String, color: String): String {
         val id = UUID.randomUUID().toString()
         change { it.copy(profiles = it.profiles + PhoneProfile(id, tidy(name, "Profile"), color)) }
-        return createSpace("Home", color, SpaceBook.homeSpace.icon, id)
+        return id
     }
 
-    fun changeSpace(id: String, name: String, color: String, icon: String) =
-        change { book -> book.copy(spaces = book.spaces.map { if (it.id == id) it.copy(name = tidy(name, it.name), color = color, icon = icon) else it }) }
+    fun changeSpace(space: BarSpace, name: String, color: String, icon: String) = change { book ->
+        val changed = if (book.rules.lookFollows) lineupState.value.membersOf(space.place).map { it.id }.toSet() else setOf(space.id)
+        book.copy(spaces = book.spaces.map { if (it.id in changed) it.copy(name = tidy(name, it.name), color = color, icon = icon) else it })
+    }
 
     fun changeProfile(id: String, name: String, color: String) =
         change { book -> book.copy(profiles = book.profiles.map { if (it.id == id) it.copy(name = tidy(name, it.name), color = color) else it }) }
 
-    fun canDelete(space: BarSpace): Boolean =
-        space.onPhone && space.id != SpaceBook.HOME_SPACE && lineupState.value.profileOf(space.id).spaces.size > 1
+    fun canDelete(space: BarSpace): Boolean = lineupState.value.canDelete(space)
 
     fun canDelete(profile: BarProfile): Boolean = profile.onPhone && profile.id != SpaceBook.HOME_PROFILE
 
-    fun deleteSpace(space: BarSpace) {
-        if (!canDelete(space)) return
-        val shelter = lineupState.value.profileOf(space.id).spaces.first { it.id != space.id }
-        val tabs = tabsIn(setOf(space.id))
-        if (tabs.isNotEmpty()) store.apply(TabAction.MoveTabsToSpace(tabs, shelter.id))
-        val leaving = current.id == space.id
-        change { it.without(space.id) }
-        enter(if (leaving) shelter.id else current.id)
+    fun membersOf(space: BarSpace): Set<String> = lineupState.value.membersOf(space.place).map { it.id }.toSet()
+
+    fun deleteSpace(space: BarSpace): List<String> {
+        if (!canDelete(space)) return emptyList()
+        val gone = membersOf(space)
+        return leave(gone) { it.without(gone) }
     }
 
     fun deleteProfile(profile: BarProfile): List<String> {
         if (!canDelete(profile)) return emptyList()
-        val tabs = tabsIn(profile.spaces.map { it.id }.toSet())
-        val leaving = current.profileId == profile.id
-        val next = lineupState.value.profiles.first { it.id != profile.id }
-        if (leaving) returningTo(next.id)?.let { enter(it.id) }
+        return leave(profile.spaces.map { it.id }.toSet()) { it.withoutProfile(profile.id) }
+    }
+
+    private fun leave(gone: Set<String>, edit: (SpaceBook) -> SpaceBook): List<String> {
+        val here = current
+        val lineup = lineupState.value
+        val tabs = tabsIn(gone)
+        val at = lineup.line.indexOfFirst { it.place == here.place }
+        val next = if (here.id !in gone) here else {
+            lineup.spaces.firstOrNull { it.place == here.place && it.id !in gone }
+                ?: (lineup.line.drop(at + 1) + lineup.line.take(at).asReversed()).firstOrNull { it.id !in gone }
+                ?: lineup.spaces.first { it.id !in gone }
+        }
+        enter(next.id)
         tabs.forEach { store.apply(TabAction.Close(it)) }
-        change { it.withoutProfile(profile.id) }
-        enter(current.id)
+        change(edit)
+        enter(next.id)
         return tabs
     }
 
@@ -113,6 +153,7 @@ class SpaceKeeper(private val store: CoreStore, saved: String?, private val save
     companion object {
         internal const val PREFERENCES = "ardia.spaces"
         private const val KEY = "book"
+        private const val SPACE_PREFIX = "phone-space-"
 
         fun live(context: Context, store: CoreStore): SpaceKeeper {
             val file = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)

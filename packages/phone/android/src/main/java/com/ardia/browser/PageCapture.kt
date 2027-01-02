@@ -9,7 +9,13 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.HardwareRenderer
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.Image
+import android.media.ImageReader
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -19,7 +25,10 @@ import android.os.Parcel
 import android.view.PixelCopy
 import android.view.View
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class CaptureRoute {
     WindowCopy,
@@ -43,6 +52,9 @@ internal object ToneRoute {
 internal object PageCapture {
     private const val PROBE_GRID = 12
     private const val UNIFORM_GRID = 32
+    private const val GPU_WAIT_MILLIS = 400L
+
+    var gpuDraws = true
 
     fun isVisible(view: View): Boolean = view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0
 
@@ -70,6 +82,59 @@ internal object PageCapture {
             Bitmap.createScaledBitmap(frame, width, height, true)
         } finally {
             frame.recycle()
+        }
+    }
+
+    suspend fun drawOnGpu(view: View, region: Rect, width: Int, height: Int): Bitmap? {
+        val reader = try {
+            ImageReader.newInstance(region.width(), region.height(), PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+        } catch (refused: RuntimeException) {
+            return null
+        }
+        val renderer = HardwareRenderer()
+        val node = RenderNode("ardiaPageCapture")
+        try {
+            node.setPosition(0, 0, region.width(), region.height())
+            val canvas = node.beginRecording(region.width(), region.height())
+            try {
+                canvas.translate(-(region.left + view.scrollX).toFloat(), -(region.top + view.scrollY).toFloat())
+                view.draw(canvas)
+            } finally {
+                node.endRecording()
+            }
+            renderer.setContentRoot(node)
+            renderer.setSurface(reader.surface)
+            val image = withTimeoutOrNull(GPU_WAIT_MILLIS) { firstImage(reader) { renderer.createRenderRequest().syncAndDraw() } } ?: return null
+            return withContext(Dispatchers.Default) { image.use { softwareCopy(it, width, height) } }
+        } catch (refused: IllegalStateException) {
+            return null
+        } catch (refused: IllegalArgumentException) {
+            return null
+        } finally {
+            renderer.destroy()
+            node.discardDisplayList()
+            reader.close()
+        }
+    }
+
+    private suspend fun firstImage(reader: ImageReader, draw: () -> Unit): Image? = suspendCancellableCoroutine { continuation ->
+        reader.setOnImageAvailableListener({ ready ->
+            if (continuation.isActive) {
+                val image = ready.acquireLatestImage()
+                continuation.resume(image, onCancellation = { _, _, _ -> image?.close() })
+            }
+        }, Handler(Looper.getMainLooper()))
+        draw()
+    }
+
+    private fun softwareCopy(image: Image, width: Int, height: Int): Bitmap? {
+        val buffer = image.hardwareBuffer ?: return null
+        return buffer.use {
+            val drawn = Bitmap.wrapHardwareBuffer(it, null) ?: return null
+            val full = drawn.copy(Bitmap.Config.ARGB_8888, false)
+            drawn.recycle()
+            if (full == null || full.width == width && full.height == height) return full
+            Bitmap.createScaledBitmap(full, width, height, true).also { full.recycle() }
         }
     }
 

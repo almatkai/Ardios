@@ -1334,6 +1334,19 @@ impl UiHost for AppCoordinator {
         crate::sidebar_edge::watch(window, window_id, watch, self.config.background);
     }
 
+    fn watch_dock_edge(
+        &self,
+        window: &gpui::Window,
+        window_id: WindowId,
+        watch: Option<(
+            ardia_ui::sidebar::edge_peek::SidebarEdgeWatch,
+            ardia_ui::sidebar::edge_peek::SidebarEdgeSink,
+        )>,
+    ) {
+        let watched = WindowId::new(format!("{window_id}/dock"));
+        crate::sidebar_edge::watch(window, watched, watch, self.config.background);
+    }
+
     fn app_active(&self) -> bool {
         platform::app_active()
     }

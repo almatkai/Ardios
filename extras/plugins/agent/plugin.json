@@ -2,7 +2,7 @@
   "manifest": 3,
   "id": "agent",
   "name": "Agent",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Chat with the AI you already pay for about the page you're on, let it read and act in Ardios with your OK before anything that can't be undone, and make extensions, Boosts and plugins.",
   "main": "src/main.ts",
   "capabilities": {
@@ -23,7 +23,8 @@
     ],
     "fs": [
       "~/Ardia Extensions",
-      "~/.config/ardia/plugins"
+      "~/.config/ardia/plugins",
+      "the names of your ~/.claude folders"
     ],
     "secrets": true,
     "storage": true,
@@ -41,7 +42,9 @@
         "title": "Agent",
         "edge": "right",
         "view": "src/panel.tsx",
-        "hidden": true
+        "hidden": true,
+        "header": false,
+        "edgeHandle": true
       }
     ],
     "slots": [
@@ -54,7 +57,7 @@
     "commands": [
       {
         "id": "agent.toggle",
-        "title": "Agent: Show or Hide"
+        "title": "Ask AI: Show or Hide the Agent"
       },
       {
         "id": "agent.stop",

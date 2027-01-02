@@ -5,6 +5,7 @@
 
   const PLAYER = Symbol.for("ardia.videoPlayer");
   const POP_OUT = Symbol.for("ardia.videoPopOut");
+  const STAYS = Symbol.for("ardia.videoStaysFull");
   const CHANGED = "ardiaplayerchange";
   const FULL = "data-ardia-full";
   const COVERED = "data-ardia-covered";
@@ -107,11 +108,23 @@
     marked.clear();
   };
 
+  const holdFull = (video) => {
+    const list = video.controlsList;
+    if (!list || list.contains("nofullscreen")) return;
+    list.add("nofullscreen");
+    video[STAYS] = true;
+  };
+  const letGo = (video) => {
+    if (!video[STAYS]) return;
+    video[STAYS] = false;
+    video.controlsList.remove("nofullscreen");
+  };
   const setOwned = (video) => {
     if (owned === video) return;
     if (owned) {
       owned.removeAttribute(FULL);
       owned[PLAYER] = false;
+      letGo(owned);
       uncoverSite();
     }
     owned = video;
@@ -119,6 +132,7 @@
       dress(owned.getRootNode());
       owned.setAttribute(FULL, "");
       owned[PLAYER] = true;
+      holdFull(owned);
     }
     document.dispatchEvent(new CustomEvent(CHANGED, { detail: owned }));
   };

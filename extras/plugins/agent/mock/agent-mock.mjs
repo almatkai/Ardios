@@ -11,6 +11,17 @@ if (argv.includes("--version")) {
   process.exit(0);
 }
 
+if (argv[0] === "auth") {
+  process.stdout.write(JSON.stringify(scenario.auth ?? { loggedIn: true }));
+  process.exit(0);
+}
+
+if (argv.includes("--no-session-persistence") && argv.includes("stream-json")) {
+  const { request_id } = JSON.parse(readFileSync(0, "utf8"));
+  process.stdout.write(`${JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response: { models: scenario.models ?? [] } } })}\n`);
+  process.exit(0);
+}
+
 const runs = existsSync(runsPath) ? JSON.parse(readFileSync(runsPath, "utf8")) : [];
 runs.push(argv);
 writeFileSync(runsPath, JSON.stringify(runs));
@@ -76,6 +87,14 @@ let count = 0;
 for (const step of steps) {
   if (step.hang) {
     await new Promise(() => {});
+  }
+  if (step.think) {
+    say({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } }, session_id: session });
+    continue;
+  }
+  if (Array.isArray(step.deltas)) {
+    for (const text of step.deltas) say({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }, session_id: session });
+    continue;
   }
   if (typeof step.say === "string") {
     last = step.say;

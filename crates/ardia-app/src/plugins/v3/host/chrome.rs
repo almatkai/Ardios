@@ -91,17 +91,22 @@ pub fn dock_mount(ctx: &Arc<PluginCtx>, options: &Map<String, Value>) -> Result<
         .and_then(Value::as_str)
         .and_then(DockEdge::parse)
         .ok_or("edge must be left, right, top or bottom")?;
-    let hidden = match options.get("hidden") {
-        None => false,
-        Some(Value::Bool(hidden)) => *hidden,
-        Some(_) => return Err("hidden must be true or false".into()),
+    let flag = |key: &str, default: bool| match options.get(key) {
+        None => Ok(default),
+        Some(Value::Bool(set)) => Ok(*set),
+        Some(_) => Err(format!("{key} must be true or false")),
     };
+    let hidden = flag("hidden", false)?;
+    let header = flag("header", true)?;
+    let edge_handle = flag("edgeHandle", false)?;
     Ok(DockMount {
         view: view_of(ctx, options)?,
         id: id.to_owned(),
         title: title.to_owned(),
         edge,
         hidden,
+        header,
+        edge_handle,
     })
 }
 
@@ -207,7 +212,7 @@ pub fn module(ctx: &Arc<PluginCtx>) -> HostModule {
             Signature::new()
                 .param(
                     "options",
-                    "{ id: string; title: string; edge: \"left\" | \"right\" | \"top\" | \"bottom\"; view: string; export?: string; props?: unknown; hidden?: boolean }",
+                    "{ id: string; title: string; edge: \"left\" | \"right\" | \"top\" | \"bottom\"; view: string; export?: string; props?: unknown; hidden?: boolean; header?: boolean; edgeHandle?: boolean }",
                 )
                 .returns("number"),
             move |args, responder| {

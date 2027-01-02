@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -206,11 +207,16 @@ internal fun TabsPane(browser: Browser) {
             if (next) NativeTelemetry.countPublic(Counted.TabsKeptInPlace, browser.incognito.value)
         }
     }
-    SettingsGroup(header = "Tab view") {
-        item { SettingsCheckRow("Stack", !grid) { showGrid(false) } }
-        item { SettingsCheckRow("Grid", grid) { showGrid(true) } }
-    }
-    SettingsGroup(header = "Tab order", footer = "Recently used keeps the tab you just left one swipe away. Stay in place keeps every tab where you opened it.") {
+    PictureGroup("Tab view", listOf(false, true), grid, { if (it) "Grid" else "Stack" }, onChoose = showGrid) { TabViewPicture(it) }
+    val side = SidebarSide.of(values)
+    val layout = SidebarLayout.of(values)
+    PictureGroup(
+        "Sidebar layout", SidebarLayout.entries, layout, { it.label },
+        footer = "Near your thumb puts the newest tab lower, then pinned tabs.",
+        onChoose = { browser.store.setFlag(SettingKey.SIDEBAR_AT_BOTTOM, it == SidebarLayout.Bottom) },
+    ) { SidebarPicture(side, it) }
+    PictureGroup("Sidebar side", SidebarSide.entries, side, { it.label }, onChoose = { browser.store.setFlag(SettingKey.SIDEBAR_ON_RIGHT, it == SidebarSide.Right) }) { SidebarPicture(it, layout) }
+    SettingsGroup(header = "Tab order when you swipe", footer = "Recently used keeps the tab you just left one swipe away. Stay in place keeps every tab where you opened it. The sidebar always keeps tabs in place.") {
         item { SettingsCheckRow("Recently used", !staysInPlace) { keepInPlace(false) } }
         item { SettingsCheckRow("Stay in place", staysInPlace) { keepInPlace(true) } }
     }
@@ -454,7 +460,7 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
     val swipe = settingText(browser, SettingKey.SWIPE_NAVIGATION, "screenEdges")
     val collapses = settingFlag(browser, SettingKey.COLLAPSE_BOTTOM_BAR, true)
     ContentBlockingGroups(browser.blocking) { open(SettingsPane.FilterLists) }
-    SettingsGroup(header = "Browsing") {
+    SettingsGroup(header = "Browsing", footer = "Sites with their own bottom menu open with the full bar. It collapses after this long. On other sites it collapses as you scroll.") {
         item {
             SettingsPickerRow(
                 "Swipe to Navigate",
@@ -470,8 +476,25 @@ internal fun SiteSettingsPane(browser: Browser, open: (SettingsPane) -> Unit) {
                 leading = { SettingsIconBadge(ArdiaSymbols.platterFilledBottomAndArrowDownIphone, SettingsBadgeTints.teal) },
             ) { browser.store.setFlag(SettingKey.COLLAPSE_BOTTOM_BAR, it) }
         }
+        custom { CollapseDelayRow(browser, enabled = collapses) }
     }
     SitePermissionsGroup(browser.sitePermissions)
+}
+
+@Composable
+private fun CollapseDelayRow(browser: Browser, enabled: Boolean) {
+    val values by browser.store.settingValues.collectAsState()
+    val saved = DockedFold.seconds(values)
+    var shown by remember(saved) { mutableFloatStateOf(saved) }
+    ThemeSliderRow(
+        "Collapse After",
+        shown,
+        DockedFold.label(shown),
+        enabled = enabled,
+        valueRange = 0f..DockedFold.MOST_SECONDS,
+        steps = DockedFold.STOPS,
+        onChange = { shown = DockedFold.snapped(it) },
+    ) { browser.store.setNumber(SettingKey.COLLAPSE_DELAY, shown.toDouble()) }
 }
 
 @Composable

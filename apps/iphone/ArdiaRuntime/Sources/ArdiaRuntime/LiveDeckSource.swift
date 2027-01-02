@@ -14,23 +14,27 @@ public final class LiveDeckSource: DeckSource {
   @ObservationIgnored private weak var model: AppModel?
   @ObservationIgnored private let tabsInUse: () -> Set<String>
   @ObservationIgnored private let wallClockMs: () -> Int64
+  @ObservationIgnored private let keeper: SpaceKeeper?
   @ObservationIgnored private var cached: Cache?
   @ObservationIgnored private var hosts: [String: String] = [:]
   @ObservationIgnored private(set) var fullReads = 0
   public private(set) var currentSpaceId: String? {
-    didSet { runtime.setNewTabSpace(currentSpaceId) }
+    didSet { publishSpace(currentSpaceId) }
   }
   public var syncOn = false
   public var devices: [String] = []
   public var spaceLooks: [String: SpaceLook] = [:]
 
   public init(
-    runtime: CoreRuntime, model: AppModel, tabsInUse: @escaping () -> Set<String>, wallClockMs: @escaping () -> Int64 = { Date().unixMilliseconds }
+    runtime: CoreRuntime, model: AppModel, tabsInUse: @escaping () -> Set<String>, wallClockMs: @escaping () -> Int64 = { Date().unixMilliseconds },
+    keeper: SpaceKeeper? = nil
   ) {
     self.runtime = runtime
     self.model = model
     self.tabsInUse = tabsInUse
     self.wallClockMs = wallClockMs
+    self.keeper = keeper
+    publishSpace(lineup.map { $0.holding(keeper?.book.current).id })
     model.followSpace = { [weak self] id, atLaunch in
       guard let self, !atLaunch || currentSpaceId == nil else { return }
       let previous = currentSpaceId
@@ -38,6 +42,33 @@ public final class LiveDeckSource: DeckSource {
       if currentSpaceId != previous { self.model?.refreshSpaceScope() }
     }
     followSpace(of: model.tabs.selectedId)
+  }
+
+  private var lineup: SpaceLineup? {
+    guard let keeper, !keeper.book.isPlain else { return nil }
+    return keeper.lineup
+  }
+
+  private func publishSpace(_ id: String?) {
+    runtime.setPhoneSpaces(Set(lineup?.members.map(\.id) ?? []))
+    runtime.setNewTabSpace(id)
+  }
+
+  var member: SpaceMember? {
+    keeper.map { $0.lineup.holding(currentSpaceId ?? $0.book.current) }
+  }
+
+  func enter(_ member: SpaceMember) {
+    keeper?.enter(member.id)
+    currentSpaceId = member.id
+    if let look = snapshot.currentSpace?.look { model?.syncedLook = look }
+    model?.refreshSpaceScope()
+  }
+
+  func tabs(in member: SpaceMember) -> [MobileTab] {
+    guard let client = runtime.client, let lineup = keeper?.lineup else { return [] }
+    let open = Dictionary(runtime.currentTabsSnapshot(client).open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    return snapshot.tabs.compactMap { open[$0.id] }.filter { !$0.isPrivate && lineup.holding($0.spaceId).id == member.id }
   }
 
   nonisolated static func look(for color: String?) -> SpaceLook {
@@ -74,6 +105,7 @@ public final class LiveDeckSource: DeckSource {
     var syncOn: Bool
     var devices: [String]
     var spaceLooks: [String: SpaceLook]
+    var lineup: SpaceLineup?
 
     func atRevision(_ revision: UInt64) -> Self {
       var key = self
@@ -109,7 +141,8 @@ public final class LiveDeckSource: DeckSource {
       currentSpaceId: currentSpaceId,
       syncOn: syncOn,
       devices: devices,
-      spaceLooks: spaceLooks
+      spaceLooks: spaceLooks,
+      lineup: lineup
     )
     if let cached, cached.key.atRevision(key.revision) == key {
       let revision = cached.key.revision
@@ -168,12 +201,8 @@ public final class LiveDeckSource: DeckSource {
   private func makeSnapshot(_ client: CoreClient, key: SnapshotKey) -> Cache {
     fullReads += 1
     let deck = client.tabs.deckSnapshot()
-    let mobileSpaces = client.tabs.spaces()
-    let spaces = mobileSpaces.map { Self.space($0, lookOverride: spaceLooks[$0.id]) }
-    let fallback = mobileSpaces.first(where: \.isCurrent)?.id ?? mobileSpaces.first(where: \.isDefault)?.id ?? spaces.first?.id
-    let current = spaces.contains(where: { $0.id == currentSpaceId }) ? currentSpaceId : fallback
-    let defaultId = mobileSpaces.first(where: \.isDefault)?.id ?? spaces.first?.id
-    let known = Set(spaces.map(\.id))
+    let (spaces, members, current, defaultId) = arrangement(client, lineup: key.lineup)
+    let known = Set(members)
     let order = deck.order
     rebuildHosts(order)
     let ordered = order.map { tab in
@@ -186,6 +215,7 @@ public final class LiveDeckSource: DeckSource {
       stack: deck.stack,
       selectedId: deck.selectedId,
       spaces: spaces,
+      members: members,
       currentSpaceId: current,
       defaultSpaceId: defaultId,
       canReopen: deck.canReopen,
@@ -195,6 +225,26 @@ public final class LiveDeckSource: DeckSource {
       groups: client.core.tabGroups().list().map(Self.group)
     )
     return (key.atRevision(deck.revision), order, snapshot)
+  }
+
+  private func arrangement(
+    _ client: CoreClient, lineup: SpaceLineup?
+  ) -> (spaces: [DeckSpace], members: [String], current: String?, defaultId: String?) {
+    if let lineup {
+      let here = lineup.holding(currentSpaceId ?? keeper?.book.current)
+      let spaces = lineup.line(showing: here).map { Self.space($0, lookOverride: spaceLooks[$0.id]) }
+      return (spaces, lineup.members.map(\.id), here.id, lineup.defaultID)
+    }
+    let mobileSpaces = client.tabs.spaces()
+    let spaces = mobileSpaces.map { Self.space($0, lookOverride: spaceLooks[$0.id]) }
+    let fallback = mobileSpaces.first(where: \.isCurrent)?.id ?? mobileSpaces.first(where: \.isDefault)?.id ?? spaces.first?.id
+    let current = spaces.contains(where: { $0.id == currentSpaceId }) ? currentSpaceId : fallback
+    return (spaces, spaces.map(\.id), current, mobileSpaces.first(where: \.isDefault)?.id ?? spaces.first?.id)
+  }
+
+  nonisolated static func space(_ member: SpaceMember, lookOverride: SpaceLook?) -> DeckSpace {
+    let icon = parsedIcon(member.icon)
+    return DeckSpace(id: member.id, name: member.name, symbol: icon.symbol, emoji: icon.emoji, look: lookOverride ?? look(for: member.color))
   }
 
   nonisolated static func group(_ group: TabGroup) -> TabGroupEntry {
@@ -247,6 +297,7 @@ public final class LiveDeckSource: DeckSource {
     case .selectSpace(let id):
       guard id != currentSpaceId, snapshot.spaces.contains(where: { $0.id == id }) else { return false }
       model.personActed()
+      if lineup != nil { keeper?.enter(id) }
       currentSpaceId = id
       if let look = snapshot.currentSpace?.look { model.syncedLook = look }
       return true
@@ -306,6 +357,7 @@ public final class LiveDeckSource: DeckSource {
     let deck = snapshot
     let space = deck.spaces.isEmpty ? tab.spaceId : deck.tabs.first { $0.id == id }?.spaceId
     guard space != currentSpaceId else { return }
+    if lineup != nil, let space { keeper?.enter(space) }
     currentSpaceId = space
     if let look = snapshot.currentSpace?.look { model?.syncedLook = look }
   }

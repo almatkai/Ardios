@@ -10,6 +10,7 @@ struct DeckBottomBar: View {
   let raisedHandedOff: Bool
   let onIncognito: () -> Void
   let onNewTab: (Bool) -> Void
+  let onSidebar: () -> Void
 
   @Environment(AppModel.self) private var app
   @Environment(\.searchMorphNamespace) private var morph
@@ -43,6 +44,19 @@ struct DeckBottomBar: View {
         }
         DeckSearchField(deck: deck)
           .besideBarStrip(strip)
+        if strip == nil {
+          Button(action: onSidebar) {
+            DeckGlassCircle(size: BarInsets.control, incognito: incognito, tint: nil) {
+              Image(systemName: app.sidebar.onRight ? "sidebar.right" : "sidebar.left")
+                .fixedFont(.init(size: 18, weight: .medium))
+                .dynamicTypeSize(.large)
+                .foregroundStyle(.primary)
+                .frame(width: BarInsets.control, height: BarInsets.control)
+            }
+          }
+          .buttonStyle(.ardiaGlyphOnGlass)
+          .accessibilityLabel("Sidebar")
+        }
         DeckPlusButton(deck: deck, onNewTab: onNewTab)
       }
     }

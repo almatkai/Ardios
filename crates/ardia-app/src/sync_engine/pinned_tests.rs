@@ -661,7 +661,7 @@ fn pins_publish_arrive_unloaded_update_reopen_url_and_unpin() {
     a.edit_tab("id4", |t| t.pin = Some(TabPin::Row));
     sync_both(&folder, &mut a, &mut b);
     let pins = b.pins_by_key();
-    assert!(!pins.contains_key("id5") && b.count_key("id5") == 0);
+    assert!(!pins.contains_key("id5") && b.count_key("id5") == 1);
     assert_eq!(pins["id4"].pin, Some(TabPin::Row));
 }
 

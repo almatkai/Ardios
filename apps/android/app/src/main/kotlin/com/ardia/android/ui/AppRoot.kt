@@ -1,5 +1,8 @@
 package com.ardia.android.ui
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import com.ardia.android.browse.undoClose
 import com.ardia.android.glass.LocalGlassTone
 import com.ardia.android.glass.GlassNotices
 import com.ardia.android.glass.GlassTheme
@@ -8,6 +11,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.view.ViewTreeObserver
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -49,6 +53,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.round
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -65,15 +73,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.ardia.android.ArdiaRustApp
 import com.ardia.android.Launch
 import com.ardia.android.browse.Browser
 import com.ardia.android.browse.selected
 import com.ardia.android.browse.Surface
 import com.ardia.android.browse.parseTone
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import com.ardia.android.theme.GlassInk
+import androidx.compose.ui.graphics.graphicsLayer
 import com.ardia.android.glass.GlassBackdrop
 import com.ardia.android.glass.LocalGlassBackdrop
 import com.ardia.android.reading.ReadingOverlays
@@ -125,6 +137,16 @@ fun AppRoot(app: ArdiaRustApp, chooseFiles: (PageRequest) -> Unit, onDrawn: () -
 
 private const val MAX_SPLASH_MILLIS = 3_000L
 private const val RESTORE_PREVIEW_MILLIS = 3_000L
+private const val PAGE_RESTS_MILLIS = 15_000L
+
+private fun Modifier.asleep(hidden: () -> Boolean): Modifier = this
+    .graphicsLayer { alpha = if (hidden()) 0f else 1f }
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 
 @Composable
 private fun Opening() {
@@ -175,6 +197,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
     val haptics = LocalHapticFeedback.current
     val deckLift = remember(browser) { DeckLift(scope, deckTransition, browser::pictureShownTab) { browser.showDeck(pictured = true) } }
     val deckBackdrop = remember { GlassBackdrop() }
+    var keepsPage by remember(browser) { mutableStateOf(false) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val statusBarPx = WindowInsets.statusBars.getTop(density).toFloat()
@@ -233,6 +256,10 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         else -> incognito
     }
     val glassBar = rememberGlassBarState()
+    val sideDock = rememberSideDock(browser, allowed = fullscreen == null)
+    SideEffect { glassBar.dock = sideDock }
+    val sideOnRight = SidebarSide.of(values) == SidebarSide.Right
+    val sideShown by remember(sideDock) { derivedStateOf { sideDock.shown() > 0f } }
     val backdrop = remember { GlassBackdrop() }
     NoteSyncedSpaces(browser)
     val snackbar = remember { SnackbarHostState() }
@@ -263,6 +290,13 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         onDrawn()
     }
     LaunchedEffect(browser) { browser.notices.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(browser) {
+        browser.undoable.collectLatest { closed ->
+            snackbar.currentSnackbarData?.dismiss()
+            val answer = snackbar.showSnackbar(DeckMenuWords.closed(1), DeckMenuWords.undo, duration = SnackbarDuration.Short)
+            if (answer == SnackbarResult.ActionPerformed) browser.undoClose(closed)
+        }
+    }
     LaunchedEffect(browser) { browser.downloads.finished.collect { snackbar.showSnackbar("Downloaded $it") } }
     ArdiaRustTheme(choice, synced, incognito = privateContext, pageTone = pageTone.takeIf { surface == Surface.Browsing }) {
         val scheme = MaterialTheme.colorScheme
@@ -273,6 +307,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         val pageCovers = browsing && (pageMenu || fullscreen != null || request != null || peek != null)
         val overlayVisible = covered || search != null || linkMenu != null || readingCovers || pageCovers
         val miniPlayer = rememberMiniPlayer(browser, overlayVisible)
+        val openingTone = deckTransition.active?.tab?.takeIf { deckTransition.isOpeningTab && it.id != selected?.id }?.let { parseTone(it.themeColor) }
         val pageUnderStatus by remember(deckTransition, surface) {
             derivedStateOf {
                 val activeDeck = deckTransition.active
@@ -287,25 +322,28 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
         }
         val under = when {
             covered -> null
-            pageUnderStatus -> pageTone?.let { Color(it) } ?: scheme.surface
+            glassBar.panel == GlassPanel.Tabs || sideShown -> GlassInk.fill(GlassInk.plain, dark, panel = true)
+            pageUnderStatus -> (openingTone ?: pageTone)?.let { Color(it) } ?: scheme.surface
             else -> scheme.surface
         }
         val lightIcons = under?.let { it.luminance() < 0.5f } ?: dark
         val docked = browsing && rootPageChrome.second
         val trayColor = (rootPageChrome.third ?: pageTone)?.let { Color(it) }
-        val showTray = docked && !covered && !pageCovers && !readingCovers && search == null && linkMenu == null
+        val showTray = docked && !covered && !pageCovers && !readingCovers && search == null && linkMenu == null && glassBar.panel != GlassPanel.Tabs
         val reduceMotion = LocalReduceMotion.current
         val readerVisible = browsing && reader != null && reader?.pageId == page?.id
         if (!readerVisible) {
             RootSystemBarInk(under, scheme.surface, lightIcons, trayColor, showTray, reduceMotion)
         }
-        LaunchedEffect(surface, covered, barCollapsed, search != null) { glassBar.close() }
-        CompositionLocalProvider(LocalGlassBar provides glassBar, LocalGlassBackdrop provides backdrop, LocalGlassTone provides glassBar::toneNow) { Box(
+        LaunchedEffect(surface, covered, barCollapsed, search != null) { if (!glassBar.staysOver(surface, covered || search != null)) glassBar.close() }
+        CompositionLocalProvider(LocalGlassBar provides glassBar, LocalGlassBackdrop provides backdrop, LocalGlassTone provides glassBar::toneNow) { Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
+            DockPane(browser, glassBar, sideDock, sideOnRight)
+            Box(
             Modifier
+                .besideDock(sideDock, sideOnRight, statusBarPx)
                 .fillMaxSize()
                 .background(scheme.surface)
-                .onSizeChanged { rootSize = it }
-                .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+                .onSizeChanged { rootSize = it },
         ) {
             val stage: () -> DeckStage? = {
                 val leavingTab = selected
@@ -342,8 +380,12 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
             } else if (surface == Surface.Browsing && deckTransition.active != null && !deckTransition.lifting && !deckTransition.isHandling(selected?.id)) {
                 deckTransition.cancel()
             }
-            if (surface != Surface.Browsing && deckTransition.lifting) deckTransition.reachDeck()
-            SideEffect { previousSurface = surface }
+            if (surface != Surface.Browsing && deckTransition.lifting && !deckTransition.returning) deckTransition.reachDeck()
+            SideEffect {
+                previousSurface = surface
+                if (surface == Surface.Browsing) deckTransition.reachPage()
+                backdrop.over = deckBackdrop.takeIf { surface == Surface.Deck }
+            }
             val activeTransition = deckTransition.active
             LaunchedEffect(activeTransition?.serial) {
                 val current = activeTransition?.takeIf { it.phase != DeckTransitionPhase.Pulling } ?: return@LaunchedEffect
@@ -354,7 +396,13 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                         deckTransition.finish(current.serial)
                     }
                     DeckTransitionPhase.OpeningTab -> {
-                        deckTransition.progress.animateTo(0f, DeckTransitionController.MotionSpring)
+                        deckTransition.progress.animateTo(0f, BrowserMotion.settle.spec())
+                        withFrameNanos {}
+                        if (browser.tab(current.tab.id) == null) {
+                            deckTransition.finish(current.serial)
+                            return@LaunchedEffect
+                        }
+                        if (browser.surface.value != Surface.Browsing || browser.snapshot.value.selectedId != current.tab.id) browser.showTab(current.tab.id)
                         deckTransition.markExpanded(current.serial)
                         awaitWebViewDrawn(browser.shownPage, current.tab.id)
                         deckTransition.overlayAlpha.animateTo(0f, DeckTransitionController.SettleFade)
@@ -363,24 +411,43 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                     DeckTransitionPhase.Pulling, DeckTransitionPhase.SettlingTab -> Unit
                 }
             }
-            val openTabFromDeck: (Tab, DeckRect, Float, Float) -> Unit = { tab, cardFrame, cardCornerDp, cardElevationDp ->
-                if (!reduceMotion && rootSize.width > 0 && rootSize.height > 0) {
-                    val pageFrame = DeckRect(0f, 0f, rootSize.width.toFloat(), rootSize.height.toFloat())
-                    deckTransition.startOpenTab(tab, pageFrame, cardFrame, cardCornerDp, cardElevationDp, statusBarPx)
+            val rootView = LocalView.current
+            LaunchedEffect(surface) {
+                when (surface) {
+                    Surface.Browsing -> keepsPage = true
+                    Surface.Deck -> {
+                        browser.shownPage.value?.view?.value?.clearFocus()
+                        (rootView.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, rootView).hide(WindowInsetsCompat.Type.ime()) }
+                        delay(PAGE_RESTS_MILLIS)
+                        keepsPage = false
+                    }
+                    Surface.Start -> keepsPage = false
                 }
-                browser.showTab(tab.id)
             }
-            Box(Modifier.fillMaxSize().then(if (browsing && peek != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                if (surface == Surface.Browsing) {
-                    Box(Modifier.fillMaxSize().zIndex(if (deckTransition.lifting) 1f else 0f)) {
-                        CompositionLocalProvider(LocalDeckLift provides deckLift) { BrowsingSurface(browser, page, miniPlayer, deckTransition, trayColor, cover) }
+            val resting = keepsPage && surface == Surface.Deck && page != null && page.id == snapshot.selectedId
+            val openTabFromDeck: (Tab, DeckRect, Float, Float) -> Unit = { tab, cardFrame, cardCornerDp, cardElevationDp ->
+                val pageFrame = DeckRect(0f, 0f, rootSize.width.toFloat(), rootSize.height.toFloat())
+                when {
+                    reduceMotion || pageFrame.width <= 0f || pageFrame.height <= 0f -> browser.showTab(tab.id)
+                    resting && page?.id == tab.id && page.view.value != null -> {
+                        val pose = DeckTransitionPose(pageFrame, cardFrame, cardCornerDp = cardCornerDp, statusPx = statusBarPx)
+                        deckLift.back(DeckStage(tab, pose, cardElevationDp)) { browser.showTab(tab.id) }
+                    }
+                    else -> deckTransition.startOpenTab(tab, pageFrame, cardFrame, cardCornerDp, cardElevationDp, statusBarPx)
+                }
+            }
+            SideDrawer(browser, glassBar)
+            Box(Modifier.fillMaxSize().besideDrawer(glassBar, scheme.surface).then(if (browsing && peek != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                if (surface == Surface.Browsing || resting) {
+                    Box(Modifier.fillMaxSize().zIndex(if (deckTransition.lifting) 1f else 0f).then(if (surface == Surface.Deck) Modifier.asleep { !deckTransition.lifting } else Modifier)) {
+                        CompositionLocalProvider(LocalDeckLift provides deckLift) { BrowsingSurface(browser, page, miniPlayer, deckTransition, trayColor, cover, resting = surface != Surface.Browsing) }
                     }
                 }
                 if (surface == Surface.Deck || deckTransition.keepDeckVisible) {
-                    CompositionLocalProvider(LocalGlassBackdrop provides if (deckTransition.lifting) deckBackdrop else backdrop) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides deckBackdrop) {
                         TabDeck(
                             browser = browser,
-                            exiting = surface == Surface.Browsing,
+                            exiting = surface == Surface.Browsing || deckTransition.isOpeningTab,
                             overlayVisible = overlayVisible,
                             playerRoom = miniPlayerRoom(miniPlayer, Surface.Deck, false),
                             transition = deckTransition,
@@ -388,6 +455,7 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                         )
                     }
                 }
+                BackHandler(enabled = surface == Surface.Deck && deckTransition.isOpeningTab) {}
                 AnimatedVisibility(
                     visible = surface == Surface.Start,
                     enter = fadeIn(tween(150, easing = EmphasizedDecelerate)),
@@ -395,8 +463,11 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
                 ) {
                     StartScreen(browser, searchProgress.asState())
                 }
+                SideVeil(glassBar)
             }
-            MiniPlayerHost(browser, miniPlayer, surface)
+            SideShelf(browser, glassBar)
+            DrawerGrip(browser, glassBar)
+            Box(Modifier.fillMaxSize().graphicsLayer { translationX = glassBar.sideShare() * size.width }) { MiniPlayerHost(browser, miniPlayer, surface) }
             GlassPanels(browser, glassBar, backdrop)
             GlassTheme { PeekLayer(browser, browsing) }
             search?.let { GlassTheme { SearchSheet(browser, it, searchProgress, startVoiceSearch) } }
@@ -410,11 +481,20 @@ private fun BrowserRoot(browser: Browser, chooseFiles: (PageRequest) -> Unit, on
             DownloadConfirmHost(browser)
             ReadingOverlays(browser.reading, page, browsing = surface == Surface.Browsing)
             if (!screenOpen) {
-                GlassNotices(
-                    snackbar,
-                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Bar.height + Bar.inset * 2 + miniPlayerRoom(miniPlayer, surface, barCollapsed)),
-                )
+                val card = glassBar.stage?.card?.takeIf { glassBar.panel == GlassPanel.Tabs }
+                if (card != null) {
+                    Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { card.topLeft.round() }.size(with(LocalDensity.current) { card.size.toDpSize() }), contentAlignment = Alignment.BottomCenter) {
+                        GlassNotices(snackbar, Modifier.padding(bottom = SideDrawerSize.edge), inset = SideDrawerSize.edge)
+                    }
+                } else {
+                    GlassNotices(
+                        snackbar,
+                        Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Bar.height + Bar.inset * 2 + miniPlayerRoom(miniPlayer, surface, barCollapsed)),
+                    )
+                }
             }
+        }
+            DockGrip(glassBar, sideDock, sideOnRight)
         } }
     }
     ArdiaRustTheme(choice, synced) { CompositionLocalProvider(LocalGlassTone provides glassBar::toneNow) {

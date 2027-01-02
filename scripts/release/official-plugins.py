@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import hashlib
+import http.client
 import json
 import os
 import re

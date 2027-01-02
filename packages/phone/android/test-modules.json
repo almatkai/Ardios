@@ -10,6 +10,7 @@
     "com/ardia/phone/OnDeviceWriterAvailabilityTest.kt",
     "com/ardia/phone/PagePinchWatcherTest.kt",
     "com/ardia/research/*.kt",
+    "com/ardia/settings/SyncCodeReadingTest.kt",
     "com/ardia/sync/DriveTestSupport.kt",
     "com/ardia/sync/GoogleDriveClientTest.kt",
     "com/ardia/sync/SyncJoinTest.kt",

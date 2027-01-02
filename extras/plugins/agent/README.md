@@ -15,13 +15,55 @@ turn the plugin on.
 
 ## Opening it
 
-The Agent starts hidden. Open it with the toolbar button, **⌘⌥A**, or **Agent: Show or Hide** in the
-command bar. Hiding it hides only its panel; a chat in flight keeps going, and **Agent: Stop** ends
-it.
+The Agent starts hidden. Open it with the **Ask AI** toolbar button, its shortcut, or by typing `ai` in the
+command bar and picking **Ask AI: Show or Hide the Agent**. Or move the pointer to the right edge of the
+window and click the thin line that shows there. Hiding it hides only its panel; a chat in flight keeps
+going, and **Agent: Stop** ends it.
 
-The ⋯ menu holds **Conversations** (every chat, newest first, up to 50; open one to carry on where
-you left off, or remove it), **Providers**, and **Made things** (everything it installed, applied or
-saved, with Remove). **New** starts a fresh chat.
+The clock at the top lists every chat (newest first, up to 50; open one to carry on where you left
+off, or remove it) and **+** starts a fresh one. The ⋯ menu holds **Providers** and **Made Things**
+(everything it installed, applied or saved, with a way to remove it).
+
+## Choosing a provider and a model
+
+The button at the bottom left of the message box shows who answers next, like **Claude Code**, **Sonnet 5.6** and **High**.
+Click it to switch to another provider or model; the choice is kept for later. Claude Code is
+asked which models the account has (its stream-json `initialize` request, which sends no message and
+spends no tokens), and Codex and OpenCode are asked for theirs (`codex debug models`, `opencode models`).
+An API key's list comes from the provider. Any other name can be typed. A custom command picks its
+model in the command itself. Claude Code's earlier versions sit behind **Show older models**.
+
+The Agent has no model names of its own. It asks again each time the list is opened (at most once a minute)
+and once an hour for the command-line tool in use, so new models show up as soon as the provider offers them. The last list
+is kept, and stays on offer if the provider can't be reached. The Gemini CLI can't list its models, so type a
+name there. With an API key you pick the model yourself; until then sending opens the list.
+
+**Effort** sets how long the model thinks. It lists the levels the chosen Claude Code or Codex model takes;
+the default Codex model shows the levels all its models share. **Default** leaves it to the tool. Changing to
+a model without that level goes back to **Default**.
+
+## Several Claude accounts
+
+Claude Code keeps each account's sign-in in its own config folder. Under **Providers**, add **Claude Code**
+once for each account and give it a **Config folder**, like `~/.claude-work`; empty is the usual
+`~/.claude`. Folders on this computer that already hold a Claude account are offered as buttons. The Agent
+starts that provider's Claude Code with `CLAUDE_CONFIG_DIR` set to the folder's full path (Claude Code
+ties the sign-in to the exact path, so `~` is written out and a slash at the end is dropped). To sign in to a
+new account, run `CLAUDE_CONFIG_DIR=<folder> claude` once in Terminal. **Check** shows who is signed in,
+from `claude auth status`.
+
+When an account reaches its limit, the panel says so. Pick another account in the message box and press
+**Try Again**. A Claude session belongs to one account, so the other one starts a fresh session and gets
+the chat's text (up to 16,000 characters) with your message.
+
+## Watching it work
+
+While a turn runs, a line under it says what is happening (Thinking, Writing, Making the files,
+Reading x.com, Waiting for your OK) and for how long, each step shows up as it starts, and the answer
+appears word by word. Codex and some custom commands print their answer only at the end. The chat
+scrolls along until you scroll up. When the turn is done its steps fold into one line: click it to see
+them, and click a step for its details. Below the answer is who wrote it and how long it took. If a
+turn fails, **Try Again** asks the same thing once more.
 
 ## Acting in the browser
 
@@ -29,11 +71,12 @@ Only **Claude Code** can act. Each message runs one Claude Code process in strea
 Agent's own instructions and one tool, `browser_act`, served by `ardia mcp` for this copy of Ardios:
 
 ```
-claude -p --verbose --input-format stream-json --output-format stream-json --tools "" \
+claude -p --verbose --input-format stream-json --output-format stream-json \
+  --include-partial-messages --tools "" \
   --mcp-config '{"mcpServers":{"ardia":{"command":"ardia","args":["mcp","--data-dir","<data dir>"]}}}' \
   --strict-mcp-config --disallowed-tools mcp__ardia__browser_repl \
   --permission-prompt-tool stdio --permission-mode manual --setting-sources= \
-  --disable-slash-commands --system-prompt <rules> [--model M] (--session-id <id> | --resume <id>)
+  --disable-slash-commands --system-prompt <rules> [--model M] [--effort E] (--session-id <id> | --resume <id>)
 ```
 
 It uses your own Claude Code sign-in and doesn't load your Claude Code settings, hooks or other MCP
@@ -57,8 +100,8 @@ the page elements earlier results showed, never at what the model or the page sa
   Delete, Подтвердить and the like), a click on an
   element it can't name, Enter outside a search field, `find`, uploads, downloads, accepting a
   dialog, closing a tab, opening a window, and anything touching cookies, storage, the clipboard or
-  sign-in. The card shows the site, the element, the text it would send and why it asks. **No**
-  tells the model not to try another way.
+  sign-in. The card shows the site, the element, the text it would send and why it asks. **Don't
+  Allow** tells the model not to try another way.
 - **Never:** running JavaScript in the page, init scripts, saving files to disk, the REPL, and any
   command the gate doesn't know.
 
@@ -67,7 +110,8 @@ Private windows stay out of reach: the Agent can't see a private tab or act in i
 ### Other providers
 
 Codex, Gemini CLI, OpenCode, a custom command and the API keys answer and make things, but can't act
-in the browser or remember the chat yet. They see the active tab's address and title, not its text.
+in the browser or remember the chat yet. They see the active tab's address and title, not its text. A made thing's
+files are sent with every request from its card.
 
 ## Providers
 
@@ -75,15 +119,15 @@ Add as many as you like, rename them, and pick one for each request.
 
 | Provider | How it connects |
 | --- | --- |
-| Claude Code | The stream-json agent above; for making things alone, `claude -p --output-format text --no-session-persistence --strict-mcp-config --disable-slash-commands [--model M] --append-system-prompt <rules> --tools ""`, request on stdin |
-| OpenAI Codex (ChatGPT) | `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -o <file> [-m M] -`, request on stdin, answer read from the file |
+| Claude Code | The stream-json agent above; for making things alone, `claude -p --output-format text --no-session-persistence --strict-mcp-config --disable-slash-commands [--model M] [--effort E] --append-system-prompt <rules> --tools ""`, request on stdin |
+| OpenAI Codex (ChatGPT) | `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -o <file> [-m M] [-c model_reasoning_effort=E] -`, request on stdin, answer read from the file |
 | Gemini CLI | `gemini [-m M] -p <request>` |
 | OpenCode | `opencode run --format json [-m M] <request>` |
 | Custom command | Your program and arguments, with the request added as the last argument; the answer is its output |
-| Anthropic API | `POST https://api.anthropic.com/v1/messages` with `x-api-key` and `anthropic-version: 2023-06-01`; default model `claude-sonnet-5-5` |
-| OpenAI API | `POST https://api.openai.com/v1/chat/completions`; default model `gpt-5` |
-| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions`; default model `openrouter/auto` |
-| Google Gemini API | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` with `x-goog-api-key`; default model `gemini-pro-latest` |
+| Anthropic API | `POST https://api.anthropic.com/v1/messages` with `x-api-key` and `anthropic-version: 2023-06-01` |
+| OpenAI API | `POST https://api.openai.com/v1/chat/completions` |
+| OpenRouter | `POST https://openrouter.ai/api/v1/chat/completions` |
+| Google Gemini API | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` with `x-goog-api-key` |
 | Custom OpenAI-compatible server | `POST <base URL>/chat/completions` (Ollama, LM Studio and others); the key is optional |
 
 API answers stream, so **Stop** ends a request at once. Every model name can be changed.
@@ -123,6 +167,11 @@ Agent treats the answer as untrusted. It reads the first fenced bundle (or the f
   for is listed before you press **Save**.
 - A Boost is `boost.css` and `boost.js` only, each under 256 KB.
 
+**Ask for a change…** on a made thing's card is part of the chat: your message, the answer and any problem
+show up there like any other turn. The Agent sends the current files along, so any provider can change
+something another one made. If the answer has new files, the card moves under it with the new version, and
+installing it updates the same extension, Boost or plugin. A question gets a plain answer and the card stays.
+
 Agent never runs the code it gets. Extensions load unpacked through Ardia's engine
 (`ac_extensions_install` with the folder's absolute path), plugins stay off until you turn them on
 in Settings › Plugins, and a Boost's JavaScript stays off until you turn on **Run JavaScript**.
@@ -140,14 +189,16 @@ When the bundle is a Boost, it's for the site the Agent was on when it finished.
 | Claude Code's working folder | `work/` in the Agent's plugin storage |
 | API keys | The system keychain |
 
-Agent only writes and deletes inside those two folders, and only deletes files it wrote.
+Agent only writes and deletes inside those two folders, and only deletes files it wrote. When you add or
+edit Claude Code it also lists the `.claude…` folders in your home folder and checks which hold a
+`.claude.json`; it never opens what's inside.
 
 ## Commands
 
 | Command | Shortcut | What it does |
 | --- | --- | --- |
-| Agent: Show or Hide | ⌘⌥A | Shows or hides the panel |
-| Agent: Stop | | Stops the chat turn or request in flight, and answers **No** to a waiting card |
+| Ask AI: Show or Hide the Agent | ⌘⌥A | Shows or hides the panel |
+| Agent: Stop | | Stops the chat turn or request in flight, and answers **Don't Allow** to a waiting card |
 
 ## Trying it without spending anything
 
