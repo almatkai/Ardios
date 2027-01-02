@@ -83,11 +83,10 @@ impl KeyStore for SignedKeyStore {
     }
 
     fn save(&self, secret: &[u8], account: &str) -> bool {
-        let saved = self.keychain.save(secret, account);
-        if saved {
-            self.file.delete(account);
+        if matches!(self.file.lookup(account), Ok(None)) {
+            return self.keychain.save(secret, account);
         }
-        saved
+        self.file.save(secret, account) && holds(self, secret, account)
     }
 
     fn reachable(&self, account: &str) -> bool {

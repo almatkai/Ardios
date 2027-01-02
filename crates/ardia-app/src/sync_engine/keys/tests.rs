@@ -267,6 +267,24 @@ fn a_signed_build_keeps_the_file_until_the_keychain_holds_the_key() {
     assert!(dir.path().join("sync-key-DEVICE").is_file());
 }
 
+#[test]
+fn a_signed_build_saves_a_new_key_over_a_leftover_file_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = FileKeyStore::new(dir.path());
+    assert!(file.save(&[4u8; 32], "DEVICE"));
+    let locked = SignedKeyStore::new(Box::new(Refusing { read_fails: false }), dir.path());
+    assert!(locked.save(&[5u8; 32], "DEVICE"));
+    assert_eq!(file.load("DEVICE").unwrap().as_slice(), &[5u8; 32]);
+    let keychain = AskingKeychain::holding(&[3u8; 32]);
+    let signed = SignedKeyStore::new(Box::new(keychain.clone()), dir.path());
+    assert!(signed.save(&[6u8; 32], "DEVICE"));
+    assert_eq!(keychain.stored.lock().as_deref(), Some(&[6u8; 32][..]));
+    assert!(file.load("DEVICE").is_none());
+    assert!(signed.save(&[7u8; 32], "DEVICE"));
+    assert_eq!(keychain.stored.lock().as_deref(), Some(&[7u8; 32][..]));
+    assert!(file.load("DEVICE").is_none());
+}
+
 fn earlier_app_key(dir: &Path, account: &str, secret: &[u8], test_instance: bool) -> PathBuf {
     let purpose = format!(
         "ardia-sync-key/v1{}/{account}",
