@@ -7,7 +7,7 @@
 	<key>ACFeedbackURL</key>
 	<string>https://github.com/ardia-browser/ardia/issues/new?body=%s</string>
 	<key>ACReleaseNotesURL</key>
-	<string>https://ardia.dev/release-notes</string>
+	<string>https://github.com/almatkai/ardia/releases</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>af</string>

@@ -106,13 +106,30 @@ pub fn release_notes_url(page: &str, version: &str) -> Option<String> {
     Some(parsed.into())
 }
 
+pub fn ardios_release_url(version: &str) -> Option<String> {
+    let releases = crate::menu_bridge::ARDIOS_RELEASES_URL;
+    if version.is_empty() {
+        return Some(releases.to_owned());
+    }
+    if !version
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
+    {
+        return None;
+    }
+    Some(format!("{releases}/tag/ardios-v{version}"))
+}
+
 pub fn configured_release_notes_url(
     configured_page: Option<&str>,
     version: &str,
 ) -> Option<String> {
+    if configured_page.map(str::trim) == Some(crate::menu_bridge::ARDIOS_RELEASES_URL) {
+        return ardios_release_url(version);
+    }
     configured_page
         .and_then(|page| release_notes_url(page, version))
-        .or_else(|| release_notes_url(crate::menu_bridge::RELEASE_NOTES_URL, version))
+        .or_else(|| ardios_release_url(version))
 }
 
 pub fn should_open_release_notes_after_update(
@@ -514,11 +531,11 @@ mod tests {
         );
         assert_eq!(
             configured_release_notes_url(None, "0.2.50-nightly.3").as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         assert_eq!(
             configured_release_notes_url(Some("   "), "0.2.50-nightly.3").as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         assert_eq!(
             configured_release_notes_url(
@@ -530,13 +547,32 @@ mod tests {
         );
         assert_eq!(
             configured_release_notes_url(Some("https://?x"), "0.2.50-nightly.3").as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         assert_eq!(
             configured_release_notes_url(Some("javascript:alert(1)"), "0.2.50-nightly.3")
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
+    }
+
+    #[test]
+    fn ardios_release_notes_open_this_version_on_the_releases_page() {
+        let ardios = Some(crate::menu_bridge::ARDIOS_RELEASES_URL);
+        assert_eq!(
+            configured_release_notes_url(ardios, "0.4.1-nightly.7").as_deref(),
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.4.1-nightly.7")
+        );
+        assert_eq!(
+            configured_release_notes_url(ardios, "0.4.1").as_deref(),
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.4.1")
+        );
+        assert_eq!(
+            configured_release_notes_url(ardios, "").as_deref(),
+            Some("https://github.com/almatkai/ardia/releases")
+        );
+        assert_eq!(configured_release_notes_url(ardios, "0.4.1/../x"), None);
+        assert_eq!(configured_release_notes_url(ardios, "0.4.1 "), None);
     }
 
     #[test]
@@ -690,12 +726,13 @@ mod tests {
             urls,
             vec![
                 "https://restored.example/".to_owned(),
-                "https://ardia.dev/release-notes#0.2.50-nightly.3".to_owned(),
+                "https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3"
+                    .to_owned(),
             ]
         );
         assert_eq!(
             state.active_tab(window.as_str()).map(|t| t.url.as_str()),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         let counts = ardia_telemetry::counts::take(ardia_telemetry::consent_now().as_ref());
         assert_eq!(
@@ -724,6 +761,41 @@ mod tests {
             .map(|tab| tab.url.clone())
             .collect();
         assert_eq!(relaunch_urls, vec!["https://restored.example/".to_owned()]);
+    }
+
+    #[test]
+    fn an_ardios_update_opens_the_new_version_release_notes_in_a_tab() {
+        let dir = tempfile::tempdir().expect("dir");
+        let data = ardia_state::DataDir::new(dir.path());
+        save_tracked_release_notes(&data, "0.4.1-nightly.6");
+        let app = coordinator_for_release_notes(
+            dir.path(),
+            "0.4.1-nightly.7",
+            true,
+            "https://restored.example/",
+            crate::CoordinatorConfig {
+                dev_build: false,
+                release_notes_page: Some(crate::menu_bridge::ARDIOS_RELEASES_URL.to_owned()),
+                ..crate::CoordinatorConfig::default()
+            },
+        );
+        let state = app.store().snapshot();
+        let window = app.focused_window().expect("window");
+        let notes = "https://github.com/almatkai/ardia/releases/tag/ardios-v0.4.1-nightly.7";
+        let urls: Vec<String> = state
+            .view_tabs(window.as_str(), None)
+            .into_iter()
+            .map(|tab| tab.url.clone())
+            .collect();
+        assert_eq!(
+            urls,
+            vec!["https://restored.example/".to_owned(), notes.to_owned()]
+        );
+        assert_eq!(
+            state.active_tab(window.as_str()).map(|t| t.url.as_str()),
+            Some(notes)
+        );
+        wait_for_marker(&data, "0.4.1-nightly.7");
     }
 
     #[test]
@@ -794,7 +866,8 @@ mod tests {
             shown(&app),
             vec![
                 "https://restored.example/".to_owned(),
-                "https://ardia.dev/release-notes#0.2.50-nightly.3".to_owned(),
+                "https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3"
+                    .to_owned(),
             ]
         );
         wait_for_marker(&data, "0.2.50-nightly.3");
@@ -864,7 +937,7 @@ mod tests {
                 .active_tab(fw.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
     }
 
@@ -897,7 +970,9 @@ mod tests {
                     .snapshot()
                     .active_tab(window.as_str())
                     .map(|t| t.url.clone()),
-                Some(format!("https://ardia.dev/release-notes#{next_version}"))
+                Some(format!(
+                    "https://github.com/almatkai/ardia/releases/tag/ardios-v{next_version}"
+                ))
             );
             wait_for_marker(&data, next_version);
             assert_eq!(
@@ -1038,7 +1113,7 @@ mod tests {
                 .active_tab(fw.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
 
         let closed_dir = tempfile::tempdir().expect("dir");
@@ -1092,7 +1167,7 @@ mod tests {
                 .active_tab(rw.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
     }
 
@@ -1204,7 +1279,7 @@ mod tests {
                 .active_tab(window.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
     }
 
@@ -1228,7 +1303,7 @@ mod tests {
                 .active_tab(window.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         wait_for_marker(&ardia_state::DataDir::new(dir.path()), "0.2.50-nightly.3");
         let second = coordinator_for_release_notes(
@@ -1281,7 +1356,7 @@ mod tests {
                     {
                         "name": "BlockReleaseNotes",
                         "on": "tab.opening",
-                        "match": ["*://ardia.dev/release-notes*"],
+                        "match": ["*://github.com/almatkai/ardia/releases/*"],
                         "cancel": true
                     }
                 ]
@@ -1331,10 +1406,10 @@ mod tests {
                     {
                         "name": "RewriteReleaseNotes",
                         "on": "tab.opening",
-                        "match": ["*://ardia.dev/release-notes*"],
+                        "match": ["*://github.com/almatkai/ardia/releases/*"],
                         "rewrite": [
                             {
-                                "match": "*://ardia.dev/release-notes*",
+                                "match": "*://github.com/almatkai/ardia/releases/*",
                                 "to": "https://mirror.ardia.dev/notes"
                             }
                         ]
@@ -1436,7 +1511,7 @@ mod tests {
                 .active_tab(rw.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         wait_for_marker(&data, "0.2.50-nightly.3");
 
@@ -1518,7 +1593,7 @@ mod tests {
                 .active_tab(window.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         wait_for_marker(&data, "0.2.50-nightly.3");
     }
@@ -1630,7 +1705,7 @@ mod tests {
         app.finish_open_release_notes_after_update(
             pinned_window,
             pinned_profile,
-            "https://ardia.dev/release-notes#0.2.50-nightly.3".into(),
+            "https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3".into(),
             plan.clone(),
         );
         settle_release_notes(&app, &wakes);
@@ -1651,7 +1726,7 @@ mod tests {
         app.finish_open_release_notes_after_update(
             other_window,
             other_profile,
-            "https://ardia.dev/release-notes#0.2.50-nightly.3".into(),
+            "https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3".into(),
             plan,
         );
         settle_release_notes(&app, &wakes);
@@ -1690,7 +1765,7 @@ mod tests {
                 .active_tab(window.as_str())
                 .map(|t| t.url.clone())
                 .as_deref(),
-            Some("https://ardia.dev/release-notes#0.2.50-nightly.3")
+            Some("https://github.com/almatkai/ardia/releases/tag/ardios-v0.2.50-nightly.3")
         );
         let counts = ardia_telemetry::counts::take(ardia_telemetry::consent_now().as_ref());
         assert_eq!(
