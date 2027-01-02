@@ -14,7 +14,7 @@ This is **Ardios**, the owner's fork of Ardia. Always talk about the product as 
 | Release notes | `https://github.com/almatkai/Ardios/releases/tag/ardios-v<version>`, opened in a tab after each update | `ardia.dev/release-notes` |
 | Version | `ardios.env` | `version.env` |
 
-- The name Ardia is still in code identifiers: crates `ardia-*`, the `ardia` CLI, `ARDIA_*` variables and the ArdiaCore framework. They are being renamed in stages. Until a stage lands, use the names that are in the code.
+- Crates in `crates/` are `ardios-*` here and `ardia-*` upstream: merge upstream with `scripts/ardios-rename.py --merge <ref>` (`.agents/guides/ardios-rename.md`). `packages/core-rs`, the `ardia` CLI, `ARDIA_*` and ArdiaCore keep their names.
 - These names stay as they are, on purpose and for good: the bundle id `dev.ardia.browser`, the profile data folders and the Keychain item "Ardia Safe Storage". Changing them would break updates for installed copies, lose saved passwords and cookies, and reset macOS permissions.
 - Mac releases are signed with the owner's identity (`ARDIOS_MAC_IDENTITY` in `ardios.env`), never ad hoc, so keychain access survives updates. A signed Ardios still runs Chromium on the mock keychain on purpose: every saved cookie and password is sealed with its key (#113).
 - Guides and skills that name upstream things (ardia.dev, `scripts/release.sh`, the `release` and `stats` skills, upstream issues) describe upstream Ardia. In Ardios, follow this section and `ardios-release-train` instead.
@@ -73,7 +73,7 @@ These rules are for changes after 0.2.53-nightly.5. What that nightly already do
 - **UI**: match Dia's UI and UX (`spec/dia-parity.md`, `spec/dia-spec.md`) with Arc's sidebar layout, checked against captures in the same crop and state across layouts and modes. Frequent interactions are instant, with no bounce or overshoot; only rare large transitions use soft springs and glass.
 - **Video**: a change the user can notice (looks, motion, focus, keyboard, mouse, gestures, menus, windows, tabs, navigation) has a real before/after video on the PR before any human is asked to review or land it. Screenshots or test output alone are enough only for internal changes. Push first and film while CI runs; never land without it (`.agents/guides/git-and-prs.md`).
 - **UI sign-off**: new or moved visible desktop chrome or Settings controls need the `ui-approved` label, whatever other labels the PR has and whoever opened it (`node .github/land/ui-surface.cjs --diff origin/main...HEAD`). A human contributor or maintainer who has seen the before/after proof adds it or explicitly asks their agent in chat to; an agent never adds it on its own. **Exception:** a change under rule 3, 4 or 5 of [The Owner's Golden Rules](#the-owners-golden-rules) needs the owner's own approval. Another contributor's approval, or an agent reporting that the owner agreed, is not enough.
-- **Untrusted input and telemetry**: add a boundary row in `apps/browser/src/boundaries.json` for untrusted input. Telemetry (`crates/ardia-telemetry`) is consent-gated counts, timings and error events, with no URLs, titles or free text.
+- **Untrusted input and telemetry**: add a boundary row in `apps/browser/src/boundaries.json` for untrusted input. Telemetry (`crates/ardios-telemetry`) is consent-gated counts, timings and error events, with no URLs, titles or free text.
 
 ## Pull Requests
 
