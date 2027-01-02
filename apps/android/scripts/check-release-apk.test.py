@@ -63,7 +63,7 @@ PASSKEY_ORIGIN = "android.permission.CREDENTIAL_MANAGER_SET_ORIGIN"
 REQUIRED_PERMISSIONS = (NOTIFICATIONS, PASSKEY_ORIGIN)
 
 
-def dump(package="com.ardia.browser.android", name="1.1.0", code=101000999, min_sdk=29, label="Ardia", debuggable=None, test_only=None, shell=None, permissions=REQUIRED_PERMISSIONS, components=None):
+def dump(package="com.ardia.browser.android", name="1.1.0", code=101000999, min_sdk=29, label="Ardios", debuggable=None, test_only=None, shell=None, permissions=REQUIRED_PERMISSIONS, components=None):
     lines = [
         f"N: android={NS} (line=1)",
         "  E: manifest (line=1)",
@@ -329,7 +329,7 @@ class PlayBundleRules(unittest.TestCase):
             encode_node("uses-sdk", (encode_attr("minSdkVersion", int_val=29),)),
             encode_node("uses-permission", (encode_attr("name", NOTIFICATIONS),)),
             encode_node("uses-permission", (encode_attr("name", PASSKEY_ORIGIN),)),
-            encode_node("application", (encode_attr("label", "Ardia"), encode_attr("debuggable", bool_val=False)), (
+            encode_node("application", (encode_attr("label", "Ardios"), encode_attr("debuggable", bool_val=False)), (
                 encode_node("activity", (encode_attr("name", "com.ardia.android.MainActivity"), encode_attr("exported", bool_val=True)), (web_filter,)),
                 encode_node("activity-alias", (encode_attr("name", PUBLISHED_LAUNCHER), encode_attr("exported", bool_val=True)), (launcher_filter,)),
             )),

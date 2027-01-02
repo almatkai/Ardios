@@ -39,7 +39,7 @@ Uses ANDROID_HOME's newest build-tools (apksigner, aapt2, zipalign, dexdump), an
 
 PACKAGE = "com.ardia.browser.android"
 PUBLISHED_MIN_SDK = "29"
-LABEL = "Ardia"
+LABEL = "Ardios"
 PUBLISHED_LAUNCHER = "com.ardia.browser.android.MainActivity"
 CORE_LIBRARY = "libardia_mobile.so"
 REGISTRAR_INTERFACE = "com.google.firebase.components.ComponentRegistrar"
