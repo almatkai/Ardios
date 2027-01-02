@@ -1,6 +1,6 @@
 ---
 name: stats
-description: Ardia's numbers in one short report — users and installs, site traffic and downloads, the phone Send to my Mac panel, GitHub, and new errors. Use whenever the owner asks how things are going, "what are the stats", "how many users/downloads/installs", "how many updated", "how's the site doing", GitHub stats, or a growth check-in, even if they don't say "stats".
+description: Upstream Ardia's numbers (ardia.dev traffic, installs, telemetry, GitHub ardia-browser/ardia). These numbers are upstream's, not Ardios'. For Ardios, the almatkai/ardia fork, use its own GitHub releases (`gh release list -R almatkai/ardia`, download counts). Use this skill only when the user explicitly asks about upstream Ardia's stats.
 ---
 
 # Ardia stats

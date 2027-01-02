@@ -1,9 +1,11 @@
 ---
 name: release
-description: Cut and ship an Ardia release end to end, stable or nightly — write the Dia-style release notes from git log, bump the version, build/sign/package with scripts/release.sh, smoke-test the build in a hidden instance, publish the GitHub release (a prerelease for a nightly) + Sparkle appcast, and deploy ardia.dev with the release-notes entry, the new download link and the landing page's claims and screenshots brought up to date. Use this whenever the user asks to ship, release, cut/push a new version, a nightly or an update, publish a build, "ship it as a nightly", "get this to me", bump the version, or write release notes for Ardia — even if they only say "ship it", "nightly" or "new release" after a batch of fixes.
+description: Upstream Ardia only (ardia-browser/ardia, tags v<version>, ardia.dev). Never use it in Ardios, the almatkai/ardia fork — there "ship it", "nightly", "release" and release notes go through the ardios-release-train skill and scripts/ardios-release.sh. Use this skill only when the user explicitly asks to cut an upstream Ardia release.
 ---
 
 # Releasing Ardia
+
+**Ardios, the almatkai/ardia fork, doesn't use this skill.** Its releases go through `ardios-release-train` and `scripts/ardios-release.sh`. Stop here unless the user explicitly asked for an upstream Ardia release.
 
 The Mac app on both channels, nightly and stable, is the GPUI app (`crates/ardia-app`), released from `main`. The
 React Native app, its smoke test, JS ratchet and perf gate live only on the `release/legacy-desktop` branch (the
