@@ -43,7 +43,7 @@ nonisolated public enum SettingsItem: String, CaseIterable, Hashable, Sendable {
     case .collapseBottomBar: (.general, String(localized: "Collapse Bottom Bar"), "chevron.down.square.fill", "blue", "hide minimize toolbar address bar scrolling")
     case .nightShade: (.general, String(localized: "Night Shade"), "moon.fill", "indigo", "dim darken dark pages websites")
     case .pinchToSummarize: (.general, String(localized: "Pinch to Summarize"), "sparkles", "purple", "summary summaries")
-    case .setUpAgain: (.general, String(localized: "Set Up Ardia Again"), "arrow.counterclockwise", "blue", "onboarding welcome")
+    case .setUpAgain: (.general, String(localized: "Set Up Ardios Again"), "arrow.counterclockwise", "blue", "onboarding welcome")
     case .lightOrDark: (.appearance, String(localized: "Light or Dark"), "circle.lefthalf.filled", "indigo", "mode color scheme system")
     case .matchMyMac: (.appearance, String(localized: "Match My Mac"), "macbook", "blue", "color scheme")
     case .glassClarity: (.appearance, String(localized: "Glass Clarity"), "drop.halffull", "teal", "frosted clear transparency liquid")

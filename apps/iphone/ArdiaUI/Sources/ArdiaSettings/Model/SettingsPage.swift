@@ -111,7 +111,7 @@ nonisolated public enum SettingsPage: Hashable, Sendable {
     case .syncWords: String(localized: "Recovery Phrase")
     case .defaultBrowser: String(localized: "Default Browser")
     case .passwords: String(localized: "Passwords")
-    case .about: String(localized: "About Ardia")
+    case .about: String(localized: "About Ardios")
     case .licenses: String(localized: "Open Source Licenses")
     case .whatsSent: String(localized: "What’s Sent")
     case .notifications: String(localized: "Notifications")

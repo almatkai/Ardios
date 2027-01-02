@@ -46,7 +46,7 @@ struct SyncPage: View {
         } header: {
           Text("Passwords Are Still on This iPhone")
         } footer: {
-          Text("Ardia couldn’t remove your Mac’s passwords from this iPhone. Try again.")
+          Text("Ardios couldn’t remove your Mac’s passwords from this iPhone. Try again.")
             .textRole(.tiny)
         }
       }
@@ -341,7 +341,7 @@ struct ScannerCover: View {
           Spacer()
           FinderCorners().frame(width: 250, height: 250)
           if state == .rejected {
-            Text("Not an Ardia sync code.")
+            Text("Not an Ardios sync code.")
               .textRole(.supporting)
               .fontWeight(.medium)
               .foregroundStyle(SemanticPalette.onAccent.style)
@@ -361,7 +361,7 @@ struct ScannerCover: View {
         }
         .padding(.vertical, Spacing.large)
       case .denied:
-        message(String(localized: "Allow Camera Access"), detail: String(localized: "Ardia needs the camera to scan the code on your computer."), systemImage: "gearshape", action: String(localized: "Open Settings")) {
+        message(String(localized: "Allow Camera Access"), detail: String(localized: "Ardios needs the camera to scan the code on your computer."), systemImage: "gearshape", action: String(localized: "Open Settings")) {
           if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
         }
       case .unavailable:

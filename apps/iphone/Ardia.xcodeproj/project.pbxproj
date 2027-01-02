@@ -294,9 +294,9 @@
 				ARDIA_BUNDLE_ROOT_replacement = com.ardia.browser.ios;
 				ARDIA_DEFAULT_BROWSER = YES;
 				ARDIA_DISPLAY_NAME = "$(ARDIA_DISPLAY_NAME_$(ARDIA_IDENTITY))";
-				ARDIA_DISPLAY_NAME_fixture = "Ardia Upgrade";
-				ARDIA_DISPLAY_NAME_isolated = "Ardia Rust";
-				ARDIA_DISPLAY_NAME_replacement = Ardia;
+				ARDIA_DISPLAY_NAME_fixture = "Ardios Upgrade";
+				ARDIA_DISPLAY_NAME_isolated = "Ardios Rust";
+				ARDIA_DISPLAY_NAME_replacement = Ardios;
 				ARDIA_ENTITLEMENTS_NO = "";
 				ARDIA_ENTITLEMENTS_YES = "-DefaultBrowser";
 				ARDIA_IDENTITY = isolated;
@@ -362,9 +362,9 @@
 				ARDIA_BUNDLE_ROOT_replacement = com.ardia.browser.ios;
 				ARDIA_DEFAULT_BROWSER = YES;
 				ARDIA_DISPLAY_NAME = "$(ARDIA_DISPLAY_NAME_$(ARDIA_IDENTITY))";
-				ARDIA_DISPLAY_NAME_fixture = "Ardia Upgrade";
-				ARDIA_DISPLAY_NAME_isolated = "Ardia Rust";
-				ARDIA_DISPLAY_NAME_replacement = Ardia;
+				ARDIA_DISPLAY_NAME_fixture = "Ardios Upgrade";
+				ARDIA_DISPLAY_NAME_isolated = "Ardios Rust";
+				ARDIA_DISPLAY_NAME_replacement = Ardios;
 				ARDIA_ENTITLEMENTS_NO = "";
 				ARDIA_ENTITLEMENTS_YES = "-DefaultBrowser";
 				ARDIA_IDENTITY = isolated;
