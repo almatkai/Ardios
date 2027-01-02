@@ -590,6 +590,15 @@ fn dev_build_gate_catches_debug_and_release_mode_dev_bundles() {
 }
 
 #[test]
+fn a_signed_ardios_keeps_the_mock_keychain_its_saved_data_was_sealed_with() {
+    assert!(keeps_mock_keychain(false, true, true));
+    assert!(keeps_mock_keychain(false, false, true));
+    assert!(keeps_mock_keychain(false, false, false));
+    assert!(keeps_mock_keychain(true, true, false));
+    assert!(!keeps_mock_keychain(false, true, false));
+}
+
+#[test]
 fn a_released_ardios_on_the_dev_bundle_id_is_not_a_dev_build() {
     let ardios = Some("Ardios");
     assert!(!is_dev_build_for(
