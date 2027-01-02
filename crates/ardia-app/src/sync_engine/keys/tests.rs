@@ -1,7 +1,7 @@
 use super::*;
 use crate::os_secrets::sealed_folder::{MixingSealer, Sealer};
 use crate::platform::sync_key_adoption::AdoptingKeyStore;
-use crate::platform::sync_key_unsigned::UnsignedKeyStore;
+use crate::platform::sync_key_unsigned::{SignedKeyStore, UnsignedKeyStore};
 use parking_lot::Mutex;
 use zeroize::Zeroizing;
 
@@ -148,6 +148,7 @@ struct AskingKeychain {
     stored: std::sync::Arc<Mutex<Option<Vec<u8>>>>,
     prompts: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     denied: bool,
+    keeps_items: bool,
 }
 
 impl AskingKeychain {
@@ -185,6 +186,9 @@ impl KeyStore for AskingKeychain {
     }
 
     fn delete(&self, _account: &str) {
+        if self.keeps_items {
+            return;
+        }
         *self.stored.lock() = None;
     }
 }
@@ -234,10 +238,33 @@ fn a_signed_build_moves_the_unsigned_builds_key_back_into_the_keychain() {
     let keychain = AskingKeychain::holding(&[3u8; 32]);
     let unsigned = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
     assert!(unsigned.save(&[4u8; 32], "DEVICE"));
-    let signed = AdoptingKeyStore::new(Box::new(keychain.clone()), dir.path());
+    let signed = SignedKeyStore::new(Box::new(keychain.clone()), dir.path());
     assert_eq!(signed.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
     assert_eq!(keychain.stored.lock().as_deref(), Some(&[4u8; 32][..]));
     assert!(!dir.path().join("sync-key-DEVICE").exists());
+}
+
+#[test]
+fn a_signed_build_never_goes_back_to_a_key_the_keychain_failed_to_delete() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut keychain = AskingKeychain::holding(&[3u8; 32]);
+    keychain.keeps_items = true;
+    let unsigned = UnsignedKeyStore::new(dir.path(), Box::new(keychain.clone()));
+    assert!(unsigned.save(&[4u8; 32], "DEVICE"));
+    assert_eq!(keychain.stored.lock().as_deref(), Some(&[3u8; 32][..]));
+    let signed = SignedKeyStore::new(Box::new(keychain.clone()), dir.path());
+    assert_eq!(signed.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
+    assert_eq!(keychain.stored.lock().as_deref(), Some(&[4u8; 32][..]));
+    assert_eq!(signed.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
+}
+
+#[test]
+fn a_signed_build_keeps_the_file_until_the_keychain_holds_the_key() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(FileKeyStore::new(dir.path()).save(&[4u8; 32], "DEVICE"));
+    let signed = SignedKeyStore::new(Box::new(Refusing { read_fails: false }), dir.path());
+    assert_eq!(signed.load("DEVICE").unwrap().as_slice(), &[4u8; 32]);
+    assert!(dir.path().join("sync-key-DEVICE").is_file());
 }
 
 fn earlier_app_key(dir: &Path, account: &str, secret: &[u8], test_instance: bool) -> PathBuf {

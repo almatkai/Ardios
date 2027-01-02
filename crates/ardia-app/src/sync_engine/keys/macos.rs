@@ -1,5 +1,4 @@
-use crate::platform::sync_key_adoption::AdoptingKeyStore;
-use crate::platform::sync_key_unsigned::UnsignedKeyStore;
+use crate::platform::sync_key_unsigned::{SignedKeyStore, UnsignedKeyStore};
 use crate::sync_engine::keys::{FileKeyStore, KEYCHAIN_SERVICE, KeyStore, uses_keychain};
 use std::path::Path;
 use zeroize::Zeroizing;
@@ -73,7 +72,7 @@ pub fn store_for(data_dir: &Path, scratch: bool) -> Box<dyn KeyStore> {
     if uses_keychain(data_dir, scratch) {
         let keychain = Box::new(KeychainKeyStore::new(KEYCHAIN_SERVICE));
         if crate::cli::team_signed() {
-            return Box::new(AdoptingKeyStore::new(keychain, data_dir));
+            return Box::new(SignedKeyStore::new(keychain, data_dir));
         }
         return Box::new(UnsignedKeyStore::new(data_dir, keychain));
     }
