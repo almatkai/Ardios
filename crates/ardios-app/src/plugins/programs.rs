@@ -16,6 +16,8 @@ use crate::fs_modes::{NO_FOLLOW, NO_WAIT, OpenFlags, UnixMode, mode_of, set_file
 pub const CURRENT: &str = "current";
 pub const PREVIOUS: &str = "previous";
 pub const LEASES: &str = ".leases";
+pub const ARDIA: &str = "ardia";
+pub const ARDIOS: &str = "ardios";
 pub const BIN_KEY: &str = "cliBinDir";
 pub const SCRATCH_NEEDS_BIN: &str =
     "a test instance puts programs on PATH only with ARDIA_INSTANCE cliBinDir set";
@@ -30,6 +32,17 @@ const MANIFEST_LIMIT: u64 = 256 * 1024;
 pub struct Program {
     pub name: String,
     pub path: String,
+}
+
+pub fn ardios_beside(plugin: &str, programs: &[Program]) -> Option<Program> {
+    if !os::LINKS_ARDIOS || plugin != "cli" || programs.iter().any(|p| p.name == ARDIOS) {
+        return None;
+    }
+    let ardia = programs.iter().find(|p| p.name == ARDIA)?;
+    Some(Program {
+        name: ARDIOS.to_owned(),
+        path: ardia.path.clone(),
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

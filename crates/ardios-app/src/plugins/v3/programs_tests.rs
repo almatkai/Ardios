@@ -165,6 +165,7 @@ fn reserved_names_official_and_claims_are_not_self_asserted() {
             .join(";")
             .contains("kept for Ardia's official cli plugin")
     );
+    parse(&programs_manifest("tool", "1.0.0", &tool("ardios"), "")).unwrap_err();
     let spoof = parse(&programs_manifest(
         "tool",
         "1.0.0",
@@ -399,6 +400,60 @@ fn after_update_runs_once_per_version_and_only_for_official_copies() {
 
 #[cfg(unix)]
 #[test]
+fn the_official_command_line_also_answers_to_ardios_and_a_taken_ardios_never_holds_it_back() {
+    let bench = bench();
+    let dir = bench.config.join("plugins").join("cli");
+    let ardios = launcher(&bench.scratch, "ardios");
+    let ardia = launcher(&bench.scratch, "ardia");
+    let link = |version: &str| {
+        let text = programs_manifest("cli", version, &tool("ardia"), r#","official":true"#);
+        write_plugin(&dir, &text, &["ardia"]);
+        trust(&bench, "cli", &dir);
+        let manifest = parse(&text).unwrap();
+        let state = bench.manager.programs().link(Request {
+            id: "cli".into(),
+            dir: dir.clone(),
+            official: true,
+            approved_hash: manifest.capability_hash(),
+            manifest,
+        });
+        let Some(LinkState::Linked {
+            linked,
+            failed,
+            version: now,
+            ..
+        }) = state
+        else {
+            panic!("{state:?}");
+        };
+        assert!(failed.is_empty(), "{failed:?}");
+        assert!(now.starts_with(version), "{now} isn't {version}");
+        linked
+    };
+    assert_eq!(link("1.0.0"), ["ardia", "ardios"]);
+    assert_eq!(
+        std::fs::canonicalize(&ardios).unwrap(),
+        std::fs::canonicalize(&ardia).unwrap()
+    );
+    assert_eq!(link("1.1.0"), ["ardia", "ardios"]);
+    std::fs::remove_file(&ardios).unwrap();
+    write_script(&ardios, "someone else's ardios");
+    assert_eq!(link("1.1.0"), ["ardia"]);
+    assert_eq!(link("1.2.0"), ["ardia"], "an update still goes in");
+    assert!(
+        std::fs::read_to_string(&ardios)
+            .unwrap()
+            .contains("someone else's ardios")
+    );
+    std::fs::remove_file(&ardios).unwrap();
+    assert_eq!(link("1.2.0"), ["ardia", "ardios"]);
+    bench.manager.programs().unlink("cli", false);
+    assert!(std::fs::symlink_metadata(&ardia).is_err());
+    assert!(std::fs::symlink_metadata(&ardios).is_err());
+}
+
+#[cfg(unix)]
+#[test]
 fn an_official_plugin_takes_over_its_v2_launcher_without_a_gap() {
     let bench = bench();
     let legacy = bench.scratch.places.clone();
@@ -438,7 +493,7 @@ fn an_official_plugin_takes_over_its_v2_launcher_without_a_gap() {
     let Some(LinkState::Linked { linked, failed, .. }) = linked else {
         panic!("{linked:?}");
     };
-    assert_eq!(linked, vec!["ardia".to_owned()]);
+    assert_eq!(linked, vec!["ardia".to_owned(), "ardios".to_owned()]);
     assert!(failed.is_empty(), "{failed:?}");
     let now = std::fs::read_link(&entry).unwrap();
     assert!(

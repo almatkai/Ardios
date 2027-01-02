@@ -123,7 +123,7 @@ fn an_enabled_official_plugin_updates_at_start_and_runs_the_new_version_with_its
         matches!(
             bench.manager.programs().state("cli"),
             Some(LinkState::Linked { ref linked, ref version, .. })
-                if linked == &["ardia"] && version.starts_with("1.1.0-")
+                if linked[0] == "ardia" && version.starts_with("1.1.0-")
         ),
         "{:?}",
         bench.manager.programs().state("cli")
