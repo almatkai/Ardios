@@ -60,7 +60,16 @@ function Invoke-Native([scriptblock]$Command) {
 function Get-NativeLines([scriptblock]$Command) {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
-  try { @(& $Command 2>$null) } finally { $ErrorActionPreference = $previous }
+  $encoding = [Console]::OutputEncoding
+  [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+  try { @(& $Command 2>$null) } finally {
+    [Console]::OutputEncoding = $encoding
+    $ErrorActionPreference = $previous
+  }
+}
+
+function Write-Notes([string]$Path, [string]$Text) {
+  [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding $false))
 }
 
 function Say([string]$Message) { Write-Host "==> $Message" }
@@ -262,7 +271,7 @@ if (-not $Publish) {
 Say "Publish $setupName to $tag on $repo"
 if ((Invoke-Native { & gh release view $tag -R $repo *> $null }) -ne 0) {
   $notes = Join-Path $dist "notes.md"
-  "Ardios $version ($channel)." | Out-File -Encoding utf8 $notes
+  Write-Notes $notes "Ardios $version ($channel)."
   $create = @("release", "create", $tag, "-R", $repo, "--target", $commit, "--title", "Ardios $version", "--notes-file", $notes)
   if ($channel -eq "nightly") { $create += "--prerelease" } else { $create += "--latest=false" }
   if ((Invoke-Native { & gh @create }) -ne 0) { throw "couldn't make $tag" }
@@ -271,7 +280,7 @@ if (-not (Send-ReleaseFiles $tag $repo @($setup, "$setup.sha256"))) { throw "cou
 $body = (Get-NativeLines { & gh release view $tag -R $repo --json body -q .body }) -join "`n"
 if ($body -notmatch "## Windows") {
   $notes = Join-Path $dist "notes-with-windows.md"
-  @(
+  Write-Notes $notes (@(
     $body.TrimEnd(),
     "",
     "## Windows",
@@ -280,7 +289,7 @@ if ($body -notmatch "## Windows") {
     "After that, Ardios updates itself on Windows too: Settings > General > Updates.",
     "",
     "SHA-256 of the installer: ``$sha``"
-  ) -join "`n" | Out-File -Encoding utf8 $notes
+  ) -join "`n")
   if ((Invoke-Native { & gh release edit $tag -R $repo --notes-file $notes }) -ne 0) { throw "couldn't add the Windows notes to $tag" }
 }
 if ((Invoke-Native { & gh release view $ardios.ARDIOS_FEED_TAG -R $repo *> $null }) -ne 0) {
