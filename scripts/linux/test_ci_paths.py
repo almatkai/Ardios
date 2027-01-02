@@ -15,7 +15,7 @@ sys.path.insert(0, str(REPO / 'scripts/lib'))
 import scratch_git  # noqa: E402, F401
 
 MANIFESTS = ('Cargo.toml', 'packages/core-rs/Cargo.toml')
-BINARIES = ('ardia-app-host',)
+BINARIES = ('ardios-app-host',)
 
 
 def linux_pull_request_paths():
@@ -248,7 +248,7 @@ case " $* " in *" $MISSING "*) exit 42 ;; esac
     def test_every_in_tree_crate_the_linux_binaries_build_from_triggers_the_linux_workflow(self):
         paths = linux_pull_request_paths()
         crates = in_tree_crates(BINARIES)
-        self.assertIn('crates/ardia-app-host', crates)
+        self.assertIn('crates/ardios-app-host', crates)
         missed = [crate for crate in crates if not any(fnmatch.fnmatchcase(f'{crate}/Cargo.toml', glob) for glob in paths)]
         self.assertEqual(missed, [], 'add these crates to the Linux workflow paths in .github/workflows/linux.yml')
 

@@ -26,5 +26,5 @@ test("the film runner launches with that environment, and HOME is where the app 
   const runner = source("apps/videos/scripts/fixes/gpui-run.mjs");
   assert.match(runner, /launched\(app, data, filmEnv\(data, scene\), switches\)/);
   assert.match(runner, /function launched\(app, data, env, [^)]*\)[\s\S]{0,600}?Object\.entries\(env\)[^\n]*"--env"/);
-  assert.match(source("crates/ardia-app/src/import/paths.rs"), /pub fn user_home\(\)[^}]*Platform::Mac \| Platform::Linux => "HOME"/);
+  assert.match(source("crates/ardios-app/src/import/paths.rs"), /pub fn user_home\(\)[^}]*Platform::Mac \| Platform::Linux => "HOME"/);
 });

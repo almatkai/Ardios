@@ -16,4 +16,4 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ardia-mobile"
+rootProject.name = "ardios-mobile"

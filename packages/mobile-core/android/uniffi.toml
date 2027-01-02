@@ -1,13 +1,13 @@
 [crate-roots]
-ardia_mobile = "../../../crates/ardia-mobile"
+ardios_mobile = "../../../crates/ardios-mobile"
 
-[crates.ardia_mobile.bindings.kotlin]
+[crates.ardios_mobile.bindings.kotlin]
 package_name = "com.ardia.mobile"
-cdylib_name = "ardia_mobile"
+cdylib_name = "ardios_mobile"
 android = true
 generate_immutable_records = true
 omit_checksums = false
 
-[crates.ardia_mobile.bindings.kotlin.rename]
+[crates.ardios_mobile.bindings.kotlin.rename]
 "Core.close" = "shutdown"
 "EventStream.close" = "stop"

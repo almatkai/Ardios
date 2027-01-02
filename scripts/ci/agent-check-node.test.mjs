@@ -76,10 +76,10 @@ test("anything that starts Node, or that can't be read, still gets Node and ast-
 });
 
 test("the real crates whose tests start Node keep it", notWindows, () => {
-  for (const name of ["ardia-app", "ardia-engine", "ardia-omnibox", "ardia-state", "ardia-telemetry", "ardia-webkit"]) {
+  for (const name of ["ardios-app", "ardios-engine", "ardios-omnibox", "ardios-state", "ardios-telemetry", "ardios-webkit"]) {
     assert.equal(needed(`cargo test -p ${name}`, REPO), "needed=true\n", name);
   }
-  assert.equal(needed("cargo test -p ardia-sync-merge", REPO), "needed=false\n");
+  assert.equal(needed("cargo test -p ardios-sync-merge", REPO), "needed=false\n");
 });
 
 test("agent-check installs Node and ast-grep unless main's copy of the script says no", () => {

@@ -57,8 +57,8 @@ const FILE_PAGE = 100;
 const FILE_PAGES = 10;
 const NAMED_FILES = 3;
 const UI_AREAS = [
-  { prefix: "crates/ardia-ui/src/", kinds: /\.rs$/ },
-  { prefix: "crates/ardia-theme/src/", kinds: /\.rs$/ },
+  { prefix: "crates/ardios-ui/src/", kinds: /\.rs$/ },
+  { prefix: "crates/ardios-theme/src/", kinds: /\.rs$/ },
   { prefix: "apps/browser/src/components/", kinds: /\.(?:[cm]?[jt]sx?|css|svg|png)$/ },
   { prefix: "packages/phone/src/materialSchemes.ts", kinds: /\.ts$/ },
   { prefix: "packages/phone/android/", kinds: /^packages\/phone\/android\/(?:ardia-design\/src\/main\/java\/.+\.kt|(?:ardia-design\/src\/main\/res|res-launcher|res-system)\/(?:layout|drawable|values|color|anim|menu|navigation|mipmap|font)[^/]*\/[^/]+\.xml)$/ },

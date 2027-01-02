@@ -7,7 +7,7 @@ description: Upstream Ardia only (ardia-browser/ardia, tags v<version>, ardia.de
 
 **Ardios, the almatkai/ardia fork, doesn't use this skill.** Its releases go through `ardios-release-train` and `scripts/ardios-release.sh`. Stop here unless the user explicitly asked for an upstream Ardia release.
 
-The Mac app on both channels, nightly and stable, is the GPUI app (`crates/ardia-app`), released from `main`. The
+The Mac app on both channels, nightly and stable, is the GPUI app (`crates/ardios-app`), released from `main`. The
 React Native app, its smoke test, JS ratchet and perf gate live only on the `release/legacy-desktop` branch (the
 rollback path, below).
 
@@ -100,7 +100,7 @@ For each fix:
 
 **The Mac app is the GPUI app** (`.agents/guides/releasing-reference.md` › The GPUI app as the Mac app): dispatch the
 loop above, or a stable, with `version` and `dry_run`; `gpui_ref` defaults to the dispatched commit, whose checks must
-be green. CI builds `crates/ardia-app` as `com.ardia.browser`, refuses an engine older than the newest release's
+be green. CI builds `crates/ardios-app` as `com.ardia.browser`, refuses an engine older than the newest release's
 Chromium, signs and notarizes it, and its `gpui-smoke` and `gpui-update-smoke` jobs (`gpui-smoke.sh` against the newest published build
 of the release's own channel: the appcast item on that channel, Sparkle and, on CI, the delta from that build,
 entitlement parity and data carry-over) must pass before publish. The carry-over is `carryover.sh --gpui` from
@@ -554,7 +554,7 @@ SHA-256 and size) with the `LINUX_UPDATE_ED_PRIVATE_KEY` secret (the Windows and
 `scripts/windows/windows-update.pem`), checks it against both installers with `ardia-update-verify`, and wraps both in
 one envelope, `windows-update.feed` ("ardia-windows-update 1" and a newline, the 64-byte signature, the manifest), so a
 feed and its signature can never drift apart. `publish.sh` puts it on the latest stable release, where installed GPUI
-Windows apps read it (`releases/latest/download/windows-update-<channel>.feed`, `crates/ardia-app/src/windows_updates.rs`):
+Windows apps read it (`releases/latest/download/windows-update-<channel>.feed`, `crates/ardios-app/src/windows_updates.rs`):
 a stable attaches it as `windows-update-stable.feed` and `windows-update-nightly.feed` (keeping the live nightly feed
 instead when its build is newer), a nightly uploads it over `windows-update-nightly.feed` unless the live one's build
 is already at or past it. A stable without Windows files carries both live feeds over, so `latest` never loses them.

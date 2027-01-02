@@ -798,13 +798,13 @@ node scripts/benchmarks/desktop/native-bench.mjs --app $AFTER --control $BEFORE 
   --only coldprofiles --runs 3 --launch-settle 10 --out $OUT/coldprofiles
 ```
 
-## GPUI app profiler (`crates/ardia-profile`)
+## GPUI app profiler (`crates/ardios-profile`)
 
 The GPUI app profiles itself all the time, in release too. Every number lives in fixed atomic log-bucket histograms
 (140 buckets, each at most a quarter as wide as its start, so p50/p90/p99 land within about 12%), about 48 KB in all;
 recording a sample is four relaxed atomics, never an allocation or a lock held across a frame. A presented frame costs
 about 26 ns of bookkeeping and an input sample about 6 ns, 0.0003% of an 8.3 ms frame (release, M4 mini:
-`cargo test --release -p ardia-profile -- --ignored --nocapture`).
+`cargo test --release -p ardios-profile -- --ignored --nocapture`).
 
 What it measures:
 - **Frames**, per window kind (`main`, `settings`, `onboarding`, `little`), from GPUI's `Window::on_frame_presented`
@@ -847,17 +847,17 @@ in ms for that hour, `input_<window>_<scroll|momentum|magnify>_count`, `_late` a
 `p95_ms`, `max_ms`); and `app_freeze` for a stall of 0.4 s or more (at most 5 a session) with `freeze_ms`,
 `wait`, `cause`, `uptime` and `activity`, the name of what was running. Nothing from before sharing was turned on is sent.
 
-To build without it, turn off `ardia-profile`'s default `enabled` feature; every call then compiles to nothing.
+To build without it, turn off `ardios-profile`'s default `enabled` feature; every call then compiles to nothing.
 
 ## GPUI strict mode (debug builds)
 
-Debug builds of the GPUI app also check themselves while they run (`crates/ardia-profile/src/strict.rs`). It is on by
+Debug builds of the GPUI app also check themselves while they run (`crates/ardios-profile/src/strict.rs`). It is on by
 default in debug and `ARDIA_STRICT=0` silences it: each finding is logged once per call site (frames once per window,
 again only when one is 1.5 times worse), so a normal session logs a handful of lines, and a check that has to be
 switched on is a check nobody runs. Release builds compile it out: the only strict code left in a release
-`ardia-profile` is the `profile` reply's stub (`strict::snapshot_json`, 860 bytes of text, answering
+`ardios-profile` is the `profile` reply's stub (`strict::snapshot_json`, 860 bytes of text, answering
 `{"compiled": false}`); every hook is an empty `#[inline(always)]` function and the counting allocator isn't built
-(measured with `nm` and `size` on release `libardia_profile.rlib` with and without the module).
+(measured with `nm` and `size` on release `libardios_profile.rlib` with and without the module).
 
 What it reports (target `ardia::strict`):
 - **Main-thread blocking**, from wrappers at the app's own chokepoints rather than libc interposition: file reads and
@@ -868,13 +868,13 @@ What it reports (target `ardia::strict`):
   opened on the main thread). A call on the main thread is logged with its caller's file and line
   (`#[track_caller]`), the span it ran inside and a captured backtrace. Lock waits count only past 2 ms
   (`strict::lock(|| mutex.lock())`); the two locks the main thread takes most, the coordinator's `bridge` and the
-  store's state, are `ardia_profile::strict::Mutex` and `strict::RwLock`, parking_lot locks whose `lock`, `read` and
+  store's state, are `ardios_profile::strict::Mutex` and `strict::RwLock`, parking_lot locks whose `lock`, `read` and
   `write` time the wait (every other parking_lot method passes straight through).
-  New chokepoints call `ardia_profile::strict::blocking(Blocking::File)` (or
+  New chokepoints call `ardios_profile::strict::blocking(Blocking::File)` (or
   `Network`, `Ipc`, `Keychain`).
 - **Frames over 8 ms**, from the same frame records as the profiler (`ProfiledRoot`): the window kind, the phase that
   took longest (layout, prepaint or paint) and the three slowest spans that ran during the frame.
-- **Allocation-heavy frames**: a counting global allocator (debug only, in `ardia-app`'s `main.rs`) counts main-thread
+- **Allocation-heavy frames**: a counting global allocator (debug only, in `ardios-app`'s `main.rs`) counts main-thread
   allocations; a frame making more than 5,000 is logged with its window kind and slowest phase.
 
 The socket's read-only `profile` method gains a `strict` section: `compiled`, `enabled`, the limits, `findings` (kind,

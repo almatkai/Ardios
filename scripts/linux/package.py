@@ -55,7 +55,7 @@ def check_content_blocker(source):
     manifest = json.loads(manifest_path.read_text())
     key = manifest.get('key')
     if not isinstance(key, str) or not key or manifest.get('manifest_version') != 2:
-        raise ValueError('the content blocker is not the keyed uBlock Origin build from crates/ardia-app/resources/ubo.sh')
+        raise ValueError('the content blocker is not the keyed uBlock Origin build from crates/ardios-app/resources/ubo.sh')
 
 
 def seed_content_blocker(runtime, blocker, cpu=runtime_files.TARGET_CPU, run=subprocess.run, machine=platform.machine):
@@ -436,7 +436,7 @@ def write_archive(root, destination, xz_level=XZ_LEVEL):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', type=pathlib.Path)
-    parser.add_argument('--app-lib', type=pathlib.Path, help='the libardia_app_host.so library built from crates/ardia-app-host, bundled as lib/ardia/libardia_app.so')
+    parser.add_argument('--app-lib', type=pathlib.Path, help='the libardios_app_host.so library built from crates/ardios-app-host, bundled as lib/ardia/libardia_app.so')
     parser.add_argument('--destination', type=pathlib.Path)
     parser.add_argument('--stage-only', type=pathlib.Path, help='stage and validate the runtime tree into this directory without compressing any package')
     parser.add_argument('--ready-dir', type=pathlib.Path, help='signal each completed --from-stage format to the release checks')
@@ -445,7 +445,7 @@ def main():
     parser.add_argument('--xz-level', type=int, choices=range(10), help=f'the tarball\'s xz level (default {XZ_LEVEL}, or {FAST_XZ_LEVEL} with --fast)')
     parser.add_argument('--fast', action='store_true', help='compress every format quickly (xz -0, dpkg-deb zstd -1, AppImage zstd -1, rpm zstd -1, uncompressed local Flatpak repo), for CI '
                                                             'packages that are tested and thrown away; release.sh never passes it')
-    parser.add_argument('--content-blocker', type=pathlib.Path, help='prepared uBlock Origin directory from crates/ardia-app/resources/ubo.sh, bundled in lib/ardia/Resources/Extensions/ublock')
+    parser.add_argument('--content-blocker', type=pathlib.Path, help='prepared uBlock Origin directory from crates/ardios-app/resources/ubo.sh, bundled in lib/ardia/Resources/Extensions/ublock')
     parser.add_argument('--easel', type=pathlib.Path, help='the easel page from scripts/build-easel.mjs, bundled in lib/ardia/Resources/Extensions/easel')
     parser.add_argument('--no-ubo-seed', action='store_true', help="don't precompile the content blocker; by default a --content-blocker without a seed for its exact build is seeded by "
                                                               'running the staged engine headless once (scripts/ubo/seed.mjs), so a new profile filters its first page without compiling every list first')

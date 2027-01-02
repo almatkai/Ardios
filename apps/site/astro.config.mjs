@@ -8,7 +8,7 @@ import { constants, gunzipSync, gzipSync } from "node:zlib";
 function demoWasmProxy() {
   const releaseBase = "https://github.com/ardia-browser/ardia/releases/download/web-demo-v1/";
   const demoDir = fileURLToPath(new URL("./public/demo/", import.meta.url));
-  const localDir = fileURLToPath(new URL("../../target/ardia-web-demo/", import.meta.url));
+  const localDir = fileURLToPath(new URL("../../target/ardios-web-demo/", import.meta.url));
   const indexHtml = readFileSync(join(demoDir, "index.html"), "utf8");
   const wasmName = indexHtml.match(/WASM_PATH\s*=\s*"\.\/(ardia_web_demo_bg\.[0-9a-f]{8}\.wasm)"/)?.[1];
   const expectedIntegrity = indexHtml.match(/WASM_INTEGRITY\s*=\s*"(sha256-[A-Za-z0-9+/=]+)"/)?.[1];
@@ -34,7 +34,7 @@ function demoWasmProxy() {
         res.end(readFileSync(!params.has("release") && existsSync(local) ? local : join(demoDir, "index.html")));
         return;
       }
-      const asset = path.match(/^\/demo\/local\/(ardia_web_demo(?:_bg)?\.[0-9a-f]{8}\.(wasm|js))$/);
+      const asset = path.match(/^\/demo\/local\/(ardios_web_demo(?:_bg)?\.[0-9a-f]{8}\.(wasm|js))$/);
       if (asset) {
         const file = join(localDir, asset[1]);
         if (!existsSync(file)) return next();

@@ -365,7 +365,7 @@ try {
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $psi.EnvironmentVariables["ARDIA_DATA_DIR"] = $dataDir
-  $psi.EnvironmentVariables["RUST_LOG"] = "info,ardia_app=debug"
+  $psi.EnvironmentVariables["RUST_LOG"] = "info,ardios_app=debug"
   $psi.EnvironmentVariables.Remove("ARDIA_BACKGROUND")
   $psi.EnvironmentVariables.Remove("ARDIA_TEST_INPUT")
   $script:proc = New-Object System.Diagnostics.Process

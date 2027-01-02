@@ -16,7 +16,7 @@ mkdirSync(join(tree, "scripts", "lib"), { recursive: true });
 mkdirSync(join(tree, "scripts", "agent"), { recursive: true });
 mkdirSync(bin, { recursive: true });
 mkdirSync(join(tree, "scripts", "ci"), { recursive: true });
-mkdirSync(join(tree, "crates", "ardia-app"), { recursive: true });
+mkdirSync(join(tree, "crates", "ardios-app"), { recursive: true });
 copyFileSync(join(repo, "scripts", "ci", "gpui-tests.py"), join(tree, "scripts", "ci", "gpui-tests.py"));
 copyFileSync(join(repo, "scripts", "gpui-checks.sh"), join(tree, "scripts", "gpui-checks.sh"));
 copyFileSync(join(repo, "scripts", "lib", "current-copy.sh"), join(tree, "scripts", "lib", "current-copy.sh"));
@@ -34,30 +34,30 @@ const member = (name, features, dependencies) => ({
 });
 const metadata = {
   packages: [
-    member("ardia-import-readers", ["test-hooks"], [dependency("ardia-fs"), dependency("ardia-state"), dependency("ardia-theme")]),
-    member("ardia-fs", ["test-hooks"], []),
-    member("ardia-platform", ["test-hooks"], []),
-    member("ardia-sync", ["test-hooks"], [dependency("ardia-fs"), dependency("ardia-state"), dependency("ardia-theme")]),
-    member("ardia-webkit", ["test-hooks"], [dependency("ardia-state"), dependency("ardia-engine"), dependency("ardia-telemetry"), dependency("ardia-profile"), dependency("ardia-import-readers", { target: 'cfg(target_os = "macos")' })]),
-    member("ardia-state", ["test-hooks"], []),
-    member("ardia-theme", ["test-hooks"], []),
-    member("ardia-shell", [], [dependency("gpui"), dependency("gpui", { kind: "dev" })]),
-    member("ardia-ui", [], [
-      dependency("ardia-shell"),
+    member("ardios-import-readers", ["test-hooks"], [dependency("ardios-fs"), dependency("ardios-state"), dependency("ardios-theme")]),
+    member("ardios-fs", ["test-hooks"], []),
+    member("ardios-platform", ["test-hooks"], []),
+    member("ardios-sync", ["test-hooks"], [dependency("ardios-fs"), dependency("ardios-state"), dependency("ardios-theme")]),
+    member("ardios-webkit", ["test-hooks"], [dependency("ardios-state"), dependency("ardios-engine"), dependency("ardios-telemetry"), dependency("ardios-profile"), dependency("ardios-import-readers", { target: 'cfg(target_os = "macos")' })]),
+    member("ardios-state", ["test-hooks"], []),
+    member("ardios-theme", ["test-hooks"], []),
+    member("ardios-shell", [], [dependency("gpui"), dependency("gpui", { kind: "dev" })]),
+    member("ardios-ui", [], [
+      dependency("ardios-shell"),
       dependency("gpui"),
       dependency("gpui_macos", { target: 'cfg(target_os = "macos")' }),
       dependency("gpui_platform", { kind: "dev", target: 'cfg(target_os = "macos")' }),
     ]),
-    member("ardia-app", ["attached-harness"], [
-      dependency("ardia-import-readers"),
-      dependency("ardia-fs"),
-      dependency("ardia-sync"),
-      dependency("ardia-webkit"),
-      dependency("ardia-ui"),
+    member("ardios-app", ["attached-harness"], [
+      dependency("ardios-import-readers"),
+      dependency("ardios-fs"),
+      dependency("ardios-sync"),
+      dependency("ardios-webkit"),
+      dependency("ardios-ui"),
       dependency("gpui_platform"),
       dependency("gpui_macos", { target: 'cfg(target_os = "macos")' }),
     ]),
-    member("ardia-app-host", [], [dependency("ardia-app"), dependency("gpui_platform")]),
+    member("ardios-app-host", [], [dependency("ardios-app"), dependency("gpui_platform")]),
     member("renamed-host", [], [dependency("gpui_macos", { rename: "mac_backend" })]),
     member("gpui", ["default", "font-kit"], [dependency("gpui_platform", { kind: "dev" })]),
     member("gpui_apple", ["default", "runtime_shaders"], [dependency("gpui")]),
@@ -114,7 +114,7 @@ const onlyCall = (result, prefix) => {
 };
 
 test("a Mac without a Metal compiler builds Metal crates with gpui_macos runtime shaders", () => {
-  for (const crate of ["ardia-ui", "ardia-app", "gpui_macos", "gpui_platform"]) {
+  for (const crate of ["ardios-ui", "ardios-app", "gpui_macos", "gpui_platform"]) {
     const result = run(["--crates", crate, "clippy"]);
     const line = onlyCall(result, "cargo clippy");
     assert.ok(featuresOf(line).includes("gpui_macos/runtime_shaders"), line);
@@ -124,37 +124,37 @@ test("a Mac without a Metal compiler builds Metal crates with gpui_macos runtime
   const workspace = onlyCall(run(["check"]), "cargo check");
   assert.equal(workspace, "cargo check --locked --workspace --all-targets --features gpui_apple/runtime_shaders,gpui_macos/runtime_shaders,gpui_platform/runtime_shaders,mac_backend/runtime_shaders");
   const all = onlyCall(run(["clippy"]), "cargo clippy");
-  assert.match(all, /-p ardia-import-readers\b/);
-  assert.match(all, /-p ardia-fs\b/);
-  assert.match(all, /-p ardia-platform\b/);
-  assert.match(all, /-p ardia-sync\b/);
-  assert.match(all, /-p ardia-webkit\b/);
+  assert.match(all, /-p ardios-import-readers\b/);
+  assert.match(all, /-p ardios-fs\b/);
+  assert.match(all, /-p ardios-platform\b/);
+  assert.match(all, /-p ardios-sync\b/);
+  assert.match(all, /-p ardios-webkit\b/);
   assert.deepEqual(featuresOf(all), ["gpui_macos/runtime_shaders", "gpui_platform/runtime_shaders"]);
 });
 
 test("a Metal crate reached only through gpui_platform or a renamed dependency gets a feature its own manifest names", () => {
-  assert.deepEqual(featuresOf(onlyCall(run(["--crates", "ardia-app-host", "clippy"]), "cargo clippy")), ["gpui_platform/runtime_shaders"]);
+  assert.deepEqual(featuresOf(onlyCall(run(["--crates", "ardios-app-host", "clippy"]), "cargo clippy")), ["gpui_platform/runtime_shaders"]);
   assert.deepEqual(featuresOf(onlyCall(run(["--crates", "gpui", "clippy"]), "cargo clippy")), ["gpui_platform/runtime_shaders"]);
   assert.deepEqual(featuresOf(onlyCall(run(["--crates", "gpui_apple", "clippy"]), "cargo clippy")), ["gpui_apple/runtime_shaders"]);
   assert.deepEqual(featuresOf(onlyCall(run(["--crates", "renamed-host", "clippy"]), "cargo clippy")), ["mac_backend/runtime_shaders"]);
 });
 
 test("a Mac without a Metal compiler passes no feature to crates that never build Metal", () => {
-  for (const crates of ["ardia-import-readers", "ardia-fs", "ardia-platform", "ardia-sync", "ardia-webkit", "ardia-state", "ardia-theme", "ardia-shell", "gpui_linux", "ardia-state,ardia-theme"]) {
+  for (const crates of ["ardios-import-readers", "ardios-fs", "ardios-platform", "ardios-sync", "ardios-webkit", "ardios-state", "ardios-theme", "ardios-shell", "gpui_linux", "ardios-state,ardios-theme"]) {
     const line = onlyCall(run(["--crates", crates, "clippy"]), "cargo clippy");
     assert.doesNotMatch(line, /--features/, crates);
   }
-  const mixed = onlyCall(run(["--crates", "ardia-state,ardia-ui", "clippy"]), "cargo clippy");
-  assert.match(mixed, /^cargo clippy --locked --no-deps -p ardia-state -p ardia-ui --features gpui_macos\/runtime_shaders,gpui_platform\/runtime_shaders --all-targets/);
+  const mixed = onlyCall(run(["--crates", "ardios-state,ardios-ui", "clippy"]), "cargo clippy");
+  assert.match(mixed, /^cargo clippy --locked --no-deps -p ardios-state -p ardios-ui --features gpui_macos\/runtime_shaders,gpui_platform\/runtime_shaders --all-targets/);
 });
 
 test("the test step builds and runs with the same runtime shader features", () => {
-  const result = run(["--crates", "ardia-ui", "test"]);
+  const result = run(["--crates", "ardios-ui", "test"]);
   assert.equal(result.status, 0, result.stderr);
   const tests = result.cargo.filter((line) => line.startsWith("cargo test"));
   assert.ok(tests.length >= 3, result.calls.join("\n"));
-  for (const line of tests) assert.match(line, /-p ardia-ui --features gpui_macos\/runtime_shaders,gpui_platform\/runtime_shaders( |$)/, line);
-  const state = run(["--crates", "ardia-state", "test"]);
+  for (const line of tests) assert.match(line, /-p ardios-ui --features gpui_macos\/runtime_shaders,gpui_platform\/runtime_shaders( |$)/, line);
+  const state = run(["--crates", "ardios-state", "test"]);
   assert.equal(state.status, 0, state.stderr);
   for (const line of state.cargo.filter((entry) => entry.startsWith("cargo test"))) assert.doesNotMatch(line, /--features/, line);
 });
@@ -164,7 +164,7 @@ test("the macOS app test group runs the built dispatcher once per case and keeps
   const build = join(root, "build.json");
   writeFileSync(build, ["integration", "macos_harnesses", "refusal_dialog_attached"].map((name) =>
     JSON.stringify({ target: { name, kind: ["test"] }, executable: join(bin, name) })).join("\n"));
-  const result = run(["--crates", "ardia-app", "test"], { env: { FAKE_BUILD: build } });
+  const result = run(["--crates", "ardios-app", "test"], { env: { FAKE_BUILD: build } });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.ok(result.cargo.some((line) => line.endsWith("--bins --test integration --test refusal_dialog_attached")));
   const calls = result.calls.filter((line) => line.startsWith("dispatch "));
@@ -175,15 +175,15 @@ test("the macOS app test group runs the built dispatcher once per case and keeps
 
 test("the macOS attached and dialogs harnesses get the features too", () => {
   assert.equal(onlyCall(run(["attached"]), "cargo test"), "cargo test --locked -p gpui_platform --features gpui_macos/runtime_shaders,gpui_platform/runtime_shaders --test attached_macos");
-  assert.equal(onlyCall(run(["dialogs"]), "cargo test"), "cargo test --locked -p ardia-app --features gpui_macos/runtime_shaders,gpui_platform/runtime_shaders --test macos_harnesses -- quit_question_attached");
+  assert.equal(onlyCall(run(["dialogs"]), "cargo test"), "cargo test --locked -p ardios-app --features gpui_macos/runtime_shaders,gpui_platform/runtime_shaders --test macos_harnesses -- quit_question_attached");
 });
 
 test("a Mac with a Metal compiler runs exactly the commands it ran before", () => {
   const expected = {
-    "--crates ardia-ui clippy": "cargo clippy --locked --no-deps -p ardia-ui --all-targets -- -D warnings",
+    "--crates ardios-ui clippy": "cargo clippy --locked --no-deps -p ardios-ui --all-targets -- -D warnings",
     check: "cargo check --locked --workspace --all-targets",
     attached: "cargo test --locked -p gpui_platform --test attached_macos",
-    dialogs: "cargo test --locked -p ardia-app --test macos_harnesses -- quit_question_attached",
+    dialogs: "cargo test --locked -p ardios-app --test macos_harnesses -- quit_question_attached",
   };
   for (const [args, command] of Object.entries(expected)) {
     const result = run(args.split(" "), { metal: true });
@@ -192,31 +192,31 @@ test("a Mac with a Metal compiler runs exactly the commands it ran before", () =
     assert.deepEqual(result.calls.filter((line) => line.startsWith("xcrun")), ["xcrun -sdk macosx metal --version"], args);
     assert.doesNotMatch(result.stderr, /runtime_shaders/, args);
   }
-  const tests = run(["--crates", "ardia-ui", "test"], { metal: true });
+  const tests = run(["--crates", "ardios-ui", "test"], { metal: true });
   assert.equal(tests.status, 0, tests.stderr);
   for (const line of tests.cargo.filter((entry) => entry.startsWith("cargo test"))) assert.doesNotMatch(line, /--features/, line);
 });
 
 test("Linux never asks for xcrun and passes no extra feature", () => {
-  for (const args of [["--crates", "ardia-ui", "clippy"], ["check"], ["--crates", "ardia-app", "test"]]) {
+  for (const args of [["--crates", "ardios-ui", "clippy"], ["check"], ["--crates", "ardios-app", "test"]]) {
     const result = run(args, { os: "Linux" });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.calls.filter((line) => line.startsWith("xcrun")), [], args.join(" "));
     for (const line of result.cargo) assert.doesNotMatch(line, /--features/, line);
   }
-  assert.equal(onlyCall(run(["--crates", "ardia-ui", "clippy"], { os: "Linux" }), "cargo clippy"), "cargo clippy --locked --no-deps -p ardia-ui --all-targets -- -D warnings");
+  assert.equal(onlyCall(run(["--crates", "ardios-ui", "clippy"], { os: "Linux" }), "cargo clippy"), "cargo clippy --locked --no-deps -p ardios-ui --all-targets -- -D warnings");
 });
 
 test("CI never falls back, so it keeps proving the precompiled shaders", () => {
-  const result = run(["--crates", "ardia-ui", "clippy"], { env: { CI: "1" } });
-  assert.equal(onlyCall(result, "cargo clippy"), "cargo clippy --locked --no-deps -p ardia-ui --all-targets -- -D warnings");
+  const result = run(["--crates", "ardios-ui", "clippy"], { env: { CI: "1" } });
+  assert.equal(onlyCall(result, "cargo clippy"), "cargo clippy --locked --no-deps -p ardios-ui --all-targets -- -D warnings");
   assert.deepEqual(result.calls.filter((line) => line.startsWith("xcrun") || line.startsWith("cargo metadata")), []);
-  const forced = run(["--crates", "ardia-ui", "clippy"], { env: { CI: "1", GPUI_CHECKS_RUNTIME_SHADERS: "1" } });
+  const forced = run(["--crates", "ardios-ui", "clippy"], { env: { CI: "1", GPUI_CHECKS_RUNTIME_SHADERS: "1" } });
   assert.deepEqual(featuresOf(onlyCall(forced, "cargo clippy")), ["gpui_macos/runtime_shaders", "gpui_platform/runtime_shaders"]);
 });
 
 test("the probe asks for the SDK the build script compiles with", () => {
-  const result = run(["--crates", "ardia-ui", "clippy"], { metal: true, env: { SDKROOT: "/sdk/MacOSX.sdk" } });
+  const result = run(["--crates", "ardios-ui", "clippy"], { metal: true, env: { SDKROOT: "/sdk/MacOSX.sdk" } });
   assert.deepEqual(result.calls.filter((line) => line.startsWith("xcrun")), ["xcrun -sdk /sdk/MacOSX.sdk metal --version"]);
 });
 
@@ -227,17 +227,17 @@ test("steps that compile nothing never probe for the Metal compiler", () => {
 });
 
 test("GPUI_CHECKS_RUNTIME_SHADERS overrides the probe either way", () => {
-  const off = run(["--crates", "ardia-ui", "clippy"], { env: { GPUI_CHECKS_RUNTIME_SHADERS: "0" } });
-  assert.equal(onlyCall(off, "cargo clippy"), "cargo clippy --locked --no-deps -p ardia-ui --all-targets -- -D warnings");
+  const off = run(["--crates", "ardios-ui", "clippy"], { env: { GPUI_CHECKS_RUNTIME_SHADERS: "0" } });
+  assert.equal(onlyCall(off, "cargo clippy"), "cargo clippy --locked --no-deps -p ardios-ui --all-targets -- -D warnings");
   assert.deepEqual(off.calls.filter((line) => line.startsWith("xcrun")), []);
-  const on = run(["--crates", "ardia-ui", "clippy"], { os: "Linux", metal: true, env: { GPUI_CHECKS_RUNTIME_SHADERS: "1" } });
+  const on = run(["--crates", "ardios-ui", "clippy"], { os: "Linux", metal: true, env: { GPUI_CHECKS_RUNTIME_SHADERS: "1" } });
   assert.deepEqual(featuresOf(onlyCall(on, "cargo clippy")), ["gpui_macos/runtime_shaders", "gpui_platform/runtime_shaders"]);
 });
 
 test("a failed cargo metadata stops the run instead of building without the features", () => {
-  const result = run(["--crates", "ardia-ui", "clippy"], { env: { FAKE_METADATA_FAILS: "1" } });
+  const result = run(["--crates", "ardios-ui", "clippy"], { env: { FAKE_METADATA_FAILS: "1" } });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /cargo metadata failed, so the runtime_shaders features for ardia-ui are unknown/);
+  assert.match(result.stderr, /cargo metadata failed, so the runtime_shaders features for ardios-ui are unknown/);
   assert.deepEqual(result.cargo, []);
 });
 
@@ -250,7 +250,7 @@ test("every flag the real workspace gets is one Cargo accepts, and it turns runt
   const cargo = execFileSync("sh", ["-c", "command -v cargo"], { encoding: "utf8" }).trim();
   writeFileSync(join(realBin, "cargo"), `#!/bin/sh\nif [ "$1" = metadata ]; then exec "${cargo}" "$@" --offline --manifest-path "${join(repo, "Cargo.toml")}"; fi\necho "cargo $*" >> "$FAKE_LOG"\n`);
   chmodSync(join(realBin, "cargo"), 0o755);
-  for (const crate of ["ardia-app", "ardia-app-host", "ardia-ui", "ardia-import-readers", "ardia-fs", "ardia-platform", "ardia-sync", "ardia-webkit", "ardia-state", "ardia-theme", "ardia-shell", "gpui", "gpui_macos", "gpui_platform", "gpui_apple"]) {
+  for (const crate of ["ardios-app", "ardios-app-host", "ardios-ui", "ardios-import-readers", "ardios-fs", "ardios-platform", "ardios-sync", "ardios-webkit", "ardios-state", "ardios-theme", "ardios-shell", "gpui", "gpui_macos", "gpui_platform", "gpui_apple"]) {
     const log = join(root, `real-${crate}.log`);
     writeFileSync(log, "");
     const result = spawnSync(join(tree, "scripts", "gpui-checks.sh"), ["--crates", crate, "clippy"], {

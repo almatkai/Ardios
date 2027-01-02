@@ -13,7 +13,7 @@ import { dumpDom, dumpEnd, QUIET_CHROME_FLAGS } from "./headless-dom.mjs";
 
 const SCRIPTS = {
   ardiacore: new URL("../scripts/ubo.sh", import.meta.url),
-  gpui: new URL("../../../crates/ardia-app/resources/ubo.sh", import.meta.url),
+  gpui: new URL("../../../crates/ardios-app/resources/ubo.sh", import.meta.url),
 };
 const UBO_PATCHES = { ardiacore: "53", gpui: "53" };
 const BAIT_CLASSES = ["advert-sidebar", "adrectangle"];

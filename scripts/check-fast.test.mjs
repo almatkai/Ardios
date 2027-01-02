@@ -29,22 +29,22 @@ function makeTree(name, crates) {
   return tree;
 }
 
-const gpuiTree = makeTree("gpui", ["ardia-theme", "ardia-state", "ardia-ui", "ardia-app"]);
-const plainTree = makeTree("plain", ["ardia-theme", "ardia-state"]);
+const gpuiTree = makeTree("gpui", ["ardios-theme", "ardios-state", "ardios-ui", "ardios-app"]);
+const plainTree = makeTree("plain", ["ardios-theme", "ardios-state"]);
 
 const dependency = (name, extra = {}) => ({ name, rename: null, kind: null, target: null, optional: false, ...extra });
 const member = (name, features, dependencies) => ({ name, features: Object.fromEntries(features.map((feature) => [feature, []])), dependencies });
 const metadataFile = join(root, "metadata.json");
 writeFileSync(metadataFile, JSON.stringify({
   packages: [
-    member("ardia-state", ["test-hooks"], []),
-    member("ardia-theme", ["test-hooks"], []),
-    member("ardia-ui", [], [
+    member("ardios-state", ["test-hooks"], []),
+    member("ardios-theme", ["test-hooks"], []),
+    member("ardios-ui", [], [
       dependency("gpui"),
       dependency("gpui_macos", { target: 'cfg(target_os = "macos")' }),
       dependency("gpui_platform", { kind: "dev", target: 'cfg(target_os = "macos")' }),
     ]),
-    member("ardia-app", [], [dependency("ardia-ui"), dependency("gpui_platform"), dependency("gpui_macos", { target: 'cfg(target_os = "macos")' })]),
+    member("ardios-app", [], [dependency("ardios-ui"), dependency("gpui_platform"), dependency("gpui_macos", { target: 'cfg(target_os = "macos")' })]),
     member("gpui", ["default"], []),
     member("gpui_apple", ["default", "runtime_shaders"], [dependency("gpui")]),
     member("gpui_macos", ["default", "runtime_shaders"], [dependency("gpui"), dependency("gpui_apple")]),
@@ -55,7 +55,7 @@ writeFileSync(metadataFile, JSON.stringify({
 tool(bin, "cargo", [
   'echo "cargo $*" >> "$FAKE_LOG"',
   'if [ "$1" = metadata ]; then [ -z "$FAKE_METADATA_FAILS" ] || exit 101; cat "$FAKE_METADATA"; exit 0; fi',
-  'case " $* " in *" -p ardia-ui "*|*" -p ardia-app "*) ;; *) exit 0 ;; esac',
+  'case " $* " in *" -p ardios-ui "*|*" -p ardios-app "*) ;; *) exit 0 ;; esac',
   'case "$*" in *runtime_shaders*) exit 0 ;; esac',
   '[ "$FAKE_UNAME" = Darwin ] || exit 0',
   'if ! xcrun -sdk "${SDKROOT:-macosx}" metal -c shaders.metal; then echo "error: failed to run custom build command for \\`gpui_apple v0.2.2\\`"; exit 101; fi',
@@ -93,8 +93,8 @@ function run(args, { shell = bash, tree = gpuiTree, os = "Darwin", metal = false
   return { ...result, calls, clippy: calls.filter((line) => line.startsWith("cargo clippy")), probes: calls.filter((line) => line.startsWith("xcrun") && line.endsWith(" metal --version")), builds: calls.filter((line) => line.startsWith("xcrun") && line.endsWith(" -c shaders.metal")), metadata: calls.filter((line) => line.startsWith("cargo metadata")) };
 }
 
-const gpuiClippy = "cargo clippy -p ardia-theme -p ardia-state -p ardia-ui -p ardia-app --no-deps --all-targets --message-format=short -- -D warnings";
-const runtimeClippy = "cargo clippy -p ardia-theme -p ardia-state -p ardia-ui -p ardia-app --features gpui_macos/runtime_shaders,gpui_platform/runtime_shaders --no-deps --all-targets --message-format=short -- -D warnings";
+const gpuiClippy = "cargo clippy -p ardios-theme -p ardios-state -p ardios-ui -p ardios-app --no-deps --all-targets --message-format=short -- -D warnings";
+const runtimeClippy = "cargo clippy -p ardios-theme -p ardios-state -p ardios-ui -p ardios-app --features gpui_macos/runtime_shaders,gpui_platform/runtime_shaders --no-deps --all-targets --message-format=short -- -D warnings";
 const passed = (result) => {
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /^ok {3}clippy /m);
@@ -135,7 +135,7 @@ test("a Mac with a Metal compiler runs exactly the clippy it ran before", () => 
 test("crates that never build Metal get no feature even when the Mac has no Metal compiler", () => {
   const result = run([], { tree: plainTree });
   passed(result);
-  assert.deepEqual(result.clippy, ["cargo clippy -p ardia-theme -p ardia-state --no-deps --all-targets --message-format=short -- -D warnings"]);
+  assert.deepEqual(result.clippy, ["cargo clippy -p ardios-theme -p ardios-state --no-deps --all-targets --message-format=short -- -D warnings"]);
 });
 
 test("CI never falls back unless GPUI_CHECKS_RUNTIME_SHADERS=1 asks for it", () => {
@@ -178,7 +178,7 @@ test("a failed cargo metadata fails clippy instead of building without the featu
   assert.equal(result.status, 1);
   assert.deepEqual(result.clippy, []);
   assert.match(result.stdout, /^FAIL clippy \(cargo metadata failed\)$/m);
-  assert.match(result.stderr, /^check-fast: cargo metadata failed, so the runtime_shaders features for ardia-theme ardia-state ardia-ui ardia-app are unknown$/m);
+  assert.match(result.stderr, /^check-fast: cargo metadata failed, so the runtime_shaders features for ardios-theme ardios-state ardios-ui ardios-app are unknown$/m);
   assert.doesNotMatch(result.stderr, /No such file/);
 });
 

@@ -100,7 +100,7 @@ test("Checks scopes a local merge and push without a PR files API or a second ch
   check("pull_request", { pull_request: { head: { sha: base } } }, all);
   check("pull_request", { pull_request: { head: { sha }, changed_files: 3000 } }, all);
   const merge = git("rev-parse", "HEAD");
-  const translate = commit("crates/ardia-app/src/translate/test.js");
+  const translate = commit("crates/ardios-app/src/translate/test.js");
   check("push", { before: merge }, ["repo", "translate"]);
   const manifest = commit("third_party/gpui/Cargo.toml");
   check("push", { before: translate }, ["repo"]);
@@ -128,12 +128,12 @@ test("full runs and unavailable file lists plan four shards", () => {
 });
 
 test("a PR changing any file the pipefail lint scans runs that lint, wherever the file sits", () => {
-  for (const file of ["scripts/engine/ci/commit-tables.sh", "engine/patches/build/env.sh", "scripts/agent/guard-git", "crates/ardia-app/resources/ubo.sh", "scripts/windows/engine/toolchain.bash"]) {
+  for (const file of ["scripts/engine/ci/commit-tables.sh", "engine/patches/build/env.sh", "scripts/agent/guard-git", "crates/ardios-app/resources/ubo.sh", "scripts/windows/engine/toolchain.bash"]) {
     const { full, globs } = selectGlobs({ eventName: "pull_request", allGlobs, changedFiles: [file] });
     assert.equal(full, false, file);
     assert.ok(globs.includes("scripts/lint-pipefail-readers.test.mjs"), file);
   }
-  for (const file of ["scripts/engine/ci/superseded_tables.py", "crates/ardia-app/src/lib.rs", "third_party/gpui/script.sh"]) {
+  for (const file of ["scripts/engine/ci/superseded_tables.py", "crates/ardios-app/src/lib.rs", "third_party/gpui/script.sh"]) {
     const { globs } = selectGlobs({ eventName: "pull_request", allGlobs, changedFiles: [file] });
     assert.ok(!globs.includes("scripts/lint-pipefail-readers.test.mjs"), file);
   }
@@ -283,7 +283,7 @@ test("a pull request that changes a file any root test names runs that test", ()
     ["scripts/gpui-invariants.test.mjs", "scripts/gpui-invariants-baseline.json"],
     ["scripts/engine/op-coverage.test.mjs", "spec/engine/desktop-tab-ops.json"],
     ["scripts/release/preflight.test.mjs", "apps/browser/official-plugins.json"],
-    ["scripts/windows/engine/tests/launch_features.test.mjs", "crates/ardia-engine/src/page_script.js"],
+    ["scripts/windows/engine/tests/launch_features.test.mjs", "crates/ardios-engine/src/page_script.js"],
   ]) {
     assert.ok(namedRepoFiles(testFile, sources.get(testFile), tracked).includes(path), `${testFile} still names ${path}`);
   }
@@ -475,12 +475,12 @@ test("ordinary crate edits run the fast embed test without the full workflow-pat
   const tests = rootTests();
   const sources = new Map(tests.map((testFile) => [testFile, readFileSync(testFile, "utf8")]));
   const route = routing(tests, sources);
-  for (const file of ["crates/ardia-ui/src/sidebar/row.rs", "crates/ardia-state/src/tabs.rs", "crates/ardia-omnibox/src/lib.rs"]) {
+  for (const file of ["crates/ardios-ui/src/sidebar/row.rs", "crates/ardios-state/src/tabs.rs", "crates/ardios-omnibox/src/lib.rs"]) {
     const picked = route(file);
     assert.ok(picked.includes("scripts/ci/workflow-embeds.test.mjs"), `${file} runs workflow-embeds.test.mjs`);
     assert.ok(!picked.includes("scripts/ci/workflow-paths.test.mjs"), `${file} skips workflow-paths.test.mjs`);
   }
-  for (const file of ["Cargo.toml", "crates/ardia-ui/Cargo.toml", ".github/workflows/gpui.yml", "scripts/lib/cargo-path.sh", "scripts/linux/build-gpui.sh", "scripts/agent/locked"]) {
+  for (const file of ["Cargo.toml", "crates/ardios-ui/Cargo.toml", ".github/workflows/gpui.yml", "scripts/lib/cargo-path.sh", "scripts/linux/build-gpui.sh", "scripts/agent/locked"]) {
     assert.ok(route(file).includes("scripts/ci/workflow-paths.test.mjs"), `${file} runs workflow-paths.test.mjs`);
   }
 });

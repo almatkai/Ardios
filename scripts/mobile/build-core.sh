@@ -58,8 +58,8 @@ inputs_hash() {
   {
     printf '%s\n' "$profile" "${targets[@]}" "$rustc_version"
     git ls-files -s -- Cargo.toml Cargo.lock rust-toolchain.toml scripts/mobile/build-core.sh scripts/lib/cargo-path.sh \
-      crates/ardia-mobile crates/ardia-flight-recorder crates/ardia-mobile-store crates/ardia-mobile-sync crates/ardia-mobile-ux crates/ardia-browsing-core crates/ardia-omnibox crates/ardia-content-rules crates/ardia-theme \
-      crates/ardia-sync-merge crates/ardia-sync-protocol crates/ardia-sync-link crates/ardia-fs crates/ardia-uniffi-bindgen packages/core-rs "${omnibox_inputs[@]}"
+      crates/ardios-mobile crates/ardios-flight-recorder crates/ardios-mobile-store crates/ardios-mobile-sync crates/ardios-mobile-ux crates/ardios-browsing-core crates/ardios-omnibox crates/ardios-content-rules crates/ardios-theme \
+      crates/ardios-sync-merge crates/ardios-sync-protocol crates/ardios-sync-link crates/ardios-fs crates/ardios-uniffi-bindgen packages/core-rs "${omnibox_inputs[@]}"
     git diff --no-ext-diff -- Cargo.toml Cargo.lock crates packages/core-rs scripts/mobile/build-core.sh scripts/lib/cargo-path.sh "${omnibox_inputs[@]}"
     git ls-files --others --exclude-standard -- crates packages/core-rs | while read -r file; do
       shasum -a 256 "$file"
@@ -117,23 +117,23 @@ export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$root=/ardia --remap-path-p
 
 cd "$root"
 for target in "${targets[@]}"; do
-  cargo build --locked --profile "$profile" --target "$target" -p ardia-mobile
+  cargo build --locked --profile "$profile" --target "$target" -p ardios-mobile
 done
-cargo build --locked --config 'profile.dev.package."*".opt-level=0' -p ardia-uniffi-bindgen
+cargo build --locked --config 'profile.dev.package."*".opt-level=0' -p ardios-uniffi-bindgen
 bindgen="$target_dir/debug/uniffi-bindgen-swift"
 
 tmp_root="${TMPDIR:-/tmp}"
 tmp_root="${tmp_root%/}"
 work="$(mktemp -d "$tmp_root/ardia-mobile-core.XXXXXX")"
 mkdir -p "$work/generated" "$work/headers/ArdiaMobileFFI"
-bindgen_lib="$target_dir/${targets[0]}/$profile_dir/libardia_mobile.a"
-"$bindgen" --swift-sources --headers -c crates/ardia-mobile/uniffi-roots.toml "$bindgen_lib" "$work/generated"
-cp "$work/generated/ardia_mobileFFI.h" "$work/headers/ArdiaMobileFFI/"
-printf 'module ArdiaMobileFFI {\n    header "ardia_mobileFFI.h"\n    export *\n}\n' > "$work/headers/ArdiaMobileFFI/module.modulemap"
+bindgen_lib="$target_dir/${targets[0]}/$profile_dir/libardios_mobile.a"
+"$bindgen" --swift-sources --headers -c crates/ardios-mobile/uniffi-roots.toml "$bindgen_lib" "$work/generated"
+cp "$work/generated/ardios_mobileFFI.h" "$work/headers/ArdiaMobileFFI/"
+printf 'module ArdiaMobileFFI {\n    header "ardios_mobileFFI.h"\n    export *\n}\n' > "$work/headers/ArdiaMobileFFI/module.modulemap"
 
 libraries=()
 for target in "${targets[@]}"; do
-  libraries+=(-library "$target_dir/$target/$profile_dir/libardia_mobile.a" -headers "$work/headers")
+  libraries+=(-library "$target_dir/$target/$profile_dir/libardios_mobile.a" -headers "$work/headers")
 done
 xcodebuild -create-xcframework "${libraries[@]}" -output "$work/ArdiaMobileFFI.xcframework" >/dev/null
 lock="$(git rev-parse --absolute-git-dir)/mobile-core.lock"
@@ -148,7 +148,7 @@ lockf -s -k -t 120 "$lock" /bin/bash -euc '
 ' publish "$work" "$framework" "$generated" "$hash_file" "$wanted"
 
 for target in "${targets[@]}"; do
-  size="$(stat -f %z "$target_dir/$target/$profile_dir/libardia_mobile.a")"
-  echo "$target libardia_mobile.a $((size / 1048576)) MiB"
+  size="$(stat -f %z "$target_dir/$target/$profile_dir/libardios_mobile.a")"
+  echo "$target libardios_mobile.a $((size / 1048576)) MiB"
 done
 echo "built $framework"

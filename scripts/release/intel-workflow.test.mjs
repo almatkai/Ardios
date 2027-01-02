@@ -445,7 +445,7 @@ test("both Mac builds reuse only matching Swift invocations and pass Metal throu
     assert.ok(build < archive && archive < verify && verify < steps.findIndex((s) => s.id === "prepare-cache"));
     assert.match(steps[verify].run, /if \[ -n "\$\{ARDIA_SWIFT_SHIMS:-\}" \]; then wait_bg swift; fi/);
     const tree = join(dir, name);
-    const swift = join(tree, "crates/ardia-app/swift");
+    const swift = join(tree, "crates/ardios-app/swift");
     const folder = join(tree, "prepared");
     for (const module of ["translate", "popovers"]) {
       mkdirSync(join(swift, module), { recursive: true });

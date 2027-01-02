@@ -89,8 +89,8 @@ for (const name of ["build", "intel-build"]) {
     repo(tree);
     const target = join(workspace, ".gpui-target");
     const profile = jobs[name].env.METAL_PROFILE;
-    const drop = ["ardia", "libardia_app.rlib", "doc/index.html", "incremental/state", "deps/test.d", "build/helper/out/helper.dSYM/file", "test.rcgu.o"];
-    const keep = ["build/ardia-app/hash/out/ardia", "build/ardia-app/hash/out/libardia_app-hash.rlib", "build/ardia/hash/out/ardia.dSYM/file", ".fingerprint/hash/dep-bin-ardia", ".fingerprint/hash/keep.d", "deps/libtest.rlib"];
+    const drop = ["ardia", "libardios_app.rlib", "doc/index.html", "incremental/state", "deps/test.d", "build/helper/out/helper.dSYM/file", "test.rcgu.o"];
+    const keep = ["build/ardios-app/hash/out/ardia", "build/ardios-app/hash/out/libardios_app-hash.rlib", "build/ardia/hash/out/ardia.dSYM/file", ".fingerprint/hash/dep-bin-ardia", ".fingerprint/hash/keep.d", "deps/libtest.rlib"];
     for (const file of [...drop, ...keep]) {
       const path = join(target, profile, file);
       mkdirSync(join(path, ".."), { recursive: true });

@@ -923,12 +923,12 @@ const treeOf = (selection) => {
 };
 const workspaceTree = onMac && hasCargo ? treeOf(["--workspace"]) : null;
 
-test("a focused build with ardia-test-features resolves the features the workspace snapshot was built with", { skip: !workspaceTree && "needs a Mac, whose host features it compares, with cargo and a filled registry cache" }, () => {
-  for (const crate of ["ardia-app", "ardia-ui", "ardia-state"]) {
-    const extra = [...treeOf(["-p", crate, "-p", "ardia-test-features"])].filter((entry) => !workspaceTree.has(entry));
+test("a focused build with ardios-test-features resolves the features the workspace snapshot was built with", { skip: !workspaceTree && "needs a Mac, whose host features it compares, with cargo and a filled registry cache" }, () => {
+  for (const crate of ["ardios-app", "ardios-ui", "ardios-state"]) {
+    const extra = [...treeOf(["-p", crate, "-p", "ardios-test-features"])].filter((entry) => !workspaceTree.has(entry));
     assert.deepEqual(extra, [], `${crate} would compile these again on a warm target`);
   }
-  assert.notDeepEqual([...treeOf(["-p", "ardia-app"])].filter((entry) => !workspaceTree.has(entry)), [], "alone it still differs, so the extra package is what matches them");
+  assert.notDeepEqual([...treeOf(["-p", "ardios-app"])].filter((entry) => !workspaceTree.has(entry)), [], "alone it still differs, so the extra package is what matches them");
 });
 
 test("a list of relocated units that an older sync carried over from another build is ignored for that build's own list", { skip: !onMac && "APFS clones need macOS" }, () => {

@@ -8,7 +8,7 @@ symbols are published. Linux crashes (#13229) send the same fields, with a 40-di
 
 ## Where a freeze's frames come from
 
-`ardia-profile` samples `app_freeze` stacks on the Mac. `freeze/watch.rs` schedules samples, `freeze/macos.rs` reads
+`ardios-profile` samples `app_freeze` stacks on the Mac. `freeze/watch.rs` schedules samples, `freeze/macos.rs` reads
 the main thread and dyld images, and `freeze/walk.rs` follows the frame pointers. `freeze/mod.rs` resolves
 the saved addresses and builds the event signature.
 
@@ -49,7 +49,7 @@ the saved addresses and builds the event signature.
 
 ## Crash reports that are lost on purpose
 
-The next launch reads the crash reports (`crates/ardia-telemetry/src/native_crash/`). Three rare ones are never sent,
+The next launch reads the crash reports (`crates/ardios-telemetry/src/native_crash/`). Three rare ones are never sent,
 because the other choice is sending a crash twice or sending one that belongs to another copy:
 
 - **Ardia crashes again while it reports.** Scan progress and the queued crash are saved one after the other by the same
@@ -91,7 +91,7 @@ For file and line in the app's own code, use `scripts/symbolicate-crash.sh` (ato
 The same job, store, maps and table name Linux crash frames. Only the reading differs (`scripts/symbols/elf.mjs`):
 
 - **Images.** The app library arrives as `libardia app.so` (crash reports write `_` as a space) and the browser binary
-  as `ardia`. The archives call them `libardia_app_host.so` and `chrome`. Only the build ID links the two, so never
+  as `ardia`. The archives call them `libardios_app_host.so` and `chrome`. Only the build ID links the two, so never
   match by name. An offset counts from the image's lowest `PT_LOAD` address, which is Crashpad's module base.
 - **Where the symbols are.** The app library: `Ardia-<version>-linux-<cpu>-symbols.tar.xz` on `v<version>`, since
   0.2.53-nightly.3. The browser binary, crash handler and GPU libraries: `ArdiaCore-<key:12>-linux-<cpu>-symbols.tar.xz`

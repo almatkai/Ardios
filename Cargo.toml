@@ -1,40 +1,40 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/ardia-theme",
-  "crates/ardia-motion",
-  "crates/ardia-state",
-  "crates/ardia-engine",
-  "crates/ardia-engine-ipc",
-  "crates/ardia-import-readers",
-  "crates/ardia-fs",
-  "crates/ardia-platform",
-  "crates/ardia-units",
-  "crates/ardia-doctor",
-  "crates/ardia-sync",
-  "crates/ardia-webkit",
-  "crates/ardia-ui",
-  "crates/ardia-app",
-  "crates/ardia-app-host",
-  "crates/ardia-telemetry",
-  "crates/ardia-flight-recorder",
-  "crates/ardia-profile",
-  "crates/ardia-shell",
-  "crates/ardia-sync-link",
-  "crates/ardia-sync-merge",
-  "crates/ardia-browsing-core",
-  "crates/ardia-sync-protocol",
-  "crates/ardia-omnibox",
-  "crates/ardia-content-rules",
-  "crates/ardia-mobile-sync",
-  "crates/ardia-mobile-store",
-  "crates/ardia-storage",
-  "crates/ardia-mobile-ux",
-  "crates/ardia-mobile",
-  "crates/ardia-uniffi-bindgen",
-  "crates/ardia-hotpatch",
-  "crates/ardia-test-features",
-  "crates/ardia-dev-dylib",
+  "crates/ardios-theme",
+  "crates/ardios-motion",
+  "crates/ardios-state",
+  "crates/ardios-engine",
+  "crates/ardios-engine-ipc",
+  "crates/ardios-import-readers",
+  "crates/ardios-fs",
+  "crates/ardios-platform",
+  "crates/ardios-units",
+  "crates/ardios-doctor",
+  "crates/ardios-sync",
+  "crates/ardios-webkit",
+  "crates/ardios-ui",
+  "crates/ardios-app",
+  "crates/ardios-app-host",
+  "crates/ardios-telemetry",
+  "crates/ardios-flight-recorder",
+  "crates/ardios-profile",
+  "crates/ardios-shell",
+  "crates/ardios-sync-link",
+  "crates/ardios-sync-merge",
+  "crates/ardios-browsing-core",
+  "crates/ardios-sync-protocol",
+  "crates/ardios-omnibox",
+  "crates/ardios-content-rules",
+  "crates/ardios-mobile-sync",
+  "crates/ardios-mobile-store",
+  "crates/ardios-storage",
+  "crates/ardios-mobile-ux",
+  "crates/ardios-mobile",
+  "crates/ardios-uniffi-bindgen",
+  "crates/ardios-hotpatch",
+  "crates/ardios-test-features",
+  "crates/ardios-dev-dylib",
   "third_party/gpui/gpui",
   "third_party/gpui/gpui_macos",
   "third_party/gpui/gpui_platform",
@@ -82,30 +82,30 @@ empty_enum_variants_with_brackets = "deny"
 match_wildcard_for_single_variants = "deny"
 
 [workspace.dependencies]
-ardia-theme = { path = "crates/ardia-theme" }
-ardia-state = { path = "crates/ardia-state" }
-ardia-engine = { path = "crates/ardia-engine" }
-ardia-ui = { path = "crates/ardia-ui" }
-ardia-telemetry = { path = "crates/ardia-telemetry" }
-ardia-flight-recorder = { path = "crates/ardia-flight-recorder" }
-ardia-profile = { path = "crates/ardia-profile" }
-ardia-shell = { path = "crates/ardia-shell" }
-ardia-sync-merge = { path = "crates/ardia-sync-merge" }
-ardia-browsing-core = { path = "crates/ardia-browsing-core" }
-ardia-sync-protocol = { path = "crates/ardia-sync-protocol" }
-ardia-omnibox = { path = "crates/ardia-omnibox" }
-ardia-content-rules = { path = "crates/ardia-content-rules" }
-ardia-mobile-store = { path = "crates/ardia-mobile-store" }
-ardia-mobile-ux = { path = "crates/ardia-mobile-ux" }
+ardios-theme = { path = "crates/ardios-theme" }
+ardios-state = { path = "crates/ardios-state" }
+ardios-engine = { path = "crates/ardios-engine" }
+ardios-ui = { path = "crates/ardios-ui" }
+ardios-telemetry = { path = "crates/ardios-telemetry" }
+ardios-flight-recorder = { path = "crates/ardios-flight-recorder" }
+ardios-profile = { path = "crates/ardios-profile" }
+ardios-shell = { path = "crates/ardios-shell" }
+ardios-sync-merge = { path = "crates/ardios-sync-merge" }
+ardios-browsing-core = { path = "crates/ardios-browsing-core" }
+ardios-sync-protocol = { path = "crates/ardios-sync-protocol" }
+ardios-omnibox = { path = "crates/ardios-omnibox" }
+ardios-content-rules = { path = "crates/ardios-content-rules" }
+ardios-mobile-store = { path = "crates/ardios-mobile-store" }
+ardios-mobile-ux = { path = "crates/ardios-mobile-ux" }
 ardia-sync-core = { path = "packages/core-rs/crates/ardia-sync-core", default-features = false }
-ardia-import-readers = { path = "crates/ardia-import-readers" }
-ardia-fs = { path = "crates/ardia-fs" }
-ardia-platform = { path = "crates/ardia-platform" }
-ardia-units = { path = "crates/ardia-units" }
-ardia-sync = { path = "crates/ardia-sync" }
-ardia-sync-link = { path = "crates/ardia-sync-link" }
-ardia-webkit = { path = "crates/ardia-webkit" }
-ardia-dev-dylib = { path = "crates/ardia-dev-dylib" }
+ardios-import-readers = { path = "crates/ardios-import-readers" }
+ardios-fs = { path = "crates/ardios-fs" }
+ardios-platform = { path = "crates/ardios-platform" }
+ardios-units = { path = "crates/ardios-units" }
+ardios-sync = { path = "crates/ardios-sync" }
+ardios-sync-link = { path = "crates/ardios-sync-link" }
+ardios-webkit = { path = "crates/ardios-webkit" }
+ardios-dev-dylib = { path = "crates/ardios-dev-dylib" }
 ardia-import-core = { path = "packages/core-rs/crates/ardia-import-core" }
 ardia-crypto = { path = "packages/core-rs/crates/ardia-crypto", default-features = false }
 ardia-update-core = { path = "packages/core-rs/crates/ardia-update-core", default-features = false }
@@ -149,13 +149,13 @@ panic = "unwind"
 debug = "line-tables-only"
 incremental = false
 
-[profile.mobile.package.ardia-omnibox]
+[profile.mobile.package.ardios-omnibox]
 opt-level = 3
 
-[profile.mobile.package.ardia-mobile-sync]
+[profile.mobile.package.ardios-mobile-sync]
 opt-level = 3
 
-[profile.mobile.package.ardia-sync-merge]
+[profile.mobile.package.ardios-sync-merge]
 opt-level = 3
 
 [profile.dev]
@@ -172,16 +172,16 @@ debug = "line-tables-only"
 [profile.test.package.gpui]
 opt-level = 1
 
-[profile.test.package.ardia-state]
+[profile.test.package.ardios-state]
 opt-level = 2
 
-[profile.test.package.ardia-sync]
+[profile.test.package.ardios-sync]
 opt-level = 2
 
-[profile.test.package.ardia-sync-merge]
+[profile.test.package.ardios-sync-merge]
 opt-level = 2
 
-[profile.test.package.ardia-storage]
+[profile.test.package.ardios-storage]
 opt-level = 2
 
 [profile.dev-hot]
@@ -217,11 +217,11 @@ debug = 0
 opt-level = 2
 debug = 0
 
-[profile.dev-fast.package.ardia-state]
+[profile.dev-fast.package.ardios-state]
 opt-level = 2
 debug = 0
 
-[profile.dev-fast.package.ardia-engine]
+[profile.dev-fast.package.ardios-engine]
 opt-level = 2
 debug = 0
 

@@ -82,7 +82,7 @@ as `pending` and don't fail. `tools/lint-rules/allow.txt` lists statics and cons
 <reason>`). Both lists only shrink: a full scan fails on an entry in either one that no finding matches, so fixed code
 takes its entry with it, and a new finding in a listed file still needs its own entry in `allow.txt` or a fix.
 
-`process-wide-view-state` flags a mutable `static` in `ardia-ui` (atomics, `Mutex`, `RwLock`, cells, `static mut`, and a `OnceLock` whose `set()` the file calls).
+`process-wide-view-state` flags a mutable `static` in `ardios-ui` (atomics, `Mutex`, `RwLock`, cells, `static mut`, and a `OnceLock` whose `set()` the file calls).
 Every window and every parallel test shares it, so one's write changes another's (#5490). Keep the state on the view,
 entity or task that owns it. Only an id generator, a cache keyed by its inputs, or state the app truly has once goes in
 `allow.txt`. `thread_local!` isn't flagged, because each test runs on its own thread.
@@ -112,7 +112,7 @@ only this check uses: `path.exists()`, `file.metadata()`, `write_all`, `child.wa
 `status()` or `output()` counts only on a command, `is_file()` doesn't count on metadata already read, and nothing
 followed by `.await` counts.
 
-**Shared helpers count as blocking calls.** A call to a function that can block in `ardia-fs`, `DataDir`, the secret stores
+**Shared helpers count as blocking calls.** A call to a function that can block in `ardios-fs`, `DataDir`, the secret stores
 or one of the other shared file helpers (`sharedHelpers` in the script) is reported in the function that uses it, never
 inside the helper. So accepting one user of `durable::replace` says nothing about the next one.
 
@@ -120,7 +120,7 @@ inside the helper. So accepting one user of `durable::replace` says nothing abou
 
 ```
 <file>::<function> from <caller> <calls> <reason>
-crates/ardia-app/src/report.rs::files_of from files metadata*2 draft files of the problem report, when it opens, previews, records or closes (#13501)
+crates/ardios-app/src/report.rs::files_of from files metadata*2 draft files of the problem report, when it opens, previews, records or closes (#13501)
 ```
 
 `<caller>` is a function in the same file, `<file>::<function>` elsewhere, or `main` when the function is itself
@@ -176,7 +176,7 @@ See [Strict mode](../../scripts/benchmarks/perf/README.md#gpui-strict-mode-debug
 
 ## 4. Scale gate (frames per interaction)
 
-`crates/ardia-ui/tests/scale/cases.rs` opens a real browser window on the headless GPUI platform with a generated session
+`crates/ardios-ui/tests/scale/cases.rs` opens a real browser window on the headless GPUI platform with a generated session
 the size of a heavy profile (4 spaces, 50 tabs, 18 groups, tiles and pinned rows each, two spaces ending on a new tab
 page) and again at 4x, delivers display frames the way the display link does (one 8.3 ms step of the animation clock
 per frame) and counts, per interaction, the frames drawn before the window goes quiet, the time each took and the
@@ -192,8 +192,8 @@ callers, and the element id of a looping `with_animation`), recorded by GPUI's t
 but never gated, so the result doesn't depend on the machine's load.
 
 ```sh
-cargo test -p ardia-ui --release --test scale                                   # the gate
-ARDIA_SCALE_SESSION_DIR=<copy of a data dir> cargo test -p ardia-ui --release --test scale   # report on a real session
+cargo test -p ardios-ui --release --test scale                                   # the gate
+ARDIA_SCALE_SESSION_DIR=<copy of a data dir> cargo test -p ardios-ui --release --test scale   # report on a real session
 ```
 
 A new surface joins the gate as one more `interact(..)` call in `measure` with its budget. Run the session form on a
@@ -202,7 +202,7 @@ copy of the profile that lags (never the live one) to see which interaction and 
 
 ## Native quit questions on macOS
 
-`scripts/gpui-checks.sh dialogs` runs `cargo test --locked -p ardia-app --test macos_harnesses -- quit_question_attached` on macOS.
+`scripts/gpui-checks.sh dialogs` runs `cargo test --locked -p ardios-app --test macos_harnesses -- quit_question_attached` on macOS.
 It uses an attached GPUI application, the real AppKit quit warning and the coordinator's engine-event pump.
 It waits for the native window and its Quit and suppression controls, then ends that quit with
 `terminateUnanswered` from a native timer that also runs the shell pump. The alert must become invisible without an answer.

@@ -199,7 +199,7 @@ export function nearestSymbols(listing, offsets) {
 
 export const plainName = (name) => name.replace(/::h[0-9a-f]{16}$/, "").replace(/\[[0-9a-f]{12,16}\]/g, "");
 
-const OURS = /\/(ardia|chrome|libardia_app[^/]*)$/;
+const OURS = /\/(ardia|chrome|libardi(?:a|os)_app[^/]*)$/;
 
 export class Namer {
   constructor(symbols = [], tools = { nm: "nm", filter: "c++filt" }) {

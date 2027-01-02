@@ -98,7 +98,7 @@ Measured materials (our own non-activating panels over solid backdrops; sRGB; ac
   (`pageFrameZeroInFullScreen`, `pageFrameZeroWhenTabsHidden`): the first drops the effective inset to 0 in macOS full
   screen while the menu bar isn't shown over the window, so pointing at the top edge or setting the menu bar to never
   hide brings the frame back (#4778); the second drops it when full screen and Auto-Hide Tabs are both on, menu bar or
-  not (`page_frame_inset` in `crates/ardia-theme/src/layout.rs`); borderless wins over both. The Mac app reads `NSMenu.menuBarVisible()` for a window on the
+  not (`page_frame_inset` in `crates/ardios-theme/src/layout.rs`); borderless wins over both. The Mac app reads `NSMenu.menuBarVisible()` for a window on the
   active Space whose screen holds the pointer (or has a camera housing), or sees the window span its screen and stop below the menu bar (never hide;
   the camera housing's safe area doesn't count), again on HIToolbox's menu bar shown and hidden events and on Space changes (`full_screen_menu_bar.rs`).
   Otherwise the slider still applies. The inset applies at the window's edges, below the top strip's
@@ -114,7 +114,7 @@ Measured materials (our own non-activating panels over solid backdrops; sRGB; ac
   10 pt. Past 6 pt the gap at the corner's diagonal grows a little wider than at the edges, which reads better than a
   near-square card. The peek's (the floating sidebar's) is the same formula with its side as the gap, so its corners nest in the window's too, and never drops below 8 pt (`max(8, …)`). The floating top strip keeps the concentric radius. Native page masks,
   split panes and their focus ring, Little Ardia's bottom corners (its top corners keep at least 6 pt under the bar)
-  and onboarding's mock window use the same formula (`PageFrame::concentric` in `crates/ardia-theme/src/layout.rs`). The traffic lights stay 21 pt below the
+  and onboarding's mock window use the same formula (`PageFrame::concentric` in `crates/ardios-theme/src/layout.rs`). The traffic lights stay 21 pt below the
   card's top (y = frame + 21; the compact toolbar lifts them as before). The sidebar's header and its first row rise by
   the same lift (`sidebarHeaderOf`, `firstRowTopOf` in `components/sidebar/geometry.ts`; issue #1364), so the first tab or
   Top Apps tile stays 24 pt below the lights; with the address bar in the sidebar the lights are fixed and so is the
@@ -339,7 +339,7 @@ screen capture (frames 8–33 ms apart, most 17), so timings are ±1 frame. Edge
   100 ms, ~98 % at 200 ms). A press mid-slide turns it back from where it is at the speed it had. The page follows the
   card's edge and resizes with it on each frame. Split panes always resize together. A single page can skip
   intermediate layouts at its undocked width if its last resize took longer than the slide.
-- Ours (`ardia_theme::motion`: `PEEK_IN_MS`, `Spring::SIDEBAR_DOCK`; `crates/ardia-ui/src/window/dock_motion.rs`),
+- Ours (`ardios_theme::motion`: `PEEK_IN_MS`, `Spring::SIDEBAR_DOCK`; `crates/ardios-ui/src/window/dock_motion.rs`),
   behind `sidebarSlide`.
 
 #### Arc note: Clear above the unpinned tabs (Arc's bundle and a user's screenshot, 2026-10-16)
@@ -398,7 +398,7 @@ recording: of three unpinned tabs, the two unselected close and the selected one
   `checkmark.circle.fill`, as Dia's do. Both icons animate after Dia's `ToastLinkCopiedIconView` and
   `ToastTabCreatedIconView` (`popovers/toast_motion.rs`), timed from the first visible frame. Every frame shows parts
   of the real SF Symbol raster, clipped or scaled, never a redrawn copy, so the last moving frame is the resting glyph
-  pixel for pixel (`crates/ardia-app/tests/macos_integration/toast_icons.rs`, at 1x and 2x, light and dark, interface scales 0.8 to
+  pixel for pixel (`crates/ardios-app/tests/macos_integration/toast_icons.rs`, at 1x and 2x, light and dark, interface scales 0.8 to
   1.5, with the icon on a half point). The icon paints its own raster through clips (`IconElement::in_pieces`), so
   the pieces share the resting glyph's exact placement:
   - Copied: the filled circle (`circle.fill`) grows from a dot at 180 ms over 160 ms (quadratic ease-out, no

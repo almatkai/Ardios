@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
-const source = readFileSync(fileURLToPath(new URL("../crates/ardia-app/assets/page-header-drag.js", import.meta.url)), "utf8");
+const source = readFileSync(fileURLToPath(new URL("../crates/ardios-app/assets/page-header-drag.js", import.meta.url)), "utf8");
 
 const element = (tagName, { role = null, style = {}, text = null, editable = false } = {}, parentElement = null) => ({
   tagName,

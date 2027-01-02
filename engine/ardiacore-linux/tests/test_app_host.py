@@ -149,7 +149,7 @@ class LinuxAppHostTests(unittest.TestCase):
 
 
     def test_copied_engine_api_header_matches_canonical_crate_header(self):
-        canonical = (REPO / 'crates/ardia-engine/include/ardia_engine_api.h').read_bytes()
+        canonical = (REPO / 'crates/ardios-engine/include/ardia_engine_api.h').read_bytes()
         copied = (LINUX / 'public/ardia_engine_api.h').read_bytes()
         self.assertEqual(copied, canonical)
 

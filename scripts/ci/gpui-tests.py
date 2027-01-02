@@ -95,45 +95,45 @@ MACOS_APP_CASES = (
     "window_layers",
 )
 MACOS_HARNESSES = {
-    "ardia-app": ("macos_harnesses",),
-    "ardia-engine": (
+    "ardios-app": ("macos_harnesses",),
+    "ardios-engine": (
         "appkit_main_thread",
         "framework_load",
     ),
-    "ardia-ui": ("scale", "shots"),
+    "ardios-ui": ("scale", "shots"),
     "gpui_macos": ("window_zoom",),
 }
 NON_MACOS_HARNESSES = {
-    "ardia-app": frozenset({"refusal_dialog_attached"}),
-    "ardia-app-host": frozenset({"fake_engine"}),
-    "ardia-test-features": frozenset({"focused_attached_windows"}),
+    "ardios-app": frozenset({"refusal_dialog_attached"}),
+    "ardios-app-host": frozenset({"fake_engine"}),
+    "ardios-test-features": frozenset({"focused_attached_windows"}),
 }
 LINUX_HARNESSES = (
     ("gpui_platform", "attached_linux"),
-    ("ardia-app", "refusal_dialog_attached"),
-    ("ardia-app-host", "fake_engine"),
-    ("ardia-ui", "shots"),
+    ("ardios-app", "refusal_dialog_attached"),
+    ("ardios-app-host", "fake_engine"),
+    ("ardios-ui", "shots"),
 )
 WINDOWS_ATTACHED = ("gpui_platform", "attached_windows")
 WINDOWS_HARNESSES = (
     WINDOWS_ATTACHED,
-    ("ardia-app", "refusal_dialog_attached"),
-    ("ardia-app-host", "fake_engine"),
+    ("ardios-app", "refusal_dialog_attached"),
+    ("ardios-app-host", "fake_engine"),
 )
-WINDOWS_FOCUSED_ATTACHED = ("ardia-test-features", "focused_attached_windows")
+WINDOWS_FOCUSED_ATTACHED = ("ardios-test-features", "focused_attached_windows")
 WINDOWS_PLATFORM_HARNESSES = (WINDOWS_ATTACHED,)
 MACOS_HEADLESS_HARNESSES = frozenset({
-    ("ardia-engine", "appkit_main_thread"),
-    ("ardia-engine", "framework_load"),
-    ("ardia-ui", "scale"),
-    ("ardia-ui", "shots"),
+    ("ardios-engine", "appkit_main_thread"),
+    ("ardios-engine", "framework_load"),
+    ("ardios-ui", "scale"),
+    ("ardios-ui", "shots"),
     ("gpui_macos", "window_zoom"),
 })
-MACOS_OWN_LANE_HARNESSES = frozenset({("ardia-app", "webkit_native"), ("ardia-app", "webkit_tab_stores")})
+MACOS_OWN_LANE_HARNESSES = frozenset({("ardios-app", "webkit_native"), ("ardios-app", "webkit_tab_stores")})
 MACOS_SCALE_PARTS = ("owner", "auto-hiding-sidebar", "tabs-on-top")
 WINDOWS_RACE_LAB_PREFIX = "race_lab::"
 WINDOWS_RACE_LAB_THREADS = 2
-MACOS_ENGINE_PROBES = "ardia-engine/integration/macos::"
+MACOS_ENGINE_PROBES = "ardios-engine/integration/macos::"
 MACOS_ENGINE_PROBE_WEIGHTS = (
     ("macos::kept_panels::", 1400),
     ("macos::pip_auto_reopen::", 600),
@@ -141,11 +141,11 @@ MACOS_ENGINE_PROBE_WEIGHTS = (
 )
 MACOS_ISOLATED_TESTS = (
     MACOS_ENGINE_PROBES,
-    "ardia-app/ardia_app/platform::messaging::tests::macos::launch_sync_writes_manifests_synchronously_before_returning_and_hits_warm_stamp",
-    "ardia-app/ardia_app/platform::power_up::platform::glow_timing::",
-    "ardia-app/integration/dev_hot_tokens::",
-    "ardia-app/integration/platform::dev_hot_tokens::",
-    "ardia-app/integration/profile_move_decline::",
+    "ardios-app/ardios_app/platform::messaging::tests::macos::launch_sync_writes_manifests_synchronously_before_returning_and_hits_warm_stamp",
+    "ardios-app/ardios_app/platform::power_up::platform::glow_timing::",
+    "ardios-app/integration/dev_hot_tokens::",
+    "ardios-app/integration/platform::dev_hot_tokens::",
+    "ardios-app/integration/profile_move_decline::",
     "gpui_apple/gpui_apple/metal_renderer::tests::a_hidden_window_keeps_exactly_its_current_chrome",
     "gpui_macos/gpui_macos/metal_prewarm::tests::first_",
     "gpui_macos/gpui_macos/window::layout_writes::",
@@ -305,9 +305,9 @@ LIBTEST_SINGLETON_WEIGHTS = (
 )
 LINUX_HARNESS_WEIGHTS = {
     ("gpui_platform", "attached_linux"): 650,
-    ("ardia-app", "refusal_dialog_attached"): 650,
-    ("ardia-app-host", "fake_engine"): 650,
-    ("ardia-ui", "shots"): 1950,
+    ("ardios-app", "refusal_dialog_attached"): 650,
+    ("ardios-app-host", "fake_engine"): 650,
+    ("ardios-ui", "shots"): 1950,
 }
 LIBTEST_SECRET_SERVICE_WEIGHT = 8
 LIBTEST_CHUNK_CHARS = 12000
@@ -318,39 +318,39 @@ LIBTEST_FAILURE = re.compile(r"^---- (\S+) stdout ----$", re.MULTILINE)
 LIBTEST_LATE_OUTCOME = re.compile(r"^(?:ok|FAILED|ignored)\b")
 UTF8_OUTPUT = {"encoding": "utf-8", "errors": "replace"}
 LIBTEST_LIST_SUMMARY = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
-MACOS_APP_HARNESS = ("ardia-app", "macos_harnesses")
+MACOS_APP_HARNESS = ("ardios-app", "macos_harnesses")
 MACOS_ATTACHED_HARNESSES = frozenset({("gpui_platform", "attached_macos")})
-MACOS_RENDERER_FREE_SCALE = ("ardia-ui", "scale")
+MACOS_RENDERER_FREE_SCALE = ("ardios-ui", "scale")
 MACOS_ATTACHED_COMPATIBLE_TARGETS = frozenset({
-    ("ardia-fs", "ardia_fs"),
-    ("ardia-hotpatch", "ardia-hotpatch"),
-    ("ardia-import-readers", "ardia_import_readers"),
-    ("ardia-platform", "ardia_platform"),
-    ("ardia-profile", "ardia_profile"),
-    ("ardia-sync", "ardia_sync"),
+    ("ardios-fs", "ardios_fs"),
+    ("ardios-hotpatch", "ardios-hotpatch"),
+    ("ardios-import-readers", "ardios_import_readers"),
+    ("ardios-platform", "ardios_platform"),
+    ("ardios-profile", "ardios_profile"),
+    ("ardios-sync", "ardios_sync"),
     ("gpui", "gpui"),
 })
 MACOS_ATTACHED_COMPATIBLE_MODULES = (
-    "ardia-app/integration/platform::bundle_script::",
-    "ardia-app/ardia_app/platform::adversarial_tests::macos::",
-    "ardia-app/ardia_app/platform::folder_watch::tests::",
-    "ardia-app/ardia_app/platform::update_prewarm::tests::",
+    "ardios-app/integration/platform::bundle_script::",
+    "ardios-app/ardios_app/platform::adversarial_tests::macos::",
+    "ardios-app/ardios_app/platform::folder_watch::tests::",
+    "ardios-app/ardios_app/platform::update_prewarm::tests::",
 )
 FILESYSTEM_CALL = re.compile(
     r"\b(?:symlink(?:_dir|_file)?|link_dir|links::link|hard_link|canonicalize|same_folder(?:_in)?|dir_identity_match)\("
 )
-MACOS_ONLY_TEST_CRATES = frozenset({"gpui_macos", "gpui_apple", "ardia-webkit", "ardia-hotpatch", "ardia-platform"})
-WINDOWS_ONLY_TEST_CRATES = frozenset({"gpui_windows", "ardia-platform"})
+MACOS_ONLY_TEST_CRATES = frozenset({"gpui_macos", "gpui_apple", "ardios-webkit", "ardios-hotpatch", "ardios-platform"})
+WINDOWS_ONLY_TEST_CRATES = frozenset({"gpui_windows", "ardios-platform"})
 LINUX_TESTS_MANIFEST = "manifest.json"
 LINUX_TESTS_ARCHIVE = "linux-tests.tar.zst"
 LINUX_ZSTD_WINDOW = "--long=27"
 STICKY_PRUNE_CUTOFF_SECONDS = 43200
 CLIPPY_INCREMENTAL_UNITS = (
-    ("ardia_app-", 2), ("ardia_ui-", 1), ("integration-", 2), ("macos_harnesses-", 1),
-    ("ardia_engine-", 2), ("ardia_state-", 1), ("ardia_webkit-", 2),
+    ("ardios_app-", 2), ("ardios_ui-", 1), ("integration-", 2), ("macos_harnesses-", 1),
+    ("ardios_engine-", 2), ("ardios_state-", 1), ("ardios_webkit-", 2),
 )
 WINDOWS_INCREMENTAL_UNITS = (
-    ("ardia_app-", 2), ("ardia_ui-", 2), ("ardia_state-", 2), ("ardia_engine-", 2), ("integration-", 1),
+    ("ardios_app-", 2), ("ardios_ui-", 2), ("ardios_state-", 2), ("ardios_engine-", 2), ("integration-", 1),
 )
 WINDOWS_TESTS_MANIFEST = "manifest.json"
 WINDOWS_TESTS_ARCHIVE = "tests.tar.zst"
@@ -379,14 +379,14 @@ def expected_macos_harnesses(packages, *, run_visual=False, run_attached=False, 
         missing = sorted(set(MACOS_HARNESSES.get(package, ())) - actual)
         if missing:
             raise ValueError(f"{package} is missing declared macOS harness(es): {missing}")
-    if "ardia-app" in packages:
-        harnesses += [("ardia-app", name) for name in MACOS_HARNESSES["ardia-app"]]
-    if "ardia-engine" in packages:
-        harnesses += [("ardia-engine", name) for name in MACOS_HARNESSES["ardia-engine"]]
+    if "ardios-app" in packages:
+        harnesses += [("ardios-app", name) for name in MACOS_HARNESSES["ardios-app"]]
+    if "ardios-engine" in packages:
+        harnesses += [("ardios-engine", name) for name in MACOS_HARNESSES["ardios-engine"]]
     if "gpui_macos" in packages:
         harnesses += [("gpui_macos", name) for name in MACOS_HARNESSES["gpui_macos"]]
-    if run_visual and "ardia-ui" in packages:
-        harnesses += [("ardia-ui", name) for name in MACOS_HARNESSES["ardia-ui"]]
+    if run_visual and "ardios-ui" in packages:
+        harnesses += [("ardios-ui", name) for name in MACOS_HARNESSES["ardios-ui"]]
     if run_attached:
         harnesses.append(("gpui_platform", "attached_macos"))
     return harnesses
@@ -414,14 +414,14 @@ def capture(command, show=False, *, env=None):
 def package_flags(packages, harnesses=()):
     build_packages = sorted(set(packages) | {pkg for pkg, _ in harnesses})
     flags = [arg for package in build_packages for arg in ("-p", package)]
-    for package in ("ardia-import-readers", "ardia-fs", "ardia-platform", "ardia-sync", "ardia-webkit", "ardia-state", "ardia-theme"):
+    for package in ("ardios-import-readers", "ardios-fs", "ardios-platform", "ardios-sync", "ardios-webkit", "ardios-state", "ardios-theme"):
         if package in build_packages:
             flags += ["--features", f"{package}/test-hooks"]
-    if "ardia-test-features" in build_packages:
-        flags += ["--features", "ardia-test-features/harnesses"]
+    if "ardios-test-features" in build_packages:
+        flags += ["--features", "ardios-test-features/harnesses"]
     harness_set = set(harnesses)
-    if ("ardia-app", "refusal_dialog_attached") in harness_set:
-        flags += ["--features", "ardia-app/attached-harness"]
+    if ("ardios-app", "refusal_dialog_attached") in harness_set:
+        flags += ["--features", "ardios-app/attached-harness"]
     if ("gpui_platform", "attached_linux") in harness_set:
         flags += ["--features", "gpui_platform/x11"]
     return flags
@@ -445,13 +445,13 @@ def cargo_profile_flags(*, focused_macos=False, focused=False):
             "--config", "profile.test.package.gpui.opt-level=1",
         ]
         if focused or focused_macos:
-            for package in ("ardia-state", "ardia-storage", "ardia-sync", "ardia-sync-merge"):
+            for package in ("ardios-state", "ardios-storage", "ardios-sync", "ardios-sync-merge"):
                 flags += ["--config", f"profile.test.package.{package}.opt-level=0"]
         else:
             flags += [
-                "--config", "profile.test.package.ardia-state.opt-level=2",
-                "--config", "profile.test.package.ardia-sync.opt-level=2",
-                "--config", "profile.test.package.ardia-sync-merge.opt-level=2",
+                "--config", "profile.test.package.ardios-state.opt-level=2",
+                "--config", "profile.test.package.ardios-sync.opt-level=2",
+                "--config", "profile.test.package.ardios-sync-merge.opt-level=2",
             ]
         extra = os.environ.get("GPUI_TEST_EXTRA_CONFIG", "").strip()
         if extra:
@@ -586,7 +586,7 @@ def cargo_units(directory, active, *, test_cache=False):
                         copy.samefile(artifact) or filecmp.cmp(copy, artifact, shallow=False)
                     ):
                         selected = True
-                        if package == "ardia-app" and path.stem == "bin-ardia":
+                        if package == "ardios-app" and path.stem == "bin-ardia":
                             active.add(copy)
             else:
                 unit = folder
@@ -905,7 +905,7 @@ def prune_stale_artifacts(active, directories=None, *, focused_packages=(), cuto
         for name in ("ardia", "ardia.exe"):
             app = debug / name
             if app in active and app.is_file() and any(
-                output in active and output.is_file() for output in debug.glob(f"build/ardia-app/*/out/{name}")
+                output in active and output.is_file() for output in debug.glob(f"build/ardios-app/*/out/{name}")
             ):
                 removed["promoted app"] += app.stat().st_size
                 app.unlink()
@@ -1030,7 +1030,7 @@ def prune_sticky(root, *, budget=20 * 2**30, package_messages=()):
     if package_messages:
         app, verifier = package_messages
         graphs = (
-            sticky_package_graph(app, (root / "target", root / "target-zigbuild"), "libardia_app_host.rlib"),
+            sticky_package_graph(app, (root / "target", root / "target-zigbuild"), "libardios_app_host.rlib"),
             sticky_package_graph(verifier, root / "core-rs-target", "ardia-update-verify"),
         )
         for active, trees in graphs:
@@ -1427,7 +1427,7 @@ def build_all_tests(
                         runtime.add(Path(message["executable"]))
         if reason == "build-script-executed":
             package_id = message.get("package_id", "").replace("\\", "/")
-            if "/ardia-app#" in package_id or "#ardia-app@" in package_id:
+            if "/ardios-app#" in package_id or "#ardios-app@" in package_id:
                 translate_builds.append(message)
         elif reason == "compiler-artifact" and message.get("executable"):
             profile = message.get("profile") or {}
@@ -1459,9 +1459,9 @@ def build_all_tests(
         gate.finish()
     if require_translate_shim:
         if not translate_builds or any("translate_shim" not in build.get("cfgs", ()) for build in translate_builds):
-            raise ValueError("ardia-app must build and link the translation shim on macOS")
+            raise ValueError("ardios-app must build and link the translation shim on macOS")
         if any("popover_shim" not in build.get("cfgs", ()) for build in translate_builds):
-            raise ValueError("ardia-app must build and link the native popovers on macOS")
+            raise ValueError("ardios-app must build and link the native popovers on macOS")
     missing = [pair for pair in expected_harnesses if pair not in harnesses]
     if missing:
         raise ValueError(f"compiled test build omitted harness binary: {missing}")
@@ -1737,7 +1737,7 @@ def run_logged(command, *, cwd, env, timeout, label, capture_output=True, cancel
 DID_NOTHING = re.compile(r"^(?:[\w-]+: )?(?:skipped\b|skipping\b|[\w-]+ rendered nothing\b).*$", re.MULTILINE)
 IDLE_HARNESSES = {"framework_load": "#13277"}
 ISSUES_URL = "https://github.com/ardia-browser/ardia/issues"
-GOLDEN_IMAGES = ("ardia-ui", "shots")
+GOLDEN_IMAGES = ("ardios-ui", "shots")
 
 
 def golden_images_env():
@@ -2194,16 +2194,16 @@ def discover_selectors(package, root=REPO, *, platform="macos"):
     crate_dir = package_dir(package, root)
     filesystem = platform == "macos" and package in planner_cfg_helpers().MACOS_FILESYSTEM_CRATES
     src_prefixes, src_tests = scan_source_tree(crate_dir / "src", platform, filesystem=filesystem)
-    if platform == "macos" and package == "ardia-fs":
+    if platform == "macos" and package == "ardios-fs":
         src_prefixes.update({"atomic::", "beneath::", "file_coordination::", "opened_file::", "posix::"})
-    if platform == "windows" and package == "ardia-fs":
+    if platform == "windows" and package == "ardios-fs":
         src_prefixes.update({"atomic::", "beneath::", "opened_file::"})
-    if platform in ("macos", "windows") and package == "ardia-app":
+    if platform in ("macos", "windows") and package == "ardios-app":
         src_tests.update({
             ("host_window::conformance", "native_bridge_conforms_for_absent_windows_and_current_capabilities"),
             ("popup_host::conformance", "native_host_matches_the_current_desktop"),
         })
-    if platform == "windows" and package == "ardia-app":
+    if platform == "windows" and package == "ardios-app":
         src_tests.update({
             ("hosted_desktop::tests", "nothing_starts_after_a_quit_that_ran_out_of_time_to_save"),
             ("hosted_desktop::tests", "what_starts_after_a_quit_starts_once_the_session_is_saved"),
@@ -2508,7 +2508,7 @@ def libtest_test_weight(name, package=""):
             return weight
     if "secret_service" in name:
         return LIBTEST_SECRET_SERVICE_WEIGHT
-    if package == "ardia-ui":
+    if package == "ardios-ui":
         return 2
     return 1
 
@@ -2631,8 +2631,8 @@ def macos_libtest_jobs(standard, packages, *, focused=False, selectors=None, can
             )
         elif job.package == "gpui_apple" and job.target == "gpui_apple" and len(job.names) == 1:
             job.weight = MACOS_APPLE_SINGLETON_WEIGHTS.get(job.names[0], job.weight)
-        elif job.package == "ardia-app":
-            if job.target == "ardia_app" and len(job.names) == 1:
+        elif job.package == "ardios-app":
+            if job.target == "ardios_app" and len(job.names) == 1:
                 job.weight = MACOS_APP_SINGLETON_WEIGHTS.get(job.names[0], job.weight)
             for pattern, weight in MACOS_LIBTEST_WEIGHTS:
                 if weight > job.weight and any(pattern in name for name in job.names):
@@ -2686,7 +2686,7 @@ def unix_libtest_jobs(standard, packages, *, macos, selectors=None, cancelled=No
         singletons = [
             name for name in names if name not in serial_set and (
                 is_singleton_libtest(name) or (macos and f"{pkg}/{target}/{name}".startswith(MACOS_ISOLATED_TESTS))
-                or (macos and (pkg, target) == ("ardia-app", "ardia_app") and name in MACOS_APP_SINGLETON_WEIGHTS)
+                or (macos and (pkg, target) == ("ardios-app", "ardios_app") and name in MACOS_APP_SINGLETON_WEIGHTS)
             )
         ]
         isolated = serial_set | set(singletons)
@@ -2696,7 +2696,7 @@ def unix_libtest_jobs(standard, packages, *, macos, selectors=None, cancelled=No
             for chunk in libtest_chunks(serial, LIBTEST_RACE_CHUNK_TESTS)
         ]
         jobs += [LibtestJob(pkg, target, exe, manifest_dir, [name]) for name in singletons]
-        size = MACOS_INTEGRATION_CHUNK_TESTS if macos and (pkg, target) == ("ardia-app", "integration") else chunk_size
+        size = MACOS_INTEGRATION_CHUNK_TESTS if macos and (pkg, target) == ("ardios-app", "integration") else chunk_size
         jobs += [LibtestJob(pkg, target, exe, manifest_dir, chunk) for chunk in libtest_chunks(rest, size)]
     if not expected and not macos:
         raise ValueError(
@@ -2727,7 +2727,7 @@ def windows_libtest_jobs(standard, packages, *, focused=False, portable_packages
             skipped = {name for name in skipped if is_selected(selectors[pkg], target, name)}
         ignored |= {f"{pkg}/{target}/{name}" for name in skipped}
         expected |= {f"{pkg}/{target}/{name}" for name in names}
-        race = [name for name in names if pkg == "ardia-app" and "lib" in kinds and name.startswith(WINDOWS_RACE_LAB_PREFIX)]
+        race = [name for name in names if pkg == "ardios-app" and "lib" in kinds and name.startswith(WINDOWS_RACE_LAB_PREFIX)]
         racing = set(race)
         singletons = [
             name for name in names
@@ -3322,7 +3322,7 @@ LIBRARY_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
 
 
 def test_feature_packages(unify_packages):
-    return {"ardia-test-features"} if unify_packages else set()
+    return {"ardios-test-features"} if unify_packages else set()
 
 
 def build_scoped_tests(packages, harnesses, unify_packages, *, require_translate_shim=False, **options):
@@ -3376,7 +3376,7 @@ def focused_test_batches(workspace, packages, harnesses, selectors, *, platform,
     features = test_feature_packages(unify_packages)
     cargo_harnesses = {pair: pair for pair in harnesses}
     if (
-        platform == "windows" and features and "ardia-app" in allowed
+        platform == "windows" and features and "ardios-app" in allowed
         and "gpui_platform" not in allowed and WINDOWS_ATTACHED in cargo_harnesses
     ):
         cargo_harnesses[WINDOWS_ATTACHED] = WINDOWS_FOCUSED_ATTACHED
@@ -3465,7 +3465,7 @@ def build_focused_windows_tests(packages, harnesses, *, unify_packages=(), porta
         flags = package_flags(batch, [pair for pair in WINDOWS_HARNESSES if pair[0] in batch])
         cargo_harnesses = {pair: pair for pair in expected}
         if WINDOWS_FOCUSED_ATTACHED[1] in targets:
-            flags += ["--features", "ardia-test-features/focused-windows"]
+            flags += ["--features", "ardios-test-features/focused-windows"]
             cargo_harnesses[WINDOWS_ATTACHED] = WINDOWS_FOCUSED_ATTACHED
         if not targets or "--lib" in targets:
             library_packages.update(batch)
@@ -3746,7 +3746,7 @@ def macos_harness_commands(targets, executables):
     for pair in targets:
         if pair == MACOS_APP_HARNESS:
             for name in MACOS_APP_CASES:
-                commands[("ardia-app", name)] = (*executables[pair], name)
+                commands[("ardios-app", name)] = (*executables[pair], name)
         else:
             commands[pair] = executables[pair]
     return commands
@@ -3794,7 +3794,7 @@ def build_macos_tests(packages, harnesses, all_tests, unify_packages, active, st
         options.update(on_executable=streaming.linked, cancelled=streaming.cancelled)
     if all_tests:
         executables, standard, _ = build_scoped_tests(
-            packages, harnesses, unify_packages, require_translate_shim=("ardia-app" in packages), **options,
+            packages, harnesses, unify_packages, require_translate_shim=("ardios-app" in packages), **options,
         )
         return executables, standard, {}
 
@@ -3814,8 +3814,8 @@ def build_macos_tests(packages, harnesses, all_tests, unify_packages, active, st
             flags, expected, target_flags=targets, manifest_names=manifest_names, package_bins=bins, **options,
             focused_macos=True,
             require_translate_shim=(
-                "ardia-app" in packages and "ardia-app" in batch
-                and ("--lib" in targets or any(pkg == "ardia-app" for pkg, _ in expected))
+                "ardios-app" in packages and "ardios-app" in batch
+                and ("--lib" in targets or any(pkg == "ardios-app" for pkg, _ in expected))
             ),
         )
         executables.update(built)
@@ -3998,8 +3998,8 @@ def macos_prune_packages(packages, targets, *, all_tests=False):
         return set(packages)
     target_set = set(targets)
     prunable = set(packages)
-    if "ardia-ui" in prunable and not all(("ardia-ui", name) in target_set for name in MACOS_HARNESSES["ardia-ui"]):
-        prunable.discard("ardia-ui")
+    if "ardios-ui" in prunable and not all(("ardios-ui", name) in target_set for name in MACOS_HARNESSES["ardios-ui"]):
+        prunable.discard("ardios-ui")
     if "gpui_platform" in prunable and not MACOS_ATTACHED_HARNESSES.issubset(target_set):
         prunable.discard("gpui_platform")
     return prunable

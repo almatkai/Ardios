@@ -12,7 +12,7 @@ test("a Linux crash frame is looked up by its build ID and shown by name", () =>
   const wanted = unnamed([native]);
   assert.deepEqual(wanted, [{ uuid: LINUX, offset: 0x40 }]);
   assert.match(frameNamesSql("sandbox", wanted) ?? "", new RegExp(`uuid IN \\('${LINUX}'\\) AND offset IN \\(64\\)`));
-  assert.equal(frameLabel(native, new Map([[`${LINUX}+64`, { symbol: "ardia_ui::draw", delta: 8 }]])), "ardia_ui::draw + 8");
+  assert.equal(frameLabel(native, new Map([[`${LINUX}+64`, { symbol: "ardios_ui::draw", delta: 8 }]])), "ardios_ui::draw + 8");
 });
 
 test("only a whole Mac UUID or Linux build ID is ever put in the query", () => {

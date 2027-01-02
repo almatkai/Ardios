@@ -29,7 +29,7 @@ function sandbox(t) {
   mkdirSync(markers, { recursive: true });
   writeTool(join(bin, "uname"), `case "\${1:-}" in -m) echo arm64 ;; *) echo Darwin ;; esac`);
   writeTool(
-    join(target, "debug/ardia-hotpatch"),
+    join(target, "debug/ardios-hotpatch"),
     `[[ "\${1:-}" == watch ]] || exit 0
 trap 'exit 0' TERM
 printf '%s\\n' "$PPID" >"$DEV_HOT_TEST_MARKERS/$$"

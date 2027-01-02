@@ -3,7 +3,7 @@ name: Verus
 on:
   pull_request:
     paths: &verus
-      - "crates/ardia-sync-merge/**"
+      - "crates/ardios-sync-merge/**"
       - ".github/pdd-kit/**"
       - ".github/workflows/verus.yml"
   push:

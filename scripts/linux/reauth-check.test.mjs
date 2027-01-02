@@ -96,7 +96,7 @@ test("fieldChanges counts what typing drew in the dialog's field, not elsewhere"
 });
 
 test("the owner check lines the check reads are the ones linux_reauth.rs writes", () => {
-  const reauth = readFileSync(new URL("../../crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs", import.meta.url), "utf8");
+  const reauth = readFileSync(new URL("../../crates/ardios-app/src/sync_engine/actions/platform/linux_reauth.rs", import.meta.url), "utf8");
   assert.ok(reauth.includes('"[sync] device owner check on Linux: the engine answered {answer:?}"'));
   assert.match(reauth, /enum EngineAnswer \{\s+Granted,\s+Denied,\s+Unanswered,\s+\}/);
   const log = "x [sync] device owner check unavailable on Linux: no bus\ny [sync] device owner check on Linux: the engine answered Denied\nz other\n";
@@ -106,7 +106,7 @@ test("the owner check lines the check reads are the ones linux_reauth.rs writes"
 });
 
 test("only a refused question the log proves the engine dropped is a gap (#13236)", () => {
-  const reauth = readFileSync(new URL("../../crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs", import.meta.url), "utf8");
+  const reauth = readFileSync(new URL("../../crates/ardios-app/src/sync_engine/actions/platform/linux_reauth.rs", import.meta.url), "utf8");
   assert.ok(reauth.includes('"[sync] device owner check refused by the engine on Linux: {problem}"'));
   const answer = (name) => `[sync] device owner check on Linux: the engine answered ${name}`;
   const lost = "[sync] device owner check refused by the engine on Linux: ac_sync_owner_confirm: no reply";

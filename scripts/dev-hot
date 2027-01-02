@@ -6,11 +6,11 @@ usage() {
 Usage: scripts/dev-hot [options]
 
 Builds a hot-reloadable dev Ardia.app once (Cargo profile dev-hot, GPUI hot reload, rustc invocations
-captured by ardia-hotpatch), launches it on an isolated scratch profile, and keeps it running while
+captured by ardios-hotpatch), launches it on an isolated scratch profile, and keeps it running while
 you edit:
   Tier 1  dev-tokens.json in the profile folder: colors, spacing, radii, glass, motion and layout
           tokens apply live in under a millisecond
-  Tier 2  Rust edits in crates/ardia-ui, crates/ardia-theme and crates/ardia-app patch the running
+  Tier 2  Rust edits in crates/ardios-ui, crates/ardios-theme and crates/ardios-app patch the running
           app in place (one crate recompiled, a few object files relinked, state kept)
   Tier 3  struct, enum, static or public signature changes are caught before compiling; press r
 Keys: r rebuild and restart, t show tokens, x reset tokens, q or Ctrl-C quit.
@@ -101,7 +101,7 @@ data_dir="$(safe_profile_dir "$data_dir")" || exit 1
 out="$target_dir/gpui-app-hot"
 app="$out/Ardia.app"
 binary="$app/Contents/MacOS/ardia"
-hotpatch="$target_dir/debug/ardia-hotpatch"
+hotpatch="$target_dir/debug/ardios-hotpatch"
 cache="$target_dir/.hot-cache/rustc-invocations.json"
 tokens="$data_dir/dev-tokens.json"
 session=""
@@ -203,8 +203,8 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 build_hotpatch() {
-  say "building ardia-hotpatch"
-  ${slot[@]+"${slot[@]}"} env CARGO_TARGET_DIR="$target_dir" cargo build -p ardia-hotpatch --manifest-path "$repo/Cargo.toml" 7<&-
+  say "building ardios-hotpatch"
+  ${slot[@]+"${slot[@]}"} env CARGO_TARGET_DIR="$target_dir" cargo build -p ardios-hotpatch --manifest-path "$repo/Cargo.toml" 7<&-
 }
 
 captured() {
@@ -213,7 +213,7 @@ captured() {
 
 build_app() {
   local crate_dir name
-  for name in ardia_ui ardia_theme ardia_app; do
+  for name in ardios_ui ardios_theme ardios_app; do
     crate_dir="$repo/crates/${name//_/-}"
     captured "$name" || touch "$crate_dir/src/lib.rs"
   done
@@ -281,7 +281,7 @@ while true; do
   watcher=$!
   if ! wait_for_watcher; then
     stop_watcher
-    fail "ardia-hotpatch stopped before it listened on $socket, so Ardia wasn't launched"
+    fail "ardios-hotpatch stopped before it listened on $socket, so Ardia wasn't launched"
   fi
   if ! launch_app; then
     stop_watcher

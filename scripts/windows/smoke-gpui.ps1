@@ -158,7 +158,7 @@ $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
 $psi.EnvironmentVariables["ARDIA_BACKGROUND"] = "1"
 $psi.EnvironmentVariables["ARDIA_DATA_DIR"] = $dataDir
-$psi.EnvironmentVariables["RUST_LOG"] = "info,ardia_app=debug"
+$psi.EnvironmentVariables["RUST_LOG"] = "info,ardios_app=debug"
 if (-not $NoFeatures) { $psi.EnvironmentVariables["ARDIA_REMOTE_DEBUGGING_PORT"] = "$cdpPort" }
 
 $proc = New-Object System.Diagnostics.Process

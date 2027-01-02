@@ -495,11 +495,11 @@ jobs:
           update_verify=$(cat "$work/update-verify.path")
           bins="$RUNNER_TEMP/linux-bins"
           mkdir -p "$bins" "$RUNNER_TEMP/linux-bins-archive"
-          cp "$app_lib" "$bins/libardia_app_host.so"
-          archive_files=(libardia_app_host.so ardia-update-verify)
+          cp "$app_lib" "$bins/libardios_app_host.so"
+          archive_files=(libardios_app_host.so ardia-update-verify)
           if [ "${ARDIA_SKIP_SYMBOLS:-0}" != 1 ]; then
-            cp "$app_lib.debug" "$bins/libardia_app_host.so.debug"
-            archive_files+=(libardia_app_host.so.debug)
+            cp "$app_lib.debug" "$bins/libardios_app_host.so.debug"
+            archive_files+=(libardios_app_host.so.debug)
           fi
           cp "$update_verify" "$bins/ardia-update-verify"
           if [[ "$STICKY_WRITER" == success ]]; then
@@ -735,7 +735,7 @@ jobs:
           nohup bash -s >"$RUNNER_TEMP/package.log" 2>&1 <<'EOF' &
           rc=0
           DPKG_DEB_THREADS_MAX=$(nproc) scripts/linux/release.sh --cpu "$CPU" "$VERSION" \
-            --engine "$ENGINE_DIR" --app-lib "$RUNNER_TEMP/linux-bins/libardia_app_host.so" \
+            --engine "$ENGINE_DIR" --app-lib "$RUNNER_TEMP/linux-bins/libardios_app_host.so" \
             --ubo-dir "$UBO_DIR" --update-verify "$RUNNER_TEMP/linux-bins/ardia-update-verify" \
             --out "$RUNNER_TEMP/linux" --skip-smoke --external-flatpak --ci-lane "$LANE" || rc=$?
           echo "$rc" >"$RUNNER_TEMP/package.status.part"
@@ -842,7 +842,7 @@ jobs:
           args=(
             "$VERSION"
             --engine "$ENGINE_DIR"
-            --app-lib "$RUNNER_TEMP/linux-bins/libardia_app_host.so"
+            --app-lib "$RUNNER_TEMP/linux-bins/libardios_app_host.so"
             --ubo-dir "${{ steps.ubo.outputs.ext_dir }}"
             --update-verify "$RUNNER_TEMP/linux-bins/ardia-update-verify"
             --out "$out"
@@ -1140,11 +1140,11 @@ jobs:
             /crates/*/src/main.rs
             /crates/*/src/bin/
             /crates/*/tests/*/main.rs
-            /crates/ardia-app/src/linux_update_kind.rs
-            /crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs
-            /crates/ardia-app/tests/refusal_dialog_attached.rs
-            /crates/ardia-app/resources/ubo.sh
-            /crates/ardia-ui/preview.rs
+            /crates/ardios-app/src/linux_update_kind.rs
+            /crates/ardios-app/src/sync_engine/actions/platform/linux_reauth.rs
+            /crates/ardios-app/tests/refusal_dialog_attached.rs
+            /crates/ardios-app/resources/ubo.sh
+            /crates/ardios-ui/preview.rs
             /engine/ardiacore-linux/content-blocker/
             /engine/ardiacore-linux/src/ardia/linux/ac_linux_import_readers.cc
             /engine/chromium/src/chrome/app/theme/chromium/product_logo_256.png
@@ -1299,7 +1299,7 @@ jobs:
             /apps/browser/assets/offline-game-pipeline/
             /apps/cli/install.sh
             /apps/site/src/content/release-notes/
-            /crates/ardia-app/resources/ubo.sh
+            /crates/ardios-app/resources/ubo.sh
             /engine/
             /packages/ardiacore/ios/page_script.js
             /packages/ardiacore/prebuilt-engines-linux.tsv
@@ -1446,7 +1446,7 @@ jobs:
           node scripts/build-easel.mjs --out "$RUNNER_TEMP/easel"
           args=(
             --out "${{ steps.prep.outputs.engine_dir }}"
-            --app-lib "$RUNNER_TEMP/linux-bins/libardia_app_host.so"
+            --app-lib "$RUNNER_TEMP/linux-bins/libardios_app_host.so"
             --content-blocker "${{ steps.ubo.outputs.ext_dir }}"
             --easel "$RUNNER_TEMP/easel"
             --version "$VERSION"
@@ -1618,7 +1618,7 @@ jobs:
           export HOME="$RUNNER_TEMP/$kind-home"
           unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_STATE_HOME
           scripts/linux/main-thread-waits.sh --display "$kind" --package "$RUNNER_TEMP/linux/Ardia-$VERSION-linux-$CPU.tar.xz" \
-            --app-library "$RUNNER_TEMP/linux-bins/libardia_app_host.so" --engine "${{ steps.prep.outputs.engine_dir }}" --out "$RUNNER_TEMP/main-thread-waits"
+            --app-library "$RUNNER_TEMP/linux-bins/libardios_app_host.so" --engine "${{ steps.prep.outputs.engine_dir }}" --out "$RUNNER_TEMP/main-thread-waits"
       - if: ${{ success() && matrix.display == 'X11' && steps.apt-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -1882,7 +1882,7 @@ jobs:
           node scripts/build-easel.mjs --out "$RUNNER_TEMP/easel"
           base_args=(
             --out "$engine_dir"
-            --app-lib "$RUNNER_TEMP/linux-bins/libardia_app_host.so"
+            --app-lib "$RUNNER_TEMP/linux-bins/libardios_app_host.so"
             --content-blocker "${{ steps.ubo.outputs.ext_dir }}"
             --easel "$RUNNER_TEMP/easel"
             --version "$VERSION"
@@ -2054,7 +2054,7 @@ jobs:
           repo="$RUNNER_TEMP/linux-flatpak-repo"
           export ARDIA_FLATPAK_STATE_DIR="$HOME/.cache/ardia-flatpak-state"
           if ! timeout -k 1m 20m scripts/linux/release.sh "$VERSION" --cpu "$CPU" --engine "$ENGINE_DIR" \
-            --app-lib "$RUNNER_TEMP/linux-bins/libardia_app_host.so" --update-verify "$RUNNER_TEMP/linux-bins/ardia-update-verify" \
+            --app-lib "$RUNNER_TEMP/linux-bins/libardios_app_host.so" --update-verify "$RUNNER_TEMP/linux-bins/ardia-update-verify" \
             --ubo-dir "${{ steps.ubo.outputs.ext_dir }}" --out "$RUNNER_TEMP/flatpak-stage" --flatpak-only "$repo" \
             >"$RUNNER_TEMP/flatpak-build.log" 2>&1; then
             rm -rf "$repo"

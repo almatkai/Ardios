@@ -113,7 +113,7 @@ export function checkCoverage(root = REPO, files = trackedFiles(root)) {
   for (const { file, fn, at } of declared) {
     if (!covered.has(`${file}@${at}`)) {
       problems.push(
-        `${file}: proof ${fn} is in no suite, so nothing ever runs it. Add its crate or file to ${REGISTRY}, or include the module from crates/ardia-app/proofs/lib.rs`,
+        `${file}: proof ${fn} is in no suite, so nothing ever runs it. Add its crate or file to ${REGISTRY}, or include the module from crates/ardios-app/proofs/lib.rs`,
       );
     }
   }

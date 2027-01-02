@@ -19,7 +19,7 @@ test("Windows build jobs start zstd compression in background and join before up
     const build = steps.find((step) => step.id === "build");
     const compress = steps.find((step) => step.name === "Compress Windows binaries");
     assert.match(build.run, /zstd\.started/);
-    assert.match(build.run, /zstd -T0 -1 ardia_app_host\.dll ardia_app_host\.pdb ardia-update-verify\.exe ardia_update_verify\.pdb/);
+    assert.match(build.run, /zstd -T0 -1 ardios_app_host\.dll ardios_app_host\.pdb ardia-update-verify\.exe ardia_update_verify\.pdb/);
     assert.match(compress.run, /zstd\.status/);
     const dir = mkdtempSync(join(tmpdir(), "win-zstd-join-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));

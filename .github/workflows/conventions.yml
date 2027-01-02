@@ -94,7 +94,7 @@ jobs:
             extras/plugins/agent/test/*.test.ts \
             extras/plugins/boosts/test/*.test.ts \
             packages/easel/test/easel.test.ts \
-            crates/ardia-app/tests/spectrum_tap.test.mjs \
+            crates/ardios-app/tests/spectrum_tap.test.mjs \
             extras/plugins/zen-tiling-shell/test/tiling.test.ts || test_rc=$?
           design_rc=0
           wait "$design_pid" || design_rc=$?

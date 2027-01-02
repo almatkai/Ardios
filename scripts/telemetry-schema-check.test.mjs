@@ -50,7 +50,7 @@ test("renaming a real emitter cannot leave a plausible but stale manifest", () =
     ["app/src/telemetry_events/memory.rs", '"browser_mb"', '"browser_kb"', "perf_memory.browser_mb"],
     ["app/src/telemetry_events/launch.rs", '"main_ms"', '"main_time_ms"', "perf_launch.main_ms"],
   ]) {
-    assert.throws(() => checkEmitters(schema, (file) => file === `crates/ardia-${path}` ? read(file).replace(key, next) : read(file)),
+    assert.throws(() => checkEmitters(schema, (file) => file === `crates/ardios-${path}` ? read(file).replace(key, next) : read(file)),
       (error) => error.message.includes(`No emitter for ${expected}`) && error.message.includes("Undeclared emission"));
   }
 });

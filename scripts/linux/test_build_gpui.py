@@ -71,7 +71,7 @@ if [ "$1" = --version ]; then echo 'cargo-zigbuild 0.24.1'; exit 0; fi
 [ "$1" = zigbuild ] || exit 1
 out="$CARGO_TARGET_DIR/$MACHINE-unknown-linux-gnu/release"
 mkdir -p "$out"
-touch "$out/libardia_app_host.so"
+touch "$out/libardios_app_host.so"
 if [ -n "${ARDIA_CARGO_MESSAGES:-}" ]; then
   case "$*" in
     *"--target $MACHINE-unknown-linux-gnu.2.28 "*"--message-format=json-render-diagnostics") echo receipt ;;
@@ -90,7 +90,7 @@ fi
         result = self.build(cpu, ARDIA_CARGO_MESSAGES=str(messages))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(messages.read_text(), 'receipt\n')
-        self.assertTrue(result.stdout.strip().endswith('/release/shipped/libardia_app_host.so'))
+        self.assertTrue(result.stdout.strip().endswith('/release/shipped/libardios_app_host.so'))
         self.assertEqual(self.downloads.read_text().splitlines(), [f'{RELEASE}/{package}.tar.xz'])
 
     def test_checksum_failure_stops_before_extraction(self):
@@ -113,11 +113,11 @@ fi
 echo "rustflags=$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS strip=$CARGO_PROFILE_CI_PACKAGE_STRIP" > "$XDG_CACHE_HOME/cargo-env"
 out="$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/ci-package"
 mkdir -p "$out"
-touch "$out/libardia_app_host.so"
+touch "$out/libardios_app_host.so"
 ''')
         result = self.build('x64', FAST_CI='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        built = self.root / 'target/x86_64-unknown-linux-gnu/ci-package/libardia_app_host.so'
+        built = self.root / 'target/x86_64-unknown-linux-gnu/ci-package/libardios_app_host.so'
         self.assertEqual(result.stdout.strip(), str(built.parent / 'shipped' / built.name))
         self.assertIn('-C link-arg=-Wl,--build-id=sha1', (self.root / 'cargo-env').read_text())
         self.assertIn('strip=none', (self.root / 'cargo-env').read_text())
@@ -128,11 +128,11 @@ touch "$out/libardia_app_host.so"
 echo "rustflags=$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS strip=$CARGO_PROFILE_CI_PACKAGE_STRIP" > "$XDG_CACHE_HOME/cargo-env"
 out="$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/ci-package"
 mkdir -p "$out"
-touch "$out/libardia_app_host.so"
+touch "$out/libardios_app_host.so"
 ''')
         result = self.build('x64', FAST_CI='1', ARDIA_SKIP_SYMBOLS='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        built = self.root / 'target/x86_64-unknown-linux-gnu/ci-package/libardia_app_host.so'
+        built = self.root / 'target/x86_64-unknown-linux-gnu/ci-package/libardios_app_host.so'
         self.assertEqual(result.stdout.strip(), str(built))
         self.assertIn('-C link-arg=-Wl,--build-id=sha1', (self.root / 'cargo-env').read_text())
         self.assertIn('strip=none', (self.root / 'cargo-env').read_text())
@@ -144,11 +144,11 @@ if [ "$1" = --version ]; then echo 'cargo-zigbuild 0.24.1'; exit 0; fi
 echo "rustflags=$CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS strip=$CARGO_PROFILE_RELEASE_STRIP" > "$XDG_CACHE_HOME/cargo-env"
 out="$CARGO_TARGET_DIR/aarch64-unknown-linux-gnu/release"
 mkdir -p "$out"
-touch "$out/libardia_app_host.so"
+touch "$out/libardios_app_host.so"
 ''')
         result = self.build('arm64')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(result.stdout.strip().endswith('/release/shipped/libardia_app_host.so'), result.stdout)
+        self.assertTrue(result.stdout.strip().endswith('/release/shipped/libardios_app_host.so'), result.stdout)
         env = (self.root / 'cargo-env').read_text()
         self.assertIn('-C link-arg=-Wl,--build-id=sha1', env)
         self.assertIn('strip=none', env)

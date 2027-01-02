@@ -33,16 +33,16 @@ test("a freeze is actionable when it names work, a function or a measured activi
   assert.deepEqual(freezeCause(freeze({ activity: "window_open_main" })), { label: "during window_open_main", actionable: true });
   const inApp = freeze({ cause: "app_code", wait: "cpu", frames: "s1 A2" });
   assert.deepEqual(freezeCause(inApp), { label: "app_code · unattributed · Ardia + 0x2", actionable: false });
-  assert.deepEqual(freezeCause(inApp, () => "ardia_ui::layout"), { label: "app_code · cpu · ardia_ui::layout", actionable: true });
+  assert.deepEqual(freezeCause(inApp, () => "ardios_ui::layout"), { label: "app_code · cpu · ardios_ui::layout", actionable: true });
   assert.equal(freezeCause(freeze({ cause: "system_other" })).actionable, false);
   assert.equal(freezeCause(freeze({ activity: "frame_main" })).actionable, false);
 });
 
 test("a freeze seen only in the event loop has no cause, however well its frames are named", () => {
-  const names = { "0x1": "__64-[CrApplication nextEventMatchingMask:untilDate:inMode:dequeue:]_block_invoke", "0x2": "base::MessagePumpNSApplication::DoRun(base::MessagePump::Delegate*)", "0x3": "ardia_ui::sidebar::layout", "0x4": "base::apple::CallWithEHFrame(void () block_pointer)" };
+  const names = { "0x1": "__64-[CrApplication nextEventMatchingMask:untilDate:inMode:dequeue:]_block_invoke", "0x2": "base::MessagePumpNSApplication::DoRun(base::MessagePump::Delegate*)", "0x3": "ardios_ui::sidebar::layout", "0x4": "base::apple::CallWithEHFrame(void () block_pointer)" };
   const name = (_, frame) => names[frame.offset];
   assert.deepEqual(freezeCause(freeze({ frames: "s9 C4 C1 C2" }), name), { label: "no cause · unattributed · in the event loop", actionable: false });
-  assert.deepEqual(freezeCause(freeze({ frames: "s9 C1 A3 C2" }), name), { label: "ardia_ui::sidebar::layout", actionable: true });
+  assert.deepEqual(freezeCause(freeze({ frames: "s9 C1 A3 C2" }), name), { label: "ardios_ui::sidebar::layout", actionable: true });
 });
 
 test("an allocator or lock is never the cause: the caller that used it is", () => {
@@ -66,7 +66,7 @@ test("a function name loses its arguments and templates, never itself", () => {
     ["(anonymous namespace)::Watcher::Notify((anonymous namespace)::Kind)", "Watcher::Notify"],
     ["decltype(auto) std::invoke<int (*)(int)>(int)", "std::invoke"],
     ["_RNvNtNtCs1ZcyiaAsg7h_11miniz_oxide7deflate4core14compress_inner", "miniz_oxide::deflate::core::compress_inner"],
-    ["_RNCINvNtNtCsjU7aDwEVQY6_9ardia_app8platform12sync_actions12panel_answerNCNvB4_10save_panel0E0B8_", "ardia_app::platform::sync_actions::panel_answer::save_panel"],
+    ["_RNCINvNtNtCsjU7aDwEVQY6_10ardios_app8platform12sync_actions12panel_answerNCNvB4_10save_panel0E0B8_", "ardios_app::platform::sync_actions::panel_answer::save_panel"],
   ]) assert.equal(shortName(long), short);
 });
 

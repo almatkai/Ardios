@@ -18,11 +18,11 @@ const onMac = { skip: process.platform !== "darwin" && "gpui-archive.sh archives
 
 function fakePort() {
   const tree = realpathSync(testFolder("gpui-archive-port-"));
-  mkdirSync(join(tree, "crates/ardia-app/resources"), { recursive: true });
+  mkdirSync(join(tree, "crates/ardios-app/resources"), { recursive: true });
   mkdirSync(join(tree, "scripts"), { recursive: true });
   mkdirSync(dirname(join(tree, PLUGINS)), { recursive: true });
-  writeFileSync(join(tree, "crates/ardia-app/Cargo.toml"), "[package]\nname = \"ardia-app\"\n");
-  writeFileSync(join(tree, "crates/ardia-app/resources/Ardia.entitlements"), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>`);
+  writeFileSync(join(tree, "crates/ardios-app/Cargo.toml"), "[package]\nname = \"ardios-app\"\n");
+  writeFileSync(join(tree, "crates/ardios-app/resources/Ardia.entitlements"), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>`);
   copyFileSync(join(root, PLUGINS), join(tree, PLUGINS));
   writeFileSync(join(tree, "rust-toolchain.toml"), "[toolchain]\nchannel = \"1.100.0\"\n");
   writeFileSync(join(tree, "scripts/build-gpui-macos.sh"), `#!/usr/bin/env bash\npwd -P > ${JSON.stringify(join(tree, "built-from"))}\nprintf "%s\\n" "$@" > ${JSON.stringify(join(tree, "built-with"))}\necho "error[E0658]: the reason the build failed"\nexit 1\n`);

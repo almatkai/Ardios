@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageColor, ImageFilter, ImageOps, ImageStat
 
 ROOT = Path(__file__).resolve().parents[3]
-MAC = ROOT / "crates/ardia-app/resources"
+MAC = ROOT / "crates/ardios-app/resources"
 PHONE = ROOT / "apps/phone"
 IOS = PHONE / "ios/App/Assets.xcassets"
 RES = ROOT / "packages/phone/android/res-launcher"

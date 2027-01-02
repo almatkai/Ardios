@@ -2,7 +2,7 @@
 
 The open sidebar player and the pinned-tab hover player show a heart when the playing site has a like for the track. It is outlined when the track is not liked and filled when it is; a press likes the track or takes the like back. A site without a like, or one whose button cannot be found, shows no heart.
 
-Media Session has no like action, so each site has a small adapter in `crates/ardia-app/src/media/site_like.js`. It reads the state of the site's own button and presses that button, so it needs no API key and uses the account signed in on the page.
+Media Session has no like action, so each site has a small adapter in `crates/ardios-app/src/media/site_like.js`. It reads the state of the site's own button and presses that button, so it needs no API key and uses the account signed in on the page.
 
 ## Sites
 
@@ -37,7 +37,7 @@ Tried on the live sites on 2026-12-26, in a scratch profile without personal acc
 
 ## How it runs
 
-`crates/ardia-app/src/media/like.rs` evaluates the adapter through `BrowserEngine::devtools_call` in the isolated world `ardia-media-like`, on macOS, Windows and Linux alike. WebKit pages use the shared page evaluator. No engine change is needed.
+`crates/ardios-app/src/media/like.rs` evaluates the adapter through `BrowserEngine::devtools_call` in the isolated world `ardia-media-like`, on macOS, Windows and Linux alike. WebKit pages use the shared page evaluator. No engine change is needed.
 
 Only tabs whose player a visible window can show are asked: the leading sidebar session and up to four pinned tabs. They are asked every 2 s, and at once when the track changes. A page has 3 s to answer, because a busy page can stall that long after a tab switch, and one that did not answer or has no button yet is asked again after 0.25 s, 0.5 s and 1 s. A page without an adapter is asked three times and then left alone until its next track. A player that hides and comes back with the same track shows its last known heart at once.
 
@@ -49,4 +49,4 @@ Watch `usage_counts.media_likes_pressed` against `usage_counts.media_likes_left_
 
 ## Tests
 
-`node --test crates/ardia-app/tests/site_like.test.mjs` covers the adapters. Rust tests in `media/like/tests.rs` cover polling, presses, refusals and teardown.
+`node --test crates/ardios-app/tests/site_like.test.mjs` covers the adapters. Rust tests in `media/like/tests.rs` cover polling, presses, refusals and teardown.

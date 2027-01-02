@@ -153,7 +153,7 @@ class SharedWaylandContractTests(unittest.TestCase):
 
     def test_packaging_refuses_an_engine_that_breaks_the_contract_before_writing_anything(self):
         directory = engine(self.root / 'engine', chrome())
-        app_lib = self.root / 'libardia_app_host.so'
+        app_lib = self.root / 'libardios_app_host.so'
         app_lib.write_bytes(elf_fixture.elf_needing('GLIBC_2.2.5', 'GLIBC_2.28'))
         destination = self.root / 'Ardia.tar.xz'
         with self.assertRaisesRegex(ValueError, 'chrome needs libwayland-client.so.0, which is missing'):
@@ -166,7 +166,7 @@ class SharedWaylandContractTests(unittest.TestCase):
     def test_packaging_ships_the_shared_libwayland_when_chrome_needs_it(self):
         import tarfile
         directory = engine(self.root / 'engine', chrome(), shared_wayland())
-        app_lib = self.root / 'libardia_app_host.so'
+        app_lib = self.root / 'libardios_app_host.so'
         app_lib.write_bytes(elf_fixture.elf_needing('GLIBC_2.2.5', 'GLIBC_2.28'))
         archive = package.package(directory, app_lib, self.root / 'Ardia.tar.xz')
         with tarfile.open(archive) as packed:

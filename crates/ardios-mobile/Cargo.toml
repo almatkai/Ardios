@@ -1,0 +1,40 @@
+[package]
+name = "ardios-mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "ardios_mobile"
+doctest = false
+crate-type = ["staticlib", "lib"]
+
+[dependencies]
+ardios-flight-recorder.workspace = true
+ardios-browsing-core.workspace = true
+ardios-content-rules.workspace = true
+ardios-omnibox.workspace = true
+ardios-theme.workspace = true
+serde_json.workspace = true
+ardios-mobile-store.workspace = true
+ardios-mobile-ux.workspace = true
+ardios-mobile-sync = { path = "../ardios-mobile-sync" }
+ardios-sync-link.workspace = true
+ardia-ffi = { path = "../../packages/core-rs/crates/ardia-ffi", default-features = false, features = ["rustcrypto"] }
+ardia-import-ffi = { path = "../../packages/core-rs/crates/ardia-import-ffi" }
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "sync", "macros"] }
+thiserror.workspace = true
+ardia-sync-core = { workspace = true, features = ["rustcrypto"] }
+zeroize.workspace = true
+parking_lot.workspace = true
+
+[dev-dependencies]
+ardios-mobile-store = { workspace = true, features = ["wait-probe"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+tempfile = "3"
+tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "sync", "macros", "time"] }
+
+[lints]
+workspace = true

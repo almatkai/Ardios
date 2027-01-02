@@ -169,7 +169,7 @@ package job red after almost every merge.
     `engine/ardiacore-linux/tests`.
 
   On failure it uploads every check's log.
-- **`gpui-x64` and `gpui-arm64`.** The paid runners compile `libardia_app_host.so` and `ardia-update-verify`
+- **`gpui-x64` and `gpui-arm64`.** The paid runners compile `libardios_app_host.so` and `ardia-update-verify`
   in parallel, then upload `linux-bins.tar.zst` as `linux-ci-bins-<cpu>`. Verification, install tests and both
   release packaging jobs extract the same archive. Each architecture starts its own consumers immediately.
   Unversioned builds use the `ci-package` profile. Versioned builds keep the separate `release` profile.
@@ -197,7 +197,7 @@ package job red after almost every merge.
   accepting the x64 bundle and records its checksum or omission in provenance. The release caller checks the arm64 bundle before publishing.
 - **Packaging and verification.** The free jobs run these checks according to the selected depth and CPU.
   1. Restore uBlock Origin and fetch the exact engine for a release or the nearest for CI.
-  2. Run `scripts/linux/package.py --out <engine> --app-lib <libardia_app_host.so>
+  2. Run `scripts/linux/package.py --out <engine> --app-lib <libardios_app_host.so>
      --content-blocker <uBlock Origin> --update-verify <path> --deb <path>
      --rpm <path> --appimage <path> --fast` (a release runs `scripts/linux/release.sh`, which also adds `--version` and
      the pinned `ardia` command). `--fast` compresses every format at its quickest level (`xz -0`, a zstd `-1` `.deb`,

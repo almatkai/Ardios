@@ -16,35 +16,35 @@ on:
       - "packages/*/package.json"
       - "packages/*/tsconfig.json"
       - "packages/ardiacore/scripts/**"
-      - "crates/ardia-app/src/content_blocker/scripts.rs"
-      - "crates/ardia-app/src/control_signals.rs"
-      - "crates/ardia-app/src/control_signals/**"
-      - "crates/ardia-app/src/ipc.rs"
-      - "crates/ardia-app/src/launch_open.rs"
-      - "crates/ardia-app/src/links.rs"
-      - "crates/ardia-app/src/linux_update_kind.rs"
-      - "crates/ardia-app/src/live/**"
-      - "crates/ardia-app/src/notifications/**"
-      - "crates/ardia-app/src/notifications_freedesktop.rs"
-      - "crates/ardia-app/src/report.rs"
-      - "crates/ardia-app/src/system_setup/**"
-      - "crates/ardia-app/src/telemetry/**"
-      - "crates/ardia-app/src/telemetry_events.rs"
-      - "crates/ardia-engine/include/ardia_engine_api.h"
-      - "crates/ardia-engine/src/bridge_event.rs"
-      - "crates/ardia-engine/src/launch.rs"
-      - "crates/ardia-engine/src/launch/**"
-      - "crates/ardia-engine/src/macos/bridge.mm"
-      - "crates/ardia-state/src/commands.rs"
-      - "crates/ardia-state/src/live/**"
-      - "crates/ardia-omnibox/src/bangs.rs"
-      - "crates/ardia-theme/src/layout.rs"
-      - "crates/ardia-ui/src/keybindings.rs"
-      - "crates/ardia-ui/src/report/state.rs"
-      - "crates/ardia-ui/src/sidebar/tab_switcher.rs"
-      - "crates/ardia-ui/src/window/browser_window.rs"
-      - "crates/ardia-ui/src/window/commands.rs"
-      - "crates/ardia-webkit/src/notification.rs"
+      - "crates/ardios-app/src/content_blocker/scripts.rs"
+      - "crates/ardios-app/src/control_signals.rs"
+      - "crates/ardios-app/src/control_signals/**"
+      - "crates/ardios-app/src/ipc.rs"
+      - "crates/ardios-app/src/launch_open.rs"
+      - "crates/ardios-app/src/links.rs"
+      - "crates/ardios-app/src/linux_update_kind.rs"
+      - "crates/ardios-app/src/live/**"
+      - "crates/ardios-app/src/notifications/**"
+      - "crates/ardios-app/src/notifications_freedesktop.rs"
+      - "crates/ardios-app/src/report.rs"
+      - "crates/ardios-app/src/system_setup/**"
+      - "crates/ardios-app/src/telemetry/**"
+      - "crates/ardios-app/src/telemetry_events.rs"
+      - "crates/ardios-engine/include/ardia_engine_api.h"
+      - "crates/ardios-engine/src/bridge_event.rs"
+      - "crates/ardios-engine/src/launch.rs"
+      - "crates/ardios-engine/src/launch/**"
+      - "crates/ardios-engine/src/macos/bridge.mm"
+      - "crates/ardios-state/src/commands.rs"
+      - "crates/ardios-state/src/live/**"
+      - "crates/ardios-omnibox/src/bangs.rs"
+      - "crates/ardios-theme/src/layout.rs"
+      - "crates/ardios-ui/src/keybindings.rs"
+      - "crates/ardios-ui/src/report/state.rs"
+      - "crates/ardios-ui/src/sidebar/tab_switcher.rs"
+      - "crates/ardios-ui/src/window/browser_window.rs"
+      - "crates/ardios-ui/src/window/commands.rs"
+      - "crates/ardios-webkit/src/notification.rs"
       - "packages/ardiacore/ios/page_script.js"
       - "packages/sync/ios/Core/Wordlist.swift"
       - "packages/sync/tests/fixtures/**"
@@ -227,28 +227,28 @@ jobs:
             /apps/cli/install.sh
             /apps/site/public/rpm/
             /apps/site/src/content/release-notes/
-            /crates/ardia-app/src/*.rs
-            /crates/ardia-app/src/content_blocker/scripts.rs
-            /crates/ardia-app/src/control_signals/
-            /crates/ardia-app/src/live/
-            /crates/ardia-app/src/notifications/
-            /crates/ardia-app/src/system_setup/
-            /crates/ardia-app/src/telemetry/
-            /crates/ardia-engine/include/
-            /crates/ardia-engine/src/bridge_event.rs
-            /crates/ardia-engine/src/launch.rs
-            /crates/ardia-engine/src/launch/
-            /crates/ardia-engine/src/macos/bridge.mm
-            /crates/ardia-omnibox/src/bangs.rs
-            /crates/ardia-state/src/commands.rs
-            /crates/ardia-state/src/live/
-            /crates/ardia-theme/src/layout.rs
-            /crates/ardia-ui/src/keybindings.rs
-            /crates/ardia-ui/src/report/state.rs
-            /crates/ardia-ui/src/sidebar/tab_switcher.rs
-            /crates/ardia-ui/src/window/browser_window.rs
-            /crates/ardia-ui/src/window/commands.rs
-            /crates/ardia-webkit/src/notification.rs
+            /crates/ardios-app/src/*.rs
+            /crates/ardios-app/src/content_blocker/scripts.rs
+            /crates/ardios-app/src/control_signals/
+            /crates/ardios-app/src/live/
+            /crates/ardios-app/src/notifications/
+            /crates/ardios-app/src/system_setup/
+            /crates/ardios-app/src/telemetry/
+            /crates/ardios-engine/include/
+            /crates/ardios-engine/src/bridge_event.rs
+            /crates/ardios-engine/src/launch.rs
+            /crates/ardios-engine/src/launch/
+            /crates/ardios-engine/src/macos/bridge.mm
+            /crates/ardios-omnibox/src/bangs.rs
+            /crates/ardios-state/src/commands.rs
+            /crates/ardios-state/src/live/
+            /crates/ardios-theme/src/layout.rs
+            /crates/ardios-ui/src/keybindings.rs
+            /crates/ardios-ui/src/report/state.rs
+            /crates/ardios-ui/src/sidebar/tab_switcher.rs
+            /crates/ardios-ui/src/window/browser_window.rs
+            /crates/ardios-ui/src/window/commands.rs
+            /crates/ardios-webkit/src/notification.rs
             /engine/
             /infra/feedback/lib/
             /infra/site/nginx.conf

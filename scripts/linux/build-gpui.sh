@@ -2,7 +2,7 @@
 set -euo pipefail
 usage='usage: scripts/linux/build-gpui.sh app-lib [--cpu x64|arm64] [--profile NAME] [--native] [--target-dir DIR]
 
-Builds the GPUI Linux app library (crates/ardia-app-host, app-lib) natively for x64 (default) or arm64 Linux
+Builds the GPUI Linux app library (crates/ardios-app-host, app-lib) natively for x64 (default) or arm64 Linux
 against glibc 2.28 with cargo-zigbuild, so the packages install on every
 distribution the engine supports (RHEL 9 has glibc 2.34; a plain build with cargo on
 a newer distribution needs that distribution'"'"'s glibc). With FAST_CI=1 or --native
@@ -12,8 +12,8 @@ zig and cargo-zigbuild into ~/.cache/ardia-zigbuild when they are missing and
 runs that cargo-zigbuild with that zig, never a zig or cargo-zigbuild from PATH,
 checks the binary needs no newer glibc (scripts/linux/glibc_baseline.py). Both
 link with a GNU build ID and keep the symbol table, which
-scripts/linux/app_symbols.py splits into shipped/libardia_app_host.so.debug
-beside the stripped shipped/libardia_app_host.so whose path it prints.
+scripts/linux/app_symbols.py splits into shipped/libardios_app_host.so.debug
+beside the stripped shipped/libardios_app_host.so whose path it prints.
 ARDIA_RELEASE_VERSION passes through to the build.'
 die() { echo "build-gpui.sh: $*" >&2; exit 1; }
 cpu=x64
@@ -87,7 +87,7 @@ build_app() {
   if [ "$profile" = release ]; then
     profile_args=(--release)
   fi
-  local build=("$@" --locked "${profile_args[@]}" -p ardia-app-host --target "$build_target" --target-dir "$target_dir")
+  local build=("$@" --locked "${profile_args[@]}" -p ardios-app-host --target "$build_target" --target-dir "$target_dir")
   if [[ -n ${ARDIA_CARGO_MESSAGES:-} ]]; then
     (cd "$root" && "${build[@]}" --message-format=json-render-diagnostics) >"$ARDIA_CARGO_MESSAGES"
   else
@@ -102,7 +102,7 @@ if [ "$native" = 1 ]; then
   fi
   build_target=$target
   build_app cargo build
-  built="$target_dir/$target/$profile_dir/libardia_app_host.so"
+  built="$target_dir/$target/$profile_dir/libardios_app_host.so"
   [ -f "$built" ] || die "cargo built no $built"
   split_symbols "$built"
   exit 0
@@ -150,7 +150,7 @@ export CARGO_ZIGBUILD_ZIG_PATH="$zig_bin"
 rustup target add "$target" >/dev/null 2>&1 || true
 build_target="$target.$glibc"
 build_app "$zigbuild_bin" zigbuild
-built="$target_dir/$target/$profile_dir/libardia_app_host.so"
+built="$target_dir/$target/$profile_dir/libardios_app_host.so"
 [ -f "$built" ] || die "cargo-zigbuild built no $built"
 python3 -I "$root/scripts/linux/glibc_baseline.py" "$built"
 split_symbols "$built"

@@ -50,14 +50,14 @@ Code:
 
 ## Straight between devices
 
-`crates/ardia-sync-link` carries the same sealed files without a cloud folder (its `README.md` has the protocol, the threat
+`crates/ardios-sync-link` carries the same sealed files without a cloud folder (its `README.md` has the protocol, the threat
 table and the Docker server). Settings › General › Sync offers both ways:
 
-- **Through this Mac** (or PC): `crates/ardia-app/src/sync_engine/link_host.rs` serves this computer's own chain while Ardia
+- **Through this Mac** (or PC): `crates/ardios-app/src/sync_engine/link_host.rs` serves this computer's own chain while Ardia
   runs. The first device turns sync on with a folder of its own (`<data>/Phone Sync`) when none was chosen. Approval needs
   the owner check and is tied to the digits on screen; the approved device gets the recovery phrase over that connection.
   Turning it off, a new phrase or another folder forgets every device.
-- **Your own server**: `crates/ardia-sync/src/server_link.rs` makes a server, or another computer, this computer's vault.
+- **Your own server**: `crates/ardios-sync/src/server_link.rs` makes a server, or another computer, this computer's vault.
   A Docker server has no phrase to give, so the device asks for it or starts a new one.
 
 Edits go out a quarter of a second after they happen and open tabs after a second while a device is connected this way.
@@ -379,7 +379,7 @@ Each scope holds a replica: `key → { h: HLC, v: value | null, o: [device, seq]
   claimed tab, and a claimed group keeps the members only this computer had, which then publish into it. Each record
   and each local item is claimed at most once, only a computer joining another one claims, and nothing is deleted,
   so a pin only one computer had is kept (tested for every overlap of two computers' pins and groups in
-  `crates/ardia-sync/src/join_claims_tests.rs`). Duplicates made by
+  `crates/ardios-sync/src/join_claims_tests.rs`). Duplicates made by
   earlier builds stay until removed by hand. Data that existed before sync was
   turned on (passwords, history) is published with its own creation time
   (`Clock.at(editedAt)`), so it doesn't beat a later edit made elsewhere.
@@ -554,7 +554,7 @@ It covers profiles that share another's data (tabs are each profile's own).
   within each window; sync never moves a tab between windows, so a group whose tabs sit in two windows here is two
   groups with one key.
 - **Closing.** Only a close made here goes out as a deletion: a store watcher (`closed_open_tabs` in
-  `crates/ardia-sync/src/adapters/pinned/open_tabs.rs`) records each regular
+  `crates/ardios-sync/src/adapters/pinned/open_tabs.rs`) records each regular
   tab (whatever its page, so one that navigated to a page that doesn't sync still closes its old record) that leaves while its window stays, while another main window still shows the profile, or by ⌘W on a window's last
   tab, and keeps the list in `sync.json` (`tabCloses`) until its batch is on disk. A tab moved to another profile, or whose
   key changes, counts as closed in the profile it left. Clean Up, by hand or automatic, stays on this Mac: a tab that

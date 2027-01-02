@@ -213,7 +213,7 @@ test("Linux engine fixtures start on every crate source a fixture module reads, 
     const probe = statSync(join(REPO, path)).isDirectory() ? `${path}/any.rs` : path;
     assert.ok(matched(triggers, probe), `a change to ${path} starts linux-engine-fixtures.yml`);
   }
-  for (const path of ["crates/ardia-ui/src/sidebar/mod.rs", "crates/ardia-app/src/download.rs", "apps/phone/src/lib/probe.ts", "scripts/agent/land"]) {
+  for (const path of ["crates/ardios-ui/src/sidebar/mod.rs", "crates/ardios-app/src/download.rs", "apps/phone/src/lib/probe.ts", "scripts/agent/land"]) {
     assert.ok(!matched(triggers, path), `${path} is read by no fixture, so it leaves linux-engine-fixtures.yml alone`);
   }
 });
@@ -282,7 +282,7 @@ test("desktop packaging plans even for foreign OS sources so skipped builds can 
   for (const name of ["linux.yml", "windows.yml"]) {
     const text = workflow(name);
     const triggers = triggerPaths(text, "pull_request");
-    for (const path of ["crates/ardia-engine/src/macos/probe.mm", "crates/ardia-app/swift/translate/Probe.swift", "crates/ardia-app/src/probe_macos.rs", "crates/ardia-app/tests/macos_integration/probe.rs", "crates/ardia-app/tests/macos_harnesses/probe.rs", "third_party/gpui/gpui_macos/src/probe.rs", "crates/ardia-app/src/probe.rs", "third_party/gpui/gpui_linux/src/probe.rs", "third_party/gpui/gpui_windows/src/probe.rs", "scripts/ci/gpui-plan.py"]) {
+    for (const path of ["crates/ardios-engine/src/macos/probe.mm", "crates/ardios-app/swift/translate/Probe.swift", "crates/ardios-app/src/probe_macos.rs", "crates/ardios-app/tests/macos_integration/probe.rs", "crates/ardios-app/tests/macos_harnesses/probe.rs", "third_party/gpui/gpui_macos/src/probe.rs", "crates/ardios-app/src/probe.rs", "third_party/gpui/gpui_linux/src/probe.rs", "third_party/gpui/gpui_windows/src/probe.rs", "scripts/ci/gpui-plan.py"]) {
       assert.ok(matched(triggers, path), path);
     }
     assert.match(text, /sparse-checkout: \|\n +version.env\n +scripts\/ci\/gpui-plan.py/);
@@ -347,9 +347,9 @@ test("GPUI planner, Windows lint, macOS and Linux build jobs share their checkou
   for (const step of [first, retry]) assert.equal(step["timeout-minutes"], 6);
   assert.ok(jobs.lint.steps.some((step) => step.env?.ARDIA_DESIGN_BASE === "HEAD^1"));
   const check = jobs["windows-lint"].steps.find((step) => step.name === "Check workspace");
-  const result = spawnSync("bash", ["--norc", "-ec", 'cargo() { echo "$*"; }\n' + check.run], { env: { GPUI_CRATES: "ardia-app" }, encoding: "utf8" });
+  const result = spawnSync("bash", ["--norc", "-ec", 'cargo() { echo "$*"; }\n' + check.run], { env: { GPUI_CRATES: "ardios-app" }, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
-  for (const name of ["ardia-mobile", "ardia-mobile-store", "ardia-uniffi-bindgen"]) {
+  for (const name of ["ardios-mobile", "ardios-mobile-store", "ardios-uniffi-bindgen"]) {
     assert.ok(result.stdout.trim().split("--exclude ").slice(1).map((arg) => arg.trim()).includes(name));
   }
 });
@@ -418,7 +418,7 @@ test("macOS Clippy runs only in the scoped lint job with Metal and a separate pr
   assert.ok(macEnv < macMetal && macMetal < macBrewMeta && macBrewMeta < macBrewCache && macBrewCache < macFilmInstall && macFilmInstall < macTests);
   assert.equal(macos.steps[macBrewCache]["continue-on-error"], true);
   assert.equal(macos.steps[macBrewCache]["timeout-minutes"], 1);
-  assert.equal(macos.steps[macTests].env.UNIFY_CRATES, "${{ (needs.plan.outputs.full == 'true' || steps.env.outputs.main_lock_hit == 'true' || (needs.plan.outputs.macos_all_tests != 'true' && contains(format(',{0},', env.GPUI_CRATES), ',ardia-app,'))) && needs.plan.outputs.macos_unify_crates_csv || '' }}");
+  assert.equal(macos.steps[macTests].env.UNIFY_CRATES, "${{ (needs.plan.outputs.full == 'true' || steps.env.outputs.main_lock_hit == 'true' || (needs.plan.outputs.macos_all_tests != 'true' && contains(format(',{0},', env.GPUI_CRATES), ',ardios-app,'))) && needs.plan.outputs.macos_unify_crates_csv || '' }}");
   assert.doesNotMatch(macos.steps[macTests].env.UNIFY_CRATES, /needs\.plan\.outputs\.full != 'true'/);
   const macFilmBundle = macos.steps.find((step) => step.id === "film-bundle");
   assert.match(macFilmBundle.if, /steps\.brew-cache\.outcome == 'success'/);
@@ -445,12 +445,12 @@ test("GPUI Clippy lints every target, and CI turns incremental on only through C
   const dir = mkdtempSync(join(tmpdir(), "clippy-args-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "cargo"), '#!/bin/bash\necho "$*"\n', { mode: 0o755 });
-  const result = spawnSync("bash", ["--norc", join(REPO, "scripts/gpui-checks.sh"), "--crates", "ardia-app,ardia-test-features", "clippy"], {
+  const result = spawnSync("bash", ["--norc", join(REPO, "scripts/gpui-checks.sh"), "--crates", "ardios-app,ardios-test-features", "clippy"], {
     encoding: "utf8",
     env: { CI: "1", GIT_DIR: join(dir, "git"), PATH: dir + ":" + process.env.PATH },
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^clippy --locked --no-deps -p ardia-app -p ardia-test-features --all-targets -- -D warnings$/m);
+  assert.match(result.stdout, /^clippy --locked --no-deps -p ardios-app -p ardios-test-features --all-targets -- -D warnings$/m);
   const ignored = /CARGO_PROFILE_\w+_INCREMENTAL|profile\.[\w.$"{}-]+\.incremental/;
   const sources = tracked().filter((path) => /^\.github\/(workflows|actions)\//.test(path) || /^scripts\/.*(\.sh|\.py)$/.test(path));
   assert.ok(sources.includes("scripts/gpui-checks.sh") && sources.includes(".github/workflows/gpui.yml"));
@@ -558,9 +558,9 @@ test("GPUI bundles can reuse native main artifacts and still save their own PR c
   assert.equal(warmSave.uses, save.uses);
   assert.equal(warmSave.with.key_prefix, "gpui-bundle-macos-v2${{ steps.env.outputs.cache_suffix }}");
   assert.equal(warmSave.with.main_scope, "main-${{ steps.env.outputs.lock }}-${{ steps.env.outputs.xcode_build }}-${{ steps.bundle-day.outputs.day }}");
-  assert.equal(warmSave.with.crates, "ardia-app");
+  assert.equal(warmSave.with.crates, "ardios-app");
   const prune = 'python3 -I scripts/ci/gpui-tests.py prune-bundle "$RUNNER_TEMP/bundle.jsonl"';
-  assert.ok(warmBundle.run.includes("cargo build --locked -p ardia-app --bin ardia --features bin --message-format=json-render-diagnostics"), "warm-bundle builds the ardia binary with the bin feature");
+  assert.ok(warmBundle.run.includes("cargo build --locked -p ardios-app --bin ardia --features bin --message-format=json-render-diagnostics"), "warm-bundle builds the ardia binary with the bin feature");
   assert.ok(warmBundle.run.includes(prune), "warm-bundle prunes the warmed bundle cache");
   const build = bundle.steps.find((step) => step.env?.GPUI_BUNDLE_MESSAGES);
   assert.equal(build.env.GPUI_BUNDLE_MESSAGES, "${{ steps.env.outputs.save == 'true' && format('{0}/bundle.jsonl', runner.temp) || '' }}");
@@ -1001,7 +1001,7 @@ test("GPUI macOS and Windows prune every Cargo cache save, including focused tes
   assert.ok(!workflow("agent-check.yml").includes(`prefix=${prefix}-rust-`));
 });
 
-test("GPUI desktop test builds leave ardia-ui at opt-level zero", () => {
+test("GPUI desktop test builds leave ardios-ui at opt-level zero", () => {
   const { jobs } = YAML.parse(workflow("gpui.yml"));
   for (const name of ["linux", "macos", "windows-build"]) {
     const { env } = jobs[name];
@@ -1076,7 +1076,7 @@ test("GPUI runs planner tests alongside builds on pushes and relevant pull reque
     ["push", "", true, "", "--full"],
     ["pull_request", "crates/example", true, "LAND", "--base HEAD^1 --land"],
     ["pull_request", "crates/example", true, "FULL_CI", "--full"],
-    ["pull_request", "Cargo.lock\ncrates/ardia-ui/src/lib.rs", true],
+    ["pull_request", "Cargo.lock\ncrates/ardios-ui/src/lib.rs", true],
     ["pull_request", "scripts/ci/gpui-plan.py", true],
     ["pull_request", "scripts/ci/metal-inputs.py", true],
     ["pull_request", "third_party/gpui/gpui_apple/build.rs", true],
@@ -1120,7 +1120,7 @@ test("GPUI lint (Linux) runs fmt, pattern lint and clippy in parallel and fails 
           RUNNER_TEMP: tmp,
           FULL: "true",
           RUN_CLIPPY: "true",
-          GPUI_CRATES: "ardia-state,ardia-ui",
+          GPUI_CRATES: "ardios-state,ardios-ui",
           FMT_RC: String(fmt),
           LINT_RC: String(lint),
           CHECK_RC: String(check),
@@ -1133,7 +1133,7 @@ test("GPUI lint (Linux) runs fmt, pattern lint and clippy in parallel and fails 
       assert.match(result.stdout, /lint-out/);
       assert.match(result.stdout, /^nice 19 fmt$/m);
       assert.match(result.stdout, /^nice 19 lint$/m);
-      assert.match(result.stdout, /cargo check --locked --workspace --all-targets --exclude ardia-state --exclude ardia-ui/);
+      assert.match(result.stdout, /cargo check --locked --workspace --all-targets --exclude ardios-state --exclude ardios-ui/);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -1152,7 +1152,7 @@ test("GPUI lint (Linux) runs fmt, pattern lint and clippy in parallel and fails 
           RUNNER_TEMP: tmp,
           FULL: full,
           RUN_CLIPPY: runClippy,
-          GPUI_CRATES: runClippy === "true" ? "ardia-state" : "none",
+          GPUI_CRATES: runClippy === "true" ? "ardios-state" : "none",
           FMT_RC: "0",
           LINT_RC: "0",
           CHECK_RC: "0",
@@ -1463,9 +1463,9 @@ test("both sparse Mac signing checkouts include the port key, packaging, Sparkle
     ".github/release/unpack-build.py", ".github/release/signing.sh", ".github/release/check-sparkle.sh",
     "apps/browser/official-plugins.json", "apps/browser/official-plugins-history.json", "apps/cli/install.sh",
     ...files.filter((path) => path.startsWith("apps/site/src/content/release-notes/")),
-    "crates/ardia-app/resources/Info.plist",
-    "crates/ardia-app/resources/release/Info.plist", "crates/ardia-app/resources/release/Ardia.entitlements",
-    "crates/ardia-app/resources/release/Ardia-ICloudPasskeys.entitlements", "scripts/dmg/DS_Store", "scripts/dmg/background.tiff",
+    "crates/ardios-app/resources/Info.plist",
+    "crates/ardios-app/resources/release/Info.plist", "crates/ardios-app/resources/release/Ardia.entitlements",
+    "crates/ardios-app/resources/release/Ardia-ICloudPasskeys.entitlements", "scripts/dmg/DS_Store", "scripts/dmg/background.tiff",
     "packages/ardiacore/prebuilt-engines.tsv", "packages/ardiacore/prebuilt-engines-mac-x64.tsv",
     ...files.filter((path) => /^(scripts\/(lib|release)|packages\/ardiacore\/scripts|engine|apps\/browser\/assets\/offline-game(-pipeline)?)\//.test(path)),
     ...files.filter((path) => path.startsWith("engine/") && path.endsWith("/copies.tsv"))
@@ -1476,7 +1476,7 @@ test("both sparse Mac signing checkouts include the port key, packaging, Sparkle
     assert.equal(step.with.filter, "blob:none");
     assert.equal(step.with["fetch-depth"], 1);
     assert.equal(step.with["persist-credentials"], false);
-    assert.deepEqual(selected(id, [...required, "crates/ardia-app/src/main.rs", "third_party/gpui/Cargo.toml", "apps/site/public/release-videos/release-0246.mp4"]), required);
+    assert.deepEqual(selected(id, [...required, "crates/ardios-app/src/main.rs", "third_party/gpui/Cargo.toml", "apps/site/public/release-videos/release-0246.mp4"]), required);
     const restore = jobs[id].steps.find((item) => item.run?.includes("port_build_matches"));
     assert.match(restore.run, /GIT_NO_LAZY_FETCH=1 git cat-file -e "\$PORT_SHA\^\{commit\}" .*\|\| git fetch --no-tags --depth 1 --refetch --no-filter origin "\$PORT_SHA"\nport_build_matches/);
   }
@@ -1486,7 +1486,7 @@ test("appcast generation and Intel launch check out their scripts without build 
   const { jobs } = YAML.parse(workflow("release.yml"));
   const checkout = (id) => jobs[id].steps.find((step) => step.uses?.startsWith("actions/checkout@"));
   const selected = sparseSelection(t, (id) => checkout(id).with);
-  const excluded = ["crates/ardia-app/src/main.rs", "third_party/gpui/Cargo.toml", "engine/engine-key.sh"];
+  const excluded = ["crates/ardios-app/src/main.rs", "third_party/gpui/Cargo.toml", "engine/engine-key.sh"];
   const sparkle = [
     ".claude/skills", ".agents/skills/release/scripts/appcast.py", ".agents/skills/release/scripts/ed25519.swift",
     ".github/release/signing.sh", ".github/release/check-sparkle.sh", "scripts/lib/releases.sh",
@@ -1555,7 +1555,7 @@ test("Mac release checkouts omit unrelated media and skip release videos before 
       "spec/example.md",
       "infra/example.md",
     ];
-    assert.deepEqual(bootstrap(id, [...setup, "crates/ardia-app/src/control_ops/features.rs", ...excluded]), setup);
+    assert.deepEqual(bootstrap(id, [...setup, "crates/ardios-app/src/control_ops/features.rs", ...excluded]), setup);
     assert.deepEqual(selected(id, [...required, ...excluded]), required);
     const { steps } = jobs[id];
     const portCheckout = steps.find((s) => s.uses?.startsWith("actions/checkout@") && s.with?.path === "gpui");
@@ -1758,7 +1758,7 @@ test("Linux sticky writes prune superseded Cargo units only with a complete buil
   const old = unit("a");
   const active = unit("b");
   const messages = join(dir, "app.jsonl");
-  const library = join(profile, "libardia_app_host.rlib");
+  const library = join(profile, "libardios_app_host.rlib");
   const verifier = join(dir, "core-rs-target", "x86_64-unknown-linux-musl", "release", "ardia-update-verify");
   mkdirSync(dirname(verifier), { recursive: true });
   writeFileSync(verifier, "binary");
@@ -1794,7 +1794,7 @@ test("Linux releases fan out from each compiler to native packaging and Flatpak 
     assert.equal(upload.with["compression-level"], 0);
     const buildStep = build.steps.find((step) => step.id === "build");
     assert.equal(buildStep.env.ARDIA_SKIP_SYMBOLS, "${{ (needs.identity.outputs.main_thread_waits != 'true' && env.RELEASE_MODE != 'true') && '1' || '0' }}");
-    assert.match(buildStep.run, /if \[ "\$\{ARDIA_SKIP_SYMBOLS:-0\}" != 1 \]; then\n\s+cp "\$app_lib\.debug" "\$bins\/libardia_app_host\.so\.debug"\n\s+archive_files\+=\(libardia_app_host\.so\.debug\)\nfi/);
+    assert.match(buildStep.run, /if \[ "\$\{ARDIA_SKIP_SYMBOLS:-0\}" != 1 \]; then\n\s+cp "\$app_lib\.debug" "\$bins\/libardios_app_host\.so\.debug"\n\s+archive_files\+=\(libardios_app_host\.so\.debug\)\nfi/);
     assert.match(buildStep.run, /tar -C "\$bins" -I 'zstd -T0 -1' -cf "\$RUNNER_TEMP\/linux-bins-archive\/linux-bins\.tar\.zst" "\$\{archive_files\[@\]\}"/);
     assert.doesNotMatch(upload.if, /RELEASE_MODE/);
     const packages = jobs[`release-packages-${cpu}`];
@@ -2390,7 +2390,7 @@ test("Mac launch and smoke checkouts contain their harnesses without build or pa
     assert.equal(checkout(id)["persist-credentials"], false);
     assert.match(jobs[id].steps[0].run, /git config --global checkout.workers 0/);
     const required = id === "intel-launch" ? launch : smoke;
-    assert.deepEqual(selected(id, [...required, "scripts/build-gpui-macos.sh", "crates/ardia-app/src/main.rs", "scripts/dmg/background.tiff"]), required);
+    assert.deepEqual(selected(id, [...required, "scripts/build-gpui-macos.sh", "crates/ardios-app/src/main.rs", "scripts/dmg/background.tiff"]), required);
   }
 });
 
@@ -2456,21 +2456,21 @@ test("GPUI Linux shards keep runtime source scans, harness manifests and fixture
   assert.deepEqual(selected("bootstrap", files).sort(), [...bootstrap].sort());
   const runtime = [
     ...files.filter((path) => /^(crates|third_party\/gpui)\/[^/]+\/Cargo\.toml$/.test(path)),
-    ...files.filter((path) => /^crates\/[^/]+\/src\/.*\.rs$|^crates\/ardia-app\/tests\/.*\.rs$/.test(path)),
+    ...files.filter((path) => /^crates\/[^/]+\/src\/.*\.rs$|^crates\/ardios-app\/tests\/.*\.rs$/.test(path)),
     ".github/actions/tune-runner/action.yml", "scripts/ci/tune-runner.sh", "scripts/ci/gpui-plan.py", "scripts/ci/gpui-tests.py", "scripts/ci/known-issues.json",
     "scripts/linux/apt-install.sh", "scripts/linux/install.sh", "scripts/linux/package.py", "scripts/linux/linux_formats.py",
-    "scripts/security/hostile-inputs.mjs", "crates/ardia-engine/tests/page_script.test.mjs", "crates/ardia-engine/src/page_script.js",
-    "crates/ardia-app/tests/capture_target/target.test.mjs", "crates/ardia-app/src/control_ops/fixtures/challenge_dom.mjs",
-    "crates/ardia-app/tests/fixtures_calendar.json", "crates/ardia-app/assets/capture/target.js", "crates/ardia-webkit/assets/webkit/page_media.js",
-    "crates/ardia-state/src/live/fixtures/github.json", "crates/ardia-state/tests/fixtures/sync-js-interop.json",
-    "crates/ardia-sync/src/store/fixtures/foreign-deviceless/sync-journal-1.nns", "crates/ardia-mobile-sync/tests/vectors/crypto.json",
+    "scripts/security/hostile-inputs.mjs", "crates/ardios-engine/tests/page_script.test.mjs", "crates/ardios-engine/src/page_script.js",
+    "crates/ardios-app/tests/capture_target/target.test.mjs", "crates/ardios-app/src/control_ops/fixtures/challenge_dom.mjs",
+    "crates/ardios-app/tests/fixtures_calendar.json", "crates/ardios-app/assets/capture/target.js", "crates/ardios-webkit/assets/webkit/page_media.js",
+    "crates/ardios-state/src/live/fixtures/github.json", "crates/ardios-state/tests/fixtures/sync-js-interop.json",
+    "crates/ardios-sync/src/store/fixtures/foreign-deviceless/sync-journal-1.nns", "crates/ardios-mobile-sync/tests/vectors/crypto.json",
     "third_party/gpui/gpui/examples/image/exif-orientation-rotate-180.jpg", "third_party/gpui/gpui_linux/src/linux/test-fonts.conf",
     "third_party/gpui/gpui/resources/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf", "third_party/gpui/gpui/resources/fonts/lilex/Lilex-Regular.ttf",
     "extras/plugins/kitchen-sink/plugin.json", "extras/plugins/opencode-sidechat/plugin.json", "extras/plugins/zen-tiling-shell/src/main.ts",
     "packages/ardiacore/ios/page_script.js", "packages/import/fixtures/csv/chrome-passwords.csv",
     "packages/sync/tests/fixtures/windows-interop/mac.json", "packages/sync/tests/fixtures/sync-vectors/expected.json",
   ];
-  const build = ["Cargo.lock", "apps/browser/official-plugins.json", "scripts/agent/run", "crates/ardia-app/resources/app-icons/daylight.png",
+  const build = ["Cargo.lock", "apps/browser/official-plugins.json", "scripts/agent/run", "crates/ardios-app/resources/app-icons/daylight.png",
     "third_party/gpui/gpui_wgpu/src/shaders.wgsl", ".github/workflows/gpui.yml", "packages/core-rs/Cargo.toml"];
   assert.deepEqual(selected("linux-test", [...runtime, ...build]), runtime);
   const at = (match) => steps.findIndex(match);
@@ -2486,16 +2486,16 @@ test("GPUI Linux shards keep runtime source scans, harness manifests and fixture
   });
   const setup = run(`set -e
     git init -q
-    mkdir -p scripts/ci crates/ardia-app/src
-    touch scripts/ci/gpui-tests.py crates/ardia-app/src/main.rs Cargo.lock
+    mkdir -p scripts/ci crates/ardios-app/src
+    touch scripts/ci/gpui-tests.py crates/ardios-app/src/main.rs Cargo.lock
     git add .
     git -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -qm fixture
     git sparse-checkout set --no-cone --stdin <<< "${checkout["sparse-checkout"]}"`);
   assert.equal(setup.status, 0, setup.stderr);
-  assert.ok(!existsSync(join(dir, "crates/ardia-app/src/main.rs")));
+  assert.ok(!existsSync(join(dir, "crates/ardios-app/src/main.rs")));
   const expanded = run(steps[start].run + "\n" + steps[finish].run);
   assert.equal(expanded.status, 0, expanded.stdout + expanded.stderr);
-  for (const path of ["scripts/ci/gpui-tests.py", "crates/ardia-app/src/main.rs"]) assert.ok(existsSync(join(dir, path)), path);
+  for (const path of ["scripts/ci/gpui-tests.py", "crates/ardios-app/src/main.rs"]) assert.ok(existsSync(join(dir, path)), path);
   assert.ok(!existsSync(join(dir, "Cargo.lock")));
   writeFileSync(join(dir, "sources.status"), "42\n");
   assert.match(run(steps[finish].run).stdout, /::error::Linux source checkout failed/);
@@ -2513,7 +2513,7 @@ test("portable Linux shards drop Mesa and Xvfb while sharing one full_hash offli
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const hashes = new Map();
   const fullHashes = new Map();
-  for (const [os, crates, full] of [["true", "ardia-app", true], ["false", "ardia-app,gpui_linux", true], ["false", "ardia-app", false]]) {
+  for (const [os, crates, full] of [["true", "ardios-app", true], ["false", "ardios-app,gpui_linux", true], ["false", "ardios-app", false]]) {
     const output = join(dir, "output");
     const envFile = join(dir, "env");
     writeFileSync(output, "");
@@ -2534,10 +2534,10 @@ test("portable Linux shards drop Mesa and Xvfb while sharing one full_hash offli
     hashes.set(`${os}:${crates}`, data.match(/^hash=(.+)$/m)[1]);
     fullHashes.set(`${os}:${crates}`, data.match(/^full_hash=(.+)$/m)[1]);
   }
-  assert.equal(hashes.get("true:ardia-app"), hashes.get("false:ardia-app,gpui_linux"));
-  assert.notEqual(hashes.get("false:ardia-app"), hashes.get("true:ardia-app"));
-  assert.equal(fullHashes.get("false:ardia-app"), hashes.get("true:ardia-app"));
-  assert.equal(fullHashes.get("true:ardia-app"), hashes.get("true:ardia-app"));
+  assert.equal(hashes.get("true:ardios-app"), hashes.get("false:ardios-app,gpui_linux"));
+  assert.notEqual(hashes.get("false:ardios-app"), hashes.get("true:ardios-app"));
+  assert.equal(fullHashes.get("false:ardios-app"), hashes.get("true:ardios-app"));
+  assert.equal(fullHashes.get("true:ardios-app"), hashes.get("true:ardios-app"));
   assert.equal(
     meta.env.CACHE_WRITER,
     "${{ matrix.shard == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
@@ -2550,7 +2550,7 @@ test("portable Linux shards drop Mesa and Xvfb while sharing one full_hash offli
   assert.equal(packages.with["restore-keys"], "${{ steps.apt-meta.outputs.restore_keys }}");
   for (const [writer, expectKeys] of [
     ["false", [
-      `apt-v1-ubuntu-24.04-x86_64-gpui-runtime-debs-${hashes.get("true:ardia-app")}-`,
+      `apt-v1-ubuntu-24.04-x86_64-gpui-runtime-debs-${hashes.get("true:ardios-app")}-`,
     ]],
     ["true", []],
   ]) {
@@ -2563,7 +2563,7 @@ test("portable Linux shards drop Mesa and Xvfb while sharing one full_hash offli
         ...process.env,
         GITHUB_OUTPUT: output,
         GITHUB_ENV: envFile,
-        GPUI_CRATES: "ardia-app",
+        GPUI_CRATES: "ardios-app",
         LINUX_OS: "false",
         CACHE_WRITER: writer,
       },
@@ -2598,15 +2598,15 @@ test("GPUI Windows checks out compile inputs, selectors and runtime fixtures", (
   const build = [
     "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "scripts/ci/gpui-cache-times.py", "scripts/ci/gpui-rustdoc.rs", "scripts/ci/rustup.sh",
     "scripts/ci/tune-runner.sh", ".github/actions/rust-env/toolchain.sh", ".github/actions/rust-env/windows-cache.sh", ".github/actions/rust-cache-save/action.yml",
-    ".github/actions/tune-runner/action.yml", "crates/ardia-app/resources/app-icons/daylight.png", "packages/core-rs/Cargo.toml",
-    "crates/ardia-app/swift/translate/ArdiaTranslate.swift", "crates/ardia-app-host/resources/app-host.manifest.xml",
+    ".github/actions/tune-runner/action.yml", "crates/ardios-app/resources/app-icons/daylight.png", "packages/core-rs/Cargo.toml",
+    "crates/ardios-app/swift/translate/ArdiaTranslate.swift", "crates/ardios-app-host/resources/app-host.manifest.xml",
   ];
   const runtime = [
     "packages/import/fixtures/csv/chrome-passwords.csv", "packages/sync/tests/fixtures/windows-interop/mac.json",
     "packages/sync/tests/fixtures/sync-vectors/expected.json", "packages/ardiacore/ios/page_script.js",
     "extras/plugins/kitchen-sink/plugin.json", "extras/plugins/zen-tiling-shell/src/main.ts", "scripts/security/hostile-inputs.mjs",
-    "crates/ardia-app/tests/fixtures_calendar.json", "crates/ardia-app/assets/capture/target.js",
-    "crates/ardia-webkit/assets/webkit/page_media.js", "third_party/gpui/gpui/examples/image/exif-orientation-rotate-180.jpg",
+    "crates/ardios-app/tests/fixtures_calendar.json", "crates/ardios-app/assets/capture/target.js",
+    "crates/ardios-webkit/assets/webkit/page_media.js", "third_party/gpui/gpui/examples/image/exif-orientation-rotate-180.jpg",
   ];
   const unrelated = ["assets/brand/icon.png", "apps/browser/src/probe.ts", "scripts/agent/run", ".github/workflows/gpui.yml"];
   const trackedPaths = new Set(files);
@@ -2615,8 +2615,8 @@ test("GPUI Windows checks out compile inputs, selectors and runtime fixtures", (
   const roots = sources.filter((path) => !foreign(path) || /\/(Cargo\.toml|src\/gpui_\w+\.rs|tests\/[^/]+\.rs)$/.test(path));
   const required = [...new Set([...shared, ...roots, ...build, ...embeds,
     "third_party/gpui/gpui_apple/src/fast/rounded_clip_shader.rs", "third_party/gpui/gpui_wgpu/src/gpui_wgpu.rs",
-    "crates/ardia-app/resources/AppIcon.appiconset/icon_128x128_2x.png",
-    "crates/ardia-app/resources/AppIcon.appiconset/icon_512x512_2x.png",
+    "crates/ardios-app/resources/AppIcon.appiconset/icon_128x128_2x.png",
+    "crates/ardios-app/resources/AppIcon.appiconset/icon_512x512_2x.png",
   ])];
   const excluded = files.filter((path) => (
     (foreign(path) && /\/(src|test-fonts|tests\/fonts)\//.test(path)) || path.includes("/resources/AppIcon.appiconset/")
@@ -2674,7 +2674,7 @@ test("Linux verify and install checkouts include engine key inputs, packaging, s
   const selected = sparseSelection(t, checkout);
   const inputs = [
     ".github/actions/tune-runner/action.yml", ".github/actions/ubo/action.yml", "scripts/ci/free-disk.sh", "scripts/ci/tune-runner.sh",
-    "crates/ardia-app/resources/ubo.sh", "engine/engine-key.sh", "engine/patches/series.py", "packages/ardiacore/ios/page_script.js",
+    "crates/ardios-app/resources/ubo.sh", "engine/engine-key.sh", "engine/patches/series.py", "packages/ardiacore/ios/page_script.js",
     "packages/core-rs/BUILD.gn", "apps/browser/assets/offline-game/index.html", "apps/browser/assets/offline-game-pipeline/build_assets.py",
     "packages/ardiacore/scripts/fetch-engine.sh", "packages/ardiacore/prebuilt-engines-linux.tsv",
     "engine/chromium/src/chrome/app/theme/chromium/product_logo_256.png", "apps/site/src/content/release-notes/0.1.0.md",
@@ -2695,7 +2695,7 @@ test("Linux verify and install checkouts include engine key inputs, packaging, s
         "scripts/linux/drm-check.mjs", "scripts/linux/widevine-check.html", "scripts/verify-packaged-features.mjs",
         "scripts/verify-packaged-features-client.c", "scripts/lib/instance.mjs", "scripts/lib/launchEnv.mjs", "scripts/lib/pid.mjs");
     }
-    assert.deepEqual(selected(id, [...required, "crates/ardia-app/src/main.rs", "third_party/gpui/Cargo.toml"]), required);
+    assert.deepEqual(selected(id, [...required, "crates/ardios-app/src/main.rs", "third_party/gpui/Cargo.toml"]), required);
   }
 });
 
@@ -2798,8 +2798,8 @@ test("Windows reuses only a nonempty exact verifier hit and retains the Cargo fa
         cargo() {
           [[ \${CARGO_PROFILE_CI_PACKAGE_STRIP:-} == none ]] || return 44
           mkdir -p "target/$TARGET/$APP_PROFILE"
-          echo host > "target/$TARGET/$APP_PROFILE/ardia_app_host.dll"
-          echo symbols > "target/$TARGET/$APP_PROFILE/ardia_app_host.pdb"
+          echo host > "target/$TARGET/$APP_PROFILE/ardios_app_host.dll"
+          echo symbols > "target/$TARGET/$APP_PROFILE/ardios_app_host.pdb"
         }
         node() {
           [[ $1 == scripts/windows/app-symbols.mjs && $2 == check ]] || return 43
@@ -2807,7 +2807,7 @@ test("Windows reuses only a nonempty exact verifier hit and retains the Cargo fa
           (( $# >= 2 && $# % 2 == 0 )) || return 43
           while (( $# >= 2 )); do
             case "$1|$2" in
-              "$RUNNER_TEMP/win-bins/ardia_app_host.dll|$RUNNER_TEMP/win-bins/ardia_app_host.pdb") echo checked > "$RUNNER_TEMP/symbols-checked" ;;
+              "$RUNNER_TEMP/win-bins/ardios_app_host.dll|$RUNNER_TEMP/win-bins/ardios_app_host.pdb") echo checked > "$RUNNER_TEMP/symbols-checked" ;;
               "$RUNNER_TEMP/win-bins/ardia-update-verify.exe|$RUNNER_TEMP/win-bins/ardia_update_verify.pdb") echo checked > "$RUNNER_TEMP/verifier-symbols-checked" ;;
               "$RUNNER_TEMP/win-verify/ardia-update-verify.exe|$RUNNER_TEMP/win-verify/ardia_update_verify.pdb") [[ $(<"$2") != stale ]] || return 1 ;;
               *) return 43 ;;
@@ -2833,8 +2833,8 @@ test("Windows reuses only a nonempty exact verifier hit and retains the Cargo fa
       assert.equal(readFileSync(join(dir, "win-bins/ardia_update_verify.pdb"), "utf8").trim(), reused ? cachedPdb : "built");
       assert.equal(existsSync(join(dir, "win-build/verify.log")), !reused);
       assert.ok(existsSync(join(dir, "verifier-symbols-checked")));
-      assert.ok(existsSync(join(dir, "win-bins/ardia_app_host.dll")));
-      assert.ok(existsSync(join(dir, "win-bins/ardia_app_host.pdb")));
+      assert.ok(existsSync(join(dir, "win-bins/ardios_app_host.dll")));
+      assert.ok(existsSync(join(dir, "win-bins/ardios_app_host.pdb")));
       assert.ok(existsSync(join(dir, "symbols-checked")));
     }
   }
@@ -2864,13 +2864,13 @@ test("Windows x64 package and smoke extract both compressed binaries before asse
   };
   assert.equal(build[upload].with.path, "${{ runner.temp }}/win-bins/*.zst");
   assert.equal(build[upload].with["compression-level"], 0);
-  checkZstd(build[upload - 1], "-T0 -1 ardia_app_host.dll ardia_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb");
+  checkZstd(build[upload - 1], "-T0 -1 ardios_app_host.dll ardios_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb");
   for (const id of ["gpui-x64", "gpui-x64-smoke", "gpui-x64-update"]) {
     const { steps } = jobs[id];
     const download = artifact(steps);
     assert.equal(steps[download].with.path, "${{ runner.temp }}/win-bins");
     assert.equal(steps[download + 1].if, steps[download].if);
-    checkZstd(steps[download + 1], "-d ardia_app_host.dll.zst ardia_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst");
+    checkZstd(steps[download + 1], "-d ardios_app_host.dll.zst ardios_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst");
     assert.ok(download + 1 < steps.findIndex((step) => step.id === "assemble"));
   }
   const armBuild = jobs["gpui-arm64-build"].steps;
@@ -2879,12 +2879,12 @@ test("Windows x64 package and smoke extract both compressed binaries before asse
     "${{ runner.temp }}/win-bins/*.zst", "${{ runner.temp }}/win-bins/vc-redist",
   ]);
   assert.equal(armBuild[armUpload].with["compression-level"], 0);
-  checkZstd(armBuild[armUpload - 1], "-T0 -1 ardia_app_host.dll ardia_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb");
+  checkZstd(armBuild[armUpload - 1], "-T0 -1 ardios_app_host.dll ardios_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb");
   const armPackage = jobs["gpui-arm64"].steps;
   const armDownload = armPackage.findIndex((step) => step.with?.name === "windows-arm64-bins");
   assert.equal(armPackage[armDownload].with.path, "${{ runner.temp }}/win-bins");
   assert.equal(armPackage[armDownload + 1].if, armPackage[armDownload].if);
-  checkZstd(armPackage[armDownload + 1], "-d ardia_app_host.dll.zst ardia_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst");
+  checkZstd(armPackage[armDownload + 1], "-d ardios_app_host.dll.zst ardios_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst");
   assert.ok(armDownload + 1 < armPackage.findIndex((step) => step.id === "assemble"));
 });
 
@@ -2926,25 +2926,25 @@ test("Windows sparse checkouts keep build inputs separate from packaging and smo
     ...tracked().filter((path) => /^(crates|third_party\/gpui|packages\/core-rs\/crates)\/[^/]+\/(Cargo\.toml|build\.rs|src\/(lib|main|gpui_\w+)\.rs)$/.test(path)),
     ".github/actions/rust-env/windows-cache.sh", "scripts/ci/rustup.sh", "scripts/ci/gpui-cache-times.py", "scripts/ci/gpui-tests.py", "scripts/windows/vc-runtime.ps1",
     "scripts/windows/pe-imports.ps1", "scripts/windows/update-verify.ps1", "apps/browser/official-plugins.json",
-    "packages/core/src/tlds.ts", "packages/core/src/bangList.json", "crates/ardia-app-host/resources/app-host.rc",
-    "crates/ardia-app/resources/app-icons/daylight.png", "crates/ardia-app/resources/AppIcon.appiconset/icon_128x128_2x.png",
+    "packages/core/src/tlds.ts", "packages/core/src/bangList.json", "crates/ardios-app-host/resources/app-host.rc",
+    "crates/ardios-app/resources/app-icons/daylight.png", "crates/ardios-app/resources/AppIcon.appiconset/icon_128x128_2x.png",
     "engine/chromium/src/chrome/browser/ardia/subdir/service.cc", "engine/ardiacore/src/ardia/core/service.mm",
   ];
   const packaging = [
     "scripts/windows/installer/Ardia.iss", "scripts/windows/engine/inputs/Ardia.ico", "scripts/windows/engine/prebuilt.json",
     "scripts/windows/installer-check.ps1", "scripts/lib/pid.mjs", "scripts/lib/launchEnv.mjs",
     "scripts/windows/windows-update.pem", "scripts/verify-packaged-features.mjs", "scripts/lib/instance.mjs",
-    "crates/ardia-app/resources/ubo.sh", "crates/ardia-app/resources/extensions/ublock-lite-settings/manifest.json",
+    "crates/ardios-app/resources/ubo.sh", "crates/ardios-app/resources/extensions/ublock-lite-settings/manifest.json",
   ];
   const excluded = [
     "packages/core-rs/crates/ardia-sync-vectors/tests/foundation-base64.json", "third_party/gpui/gpui_linux/tests/fonts/Han.ttf",
     "third_party/gpui/gpui/src/fast/tests/layers_lists.rs", "third_party/gpui/gpui_apple/test-fonts/sbix-test/SbixTest.ttf",
-    "apps/browser/src/probe.ts", "crates/ardia-app/src/adopt/tests.rs", "crates/ardia-mobile-sync/src/probe.rs",
-    "crates/ardia-app/src/keep_on_top_tests.rs", "crates/ardia-ui/src/tests/config_matrix.rs", "packages/core-rs/tests/probe.rs",
+    "apps/browser/src/probe.ts", "crates/ardios-app/src/adopt/tests.rs", "crates/ardios-mobile-sync/src/probe.rs",
+    "crates/ardios-app/src/keep_on_top_tests.rs", "crates/ardios-ui/src/tests/config_matrix.rs", "packages/core-rs/tests/probe.rs",
     ...["macos", "linux", "apple", "wgpu"].map((platform) => `third_party/gpui/gpui_${platform}/src/fast/probe.rs`),
   ];
   assert.deepEqual(selected("gpui-x64-build", [...build, ...packaging, ...excluded]), build);
-  assert.deepEqual(selected("gpui-x64", [...packaging, "crates/ardia-app/src/main.rs", "scripts/ci/gpui-plan.py"]), packaging);
+  assert.deepEqual(selected("gpui-x64", [...packaging, "crates/ardios-app/src/main.rs", "scripts/ci/gpui-plan.py"]), packaging);
 });
 
 const TARGET_DIRS = { test: "tests", bench: "benches", example: "examples", bin: "src/bin" };
@@ -3010,7 +3010,7 @@ test("every sparse checkout that loads a Cargo workspace keeps each explicit Car
     ...workspace, targets: workspace.members.flatMap((dir) => explicitCargoTargets(dir, trackedPaths)),
   }));
   const targets = workspaces.flatMap((workspace) => workspace.targets);
-  assert.ok(targets.some((target) => target.entry === "crates/ardia-ui/tests/shots/main.rs" && target.name === "shots"));
+  assert.ok(targets.some((target) => target.entry === "crates/ardios-ui/tests/shots/main.rs" && target.name === "shots"));
   assert.deepEqual(targets.filter((target) => !trackedPaths.has(target.entry)).map((target) => target.entry), []);
   const dir = mkdtempSync(join(tmpdir(), "cargo-targets-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -3099,7 +3099,7 @@ test("desktop builds expand sources during setup and join before reusing timesta
       assert.equal(result.status, 0, result.error?.message ?? result.stdout + result.stderr);
     };
     run("git", ["init", "-q"]);
-    const source = "crates/ardia-app/src/main.rs";
+    const source = "crates/ardios-app/src/main.rs";
     const bootstrap = ["Cargo.lock", "scripts/ci/gpui-cache-times.py"];
     if (linux.includes(job)) {
       const mount = steps.findIndex((step) => step.id === "sticky_reader");
@@ -3283,7 +3283,7 @@ test("rust-cache-save skips Windows-only target prune walk on macOS and overlaps
       RECORD_TIMES: "true",
       GITHUB_SHA: "deadbeef",
       TIMES_FILE: "target/gpui-source-times.json",
-      SCOPED_CRATES: "ardia-app",
+      SCOPED_CRATES: "ardios-app",
     },
   });
   assert.equal(macRes.status, 0, macRes.stderr);
@@ -3333,7 +3333,7 @@ test("rust-cache-save skips Windows-only target prune walk on macOS and overlaps
   writeFileSync(join(winDir, "target/debug/drop.exp"), "x");
   writeFileSync(join(winDir, "target/debug/drop.d"), "x");
   writeFileSync(join(winDir, "target/debug/drop.rcgu.obj"), "x");
-  writeFileSync(join(winDir, "target/x86_64-pc-windows-msvc/ci-package/ardia_app_host.pdb"), "keep");
+  writeFileSync(join(winDir, "target/x86_64-pc-windows-msvc/ci-package/ardios_app_host.pdb"), "keep");
   const winRes = spawnSync("bash", ["--norc", "-c", prune.run], {
     cwd: winDir,
     encoding: "utf8",
@@ -3343,7 +3343,7 @@ test("rust-cache-save skips Windows-only target prune walk on macOS and overlaps
   for (const dropped of ["drop.pdb", "drop.ilk", "drop.exp", "drop.d", "drop.rcgu.obj"]) {
     assert.ok(!existsSync(join(winDir, "target/debug", dropped)), dropped);
   }
-  assert.ok(existsSync(join(winDir, "target/x86_64-pc-windows-msvc/ci-package/ardia_app_host.pdb")));
+  assert.ok(existsSync(join(winDir, "target/x86_64-pc-windows-msvc/ci-package/ardios_app_host.pdb")));
 });
 
 function windowsCacheScripts(steps) {
@@ -3765,10 +3765,10 @@ for root in ("target", "home dir/.cargo/git/db", "home dir/.cargo/registry/index
             print(path, info.st_mode, info.st_nlink, info.st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
 PYTHON
     }
-    touch target/debug/ardia_app_host.pdb target/debug/unrelated.pdb
+    touch target/debug/ardios_app_host.pdb target/debug/unrelated.pdb
     RUNNER_OS=Windows
     ${prune.run}
-    test -f target/debug/ardia_app_host.pdb
+    test -f target/debug/ardios_app_host.pdb
     test ! -f target/debug/unrelated.pdb
     metadata > before
     export COPYFILE_DISABLE=1
@@ -3875,8 +3875,8 @@ test("Windows builds use their Cargo profile for both cache selection and prunin
     assert.match(steps[start].run, /Get-Service WinDefend.*Status -ne "Running"/);
     assert.match(steps[start].run, /GITHUB_JOB -like "gpui-\*-build"[^}]+CARGO_HOME[^}]+RUSTUP_HOME[^}]+git\.exe[^}]+rustc\.exe[^}]+lld-link\.exe/);
     const build = steps.findIndex((step) => step.id === "build");
-    assert.match(steps[build].run, /if \[\[ -f "\$profile\/deps\/ardia_app_host\.dll" && ! -s "\$profile\/ardia_app_host\.pdb" \]\]; then[\s\S]*Remove-Item[\s\S]*fi\nprofile_env=/);
-    assert.doesNotMatch(JSON.stringify(steps.slice(build + 1, save)), /ardia_app_host\*\.dll/);
+    assert.match(steps[build].run, /if \[\[ -f "\$profile\/deps\/ardios_app_host\.dll" && ! -s "\$profile\/ardios_app_host\.pdb" \]\]; then[\s\S]*Remove-Item[\s\S]*fi\nprofile_env=/);
+    assert.doesNotMatch(JSON.stringify(steps.slice(build + 1, save)), /ardios_app_host\*\.dll/);
     assert.match(steps[build].run, /--profile "\$APP_PROFILE".*--message-format=json-render-diagnostics/);
     assert.equal(steps[save].with.save, "${{ steps.env.outputs.save }}");
     assert.doesNotMatch(JSON.stringify(steps), /rust-cache-save\/windows/);
@@ -3995,8 +3995,8 @@ test("linux.yml and windows.yml never cancel in-progress main pushes and Linux s
   const scriptFixtures = [
     "infra/site/nginx.conf",
     "apps/site/public/rpm/ardia.repo",
-    "crates/ardia-app/src/linux_update_kind.rs",
-    "crates/ardia-app/src/sync_engine/actions/platform/linux_reauth.rs",
+    "crates/ardios-app/src/linux_update_kind.rs",
+    "crates/ardios-app/src/sync_engine/actions/platform/linux_reauth.rs",
     "engine/ardiacore-linux/src/ardia/linux/ac_linux_import_readers.cc",
     "engine/chromium/src/chrome/app/theme/chromium/product_logo_256.png",
   ];
@@ -4046,7 +4046,7 @@ test("Windows main push narrows arm64 builds to ARM64-impacting paths", async ()
   assert.equal((await run(["scripts/windows/app-symbols.mjs"], { full: true, build: true })).arm64_build, "true");
   assert.equal((await run([".github/workflows/windows.yml"], { full: true, build: true })).arm64_build, "true");
   assert.equal((await run(["engine/chromium/src/chrome/browser/ardia/ac_downloads.cc"], { full: true, build: true })).arm64_build, "true");
-  assert.equal((await run(["crates/ardia-engine/src/lib.rs"], { full: false, build: true })).arm64_build, "false");
+  assert.equal((await run(["crates/ardios-engine/src/lib.rs"], { full: false, build: true })).arm64_build, "false");
 });
 
 test("main-thread waits are recorded on pushes to main and when the recorder changes, not on every pull request", async () => {
@@ -4075,7 +4075,7 @@ test("main-thread waits are recorded on pushes to main and when the recorder cha
     );
     return [outputs.main_thread_waits, outputs.package_build];
   };
-  const app = ["crates/ardia-app/src/a.rs"];
+  const app = ["crates/ardios-app/src/a.rs"];
   assert.deepEqual(await decide("pull_request", app), ["false", "false"]);
   assert.deepEqual(await decide("pull_request", app, { labels: ["full-ci"] }), ["false", "true"]);
   assert.deepEqual(await decide("push", app), ["true", "false"]);
@@ -4190,8 +4190,8 @@ test("gpui.yml runs a main push only on its pull request paths and every release
   for (const path of tracked().filter((path) => /^(crates|third_party|engine)\/.*(\/(icons|resources)\/|\.icns$)/.test(path))) {
     assert.ok(matched(triggers, path), path);
   }
-  for (const path of ["crates/ardia-app/src/probe.rs", "crates/ardia-mobile-sync/tests/vectors/crypto.json", "third_party/gpui/gpui/src/probe.rs", "Cargo.lock", ".github/workflows/gpui.yml", "scripts/linux/apt-install.sh", "scripts/linux/install.sh", "scripts/linux/package.py", "scripts/linux/linux_formats.py", "scripts/linux/rpm/ardia.repo", "scripts/windows/sign-update.mjs", "scripts/release/windows-feeds.sh"]) assert.ok(matched(triggers, path), `${path} starts gpui.yml`);
-  for (const path of ["version.env", "apps/site/src/content/release-notes/0.0.0-nightly.1.md", "apps/phone/src/lib/probe.ts", "crates/ardia-mobile/src/lib.rs", "crates/ardia-mobile/resources/icon.png", "crates/ardia-mobile-store/src/lib.rs", "crates/ardia-uniffi-bindgen/src/main.rs", "scripts/linux/build-gpui.sh", "scripts/windows/make-installer.ps1", "scripts/windows/engine/accepted-patches.txt", "scripts/release/windows-installer.sh"]) assert.ok(!matched(triggers, path), `${path} leaves gpui.yml alone, and release preflight carries the run over`);
+  for (const path of ["crates/ardios-app/src/probe.rs", "crates/ardios-mobile-sync/tests/vectors/crypto.json", "third_party/gpui/gpui/src/probe.rs", "Cargo.lock", ".github/workflows/gpui.yml", "scripts/linux/apt-install.sh", "scripts/linux/install.sh", "scripts/linux/package.py", "scripts/linux/linux_formats.py", "scripts/linux/rpm/ardia.repo", "scripts/windows/sign-update.mjs", "scripts/release/windows-feeds.sh"]) assert.ok(matched(triggers, path), `${path} starts gpui.yml`);
+  for (const path of ["version.env", "apps/site/src/content/release-notes/0.0.0-nightly.1.md", "apps/phone/src/lib/probe.ts", "crates/ardios-mobile/src/lib.rs", "crates/ardios-mobile/resources/icon.png", "crates/ardios-mobile-store/src/lib.rs", "crates/ardios-uniffi-bindgen/src/main.rs", "scripts/linux/build-gpui.sh", "scripts/windows/make-installer.ps1", "scripts/windows/engine/accepted-patches.txt", "scripts/release/windows-installer.sh"]) assert.ok(!matched(triggers, path), `${path} leaves gpui.yml alone, and release preflight carries the run over`);
   const plannerCheck = spawnSync("python3", ["-IB", "-c", `
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("gpui_plan", sys.argv[1])
@@ -4247,7 +4247,7 @@ test("Checks keeps every root test and never downloads release movies on any sha
     "scripts/security/hostile-inputs.mjs",
   ];
   assert.deepEqual(
-    checkSelected("check", [...checkRequired, "apps/videos/public/launch/daybreak.mp4", "crates/ardia-app/src/main.rs", "engine/patches/series", "packages/shaders/src/meadow.wgsl"]),
+    checkSelected("check", [...checkRequired, "apps/videos/public/launch/daybreak.mp4", "crates/ardios-app/src/main.rs", "engine/patches/series", "packages/shaders/src/meadow.wgsl"]),
     checkRequired,
   );
 
@@ -4373,7 +4373,7 @@ test("Rust sparse checkouts include each job's actions, build inputs and cross-p
     for (const file of ["scripts/ci/gpui-cache-times.py", "scripts/linux/apt-install.sh"]) {
       if (steps.some((step) => step.run?.includes(file))) required.push(file);
     }
-    assert.deepEqual(selected(id, [...required, "apps/site/package.json", "crates/ardia-app/src/main.rs", "third_party/gpui/Cargo.toml", "engine/patches/series"]), required, id);
+    assert.deepEqual(selected(id, [...required, "apps/site/package.json", "crates/ardios-app/src/main.rs", "third_party/gpui/Cargo.toml", "engine/patches/series"]), required, id);
   }
 });
 
@@ -4640,14 +4640,14 @@ test("Mobile core coalesces main pushes, scopes ios_native without negations, sp
   for (const checkOnly of filters.rust_checks_only) {
     assert.ok(!filters.rust.includes(checkOnly), `${checkOnly} stays out of native rust filter`);
   }
-  assert.deepEqual(filters.ardia_ui, ["apps/iphone/ArdiaUI/**", ".github/workflows/mobile-core.yml"]);
+  assert.deepEqual(filters.ardios_ui, ["apps/iphone/ArdiaUI/**", ".github/workflows/mobile-core.yml"]);
   assert.ok(filters.mobile_core.every((glob) => !glob.startsWith("apps/iphone/")));
   assert.equal(doc.jobs.changes.outputs.mobile_lock_hash, "${{ steps.lock.outputs.mobile_lock_hash }}");
   assert.ok(doc.jobs.changes.outputs.rust.includes("steps.filter.outputs.rust_checks_only == 'true'"));
   assert.ok(doc.jobs.changes.outputs.rust.includes("steps.lock.outputs.manifest_changed == 'true'"));
   assert.ok(!doc.jobs.changes.outputs.xcframework.includes("rust_checks_only"));
   assert.ok(!doc.jobs.changes.outputs.android.includes("rust_checks_only"));
-  assert.equal(doc.jobs.changes.outputs.ardia_ui, "${{ steps.filter.outcome != 'success' || steps.filter.outputs.ardia_ui == 'true' }}");
+  assert.equal(doc.jobs.changes.outputs.ardios_ui, "${{ steps.filter.outcome != 'success' || steps.filter.outputs.ardios_ui == 'true' }}");
   assert.equal(doc.jobs.changes.outputs.mobile_core_changed, "${{ steps.filter.outcome != 'success' || steps.filter.outputs.mobile_core == 'true' || steps.filter.outputs.rust == 'true' || steps.lock.outputs.manifest_changed == 'true' }}");
   const changesSteps = doc.jobs.changes.steps;
   const fetchBeforeIdx = changesSteps.findIndex((step) => step.name === "Ensure push base commit is available for path filter");
@@ -4715,7 +4715,7 @@ test("Mobile core coalesces main pushes, scopes ios_native without negations, sp
   const xcCheckout = xcSteps.find((step) => step.uses?.startsWith("actions/checkout@"));
   assert.equal(xcCheckout.with["sparse-checkout-cone-mode"], false);
   const xcSparse = xcCheckout.with["sparse-checkout"].trim().split("\n");
-  assert.ok(xcSparse.includes("/crates/ardia-ui/assets/site-icons/"));
+  assert.ok(xcSparse.includes("/crates/ardios-ui/assets/site-icons/"));
   assert.ok(xcSparse.includes("/packages/phone/research-addresses.json"));
   assert.ok(!xcSparse.includes("/crates/"));
   assert.ok(!xcSparse.includes("/third_party/"));
@@ -4749,31 +4749,31 @@ test("Mobile core coalesces main pushes, scopes ios_native without negations, sp
   assert.equal(spmRestore.with.path.trim(), ".ci/spm");
   const spmSave = xcSteps.find((step) => step.uses?.startsWith("actions/cache/save@") && step.with.key === "${{ steps.spm.outputs.cache-primary-key }}");
   assert.equal(spmSave.with.path.trim(), ".ci/spm");
-  const uiJob = doc.jobs["ardia-ui"];
+  const uiJob = doc.jobs["ardios-ui"];
   const uiSteps = uiJob.steps;
   assert.equal(uiJob.needs, "changes");
-  assert.equal(uiJob.if, doc.jobs.xcframework.if.replace(" }}", " && needs.changes.outputs.ardia_ui == 'true' }}"));
-  assert.ok(!xcSteps.some((step) => /swift test|ardia-ui/.test(`${step.run} ${step.with?.path} ${step.with?.key}`)));
+  assert.equal(uiJob.if, doc.jobs.xcframework.if.replace(" }}", " && needs.changes.outputs.ardios_ui == 'true' }}"));
+  assert.ok(!xcSteps.some((step) => /swift test|ardios-ui/.test(`${step.run} ${step.with?.path} ${step.with?.key}`)));
   const uiSparse = uiSteps.find((step) => step.uses?.startsWith("actions/checkout@")).with["sparse-checkout"].trim().split("\n");
-  for (const path of ["/apps/iphone/", "/packages/phone/research-addresses.json", "/crates/ardia-ui/assets/site-icons/", "/scripts/ci/"]) assert.ok(uiSparse.includes(path), path);
-  const uiRestore = uiSteps.find((step) => step.id === "ardia-ui");
+  for (const path of ["/apps/iphone/", "/packages/phone/research-addresses.json", "/crates/ardios-ui/assets/site-icons/", "/scripts/ci/"]) assert.ok(uiSparse.includes(path), path);
+  const uiRestore = uiSteps.find((step) => step.id === "ardios-ui");
   assert.equal(uiRestore.if, undefined);
   assert.equal(uiRestore.with.key, "mobile-core-ardia-ui-v1-noindex-${{ steps.ui-key.outputs.xcode }}-${{ steps.ui-key.outputs.ardia_ui_hash }}");
-  assert.equal(uiRestore.with.path.trim(), ".ci/ardia-ui");
-  const uiSave = uiSteps.find((step) => step.uses?.startsWith("actions/cache/save@") && step.with.key === "${{ steps.ardia-ui.outputs.cache-primary-key }}");
-  assert.equal(uiSave.with.path.trim(), ".ci/ardia-ui");
+  assert.equal(uiRestore.with.path.trim(), ".ci/ardios-ui");
+  const uiSave = uiSteps.find((step) => step.uses?.startsWith("actions/cache/save@") && step.with.key === "${{ steps.ardios-ui.outputs.cache-primary-key }}");
+  assert.equal(uiSave.with.path.trim(), ".ci/ardios-ui");
   assert.ok(uiSave.if.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'"));
-  const restoreTimesIdx = uiSteps.findIndex((step) => step.run?.includes('gpui-cache-times.py restore "$(git rev-parse HEAD)" .ci/ardia-ui/source-times.json'));
+  const restoreTimesIdx = uiSteps.findIndex((step) => step.run?.includes('gpui-cache-times.py restore "$(git rev-parse HEAD)" .ci/ardios-ui/source-times.json'));
   const simTestIdx = xcSteps.findIndex((step) => step.name === "Simulator tests and app build");
   const uiTestIdx = uiSteps.findIndex((step) => step.run?.startsWith("swift test "));
   const rustSaveIdx = xcSteps.findIndex((step) => step.uses === "./.github/actions/rust-cache-save");
-  const recordTimesIdx = uiSteps.findIndex((step) => step.run?.includes('gpui-cache-times.py record "$(git rev-parse HEAD)" .ci/ardia-ui/source-times.json'));
-  assert.ok(uiSteps[recordTimesIdx].run.includes("rm -rf .ci/ardia-ui/repositories"));
-  assert.ok(uiSteps[recordTimesIdx].run.includes("find .ci/ardia-ui -type d -name index -prune -exec rm -rf {} +"));
+  const recordTimesIdx = uiSteps.findIndex((step) => step.run?.includes('gpui-cache-times.py record "$(git rev-parse HEAD)" .ci/ardios-ui/source-times.json'));
+  assert.ok(uiSteps[recordTimesIdx].run.includes("rm -rf .ci/ardios-ui/repositories"));
+  assert.ok(uiSteps[recordTimesIdx].run.includes("find .ci/ardios-ui -type d -name index -prune -exec rm -rf {} +"));
   assert.ok(uiSteps.indexOf(uiRestore) < restoreTimesIdx && restoreTimesIdx < uiTestIdx);
   assert.ok(simTestIdx >= 0 && simTestIdx < rustSaveIdx);
   assert.ok(uiTestIdx < recordTimesIdx && recordTimesIdx < uiSteps.indexOf(uiSave));
-  assert.equal(uiSteps[uiTestIdx].run, 'swift test --disable-index-store -j "$(sysctl -n hw.ncpu)" --package-path apps/iphone/ArdiaUI --scratch-path .ci/ardia-ui');
+  assert.equal(uiSteps[uiTestIdx].run, 'swift test --disable-index-store -j "$(sysctl -n hw.ncpu)" --package-path apps/iphone/ArdiaUI --scratch-path .ci/ardios-ui');
   const simStep = xcSteps[simTestIdx];
   const joinIdx = xcSteps.findIndex((step) => step.wait);
   assert.deepEqual(xcSteps[joinIdx].wait, xcSteps.filter((step) => step.background).map((step) => step.id));
@@ -4838,7 +4838,7 @@ test("Mobile core coalesces main pushes, scopes ios_native without negations, sp
 
   const buildAndroid = repoFile("scripts/mobile/build-android-core.sh");
   assert.doesNotMatch(buildAndroid, /cargo rustc --locked --target "\$host_triple"/);
-  assert.match(buildAndroid, /cargo rustc --locked -p ardia-mobile --lib --crate-type cdylib/);
+  assert.match(buildAndroid, /cargo rustc --locked -p ardios-mobile --lib --crate-type cdylib/);
 
   const iosRelease = YAML.parse(workflow("ios-release.yml")).jobs.release;
   assert.equal(iosRelease["timeout-minutes"], 30);
@@ -5047,16 +5047,16 @@ test("Mobile core changes lock step skips desktop-only Cargo.lock churn and trig
   writeFileSync(join(dir, "rust-toolchain.toml"), '[toolchain]\nchannel = "1.100.0"\n');
   writeFileSync(join(dir, "Cargo.toml"), '[workspace]\nresolver = "2"\nmembers = []\n');
   const roots = [
-    "ardia-mobile", "ardia-flight-recorder", "ardia-browsing-core", "ardia-content-rules", "ardia-mobile-store",
-    "ardia-mobile-sync", "ardia-mobile-ux", "ardia-omnibox", "ardia-sync-merge",
-    "ardia-sync-protocol", "ardia-theme", "ardia-uniffi-bindgen",
+    "ardios-mobile", "ardios-flight-recorder", "ardios-browsing-core", "ardios-content-rules", "ardios-mobile-store",
+    "ardios-mobile-sync", "ardios-mobile-ux", "ardios-omnibox", "ardios-sync-merge",
+    "ardios-sync-protocol", "ardios-theme", "ardios-uniffi-bindgen",
     "ardia-ffi", "ardia-import-ffi", "ardia-import-core", "ardia-sync-core", "ardia-crypto",
   ];
   const makeLock = (mobileDepVer, desktopDepVer) => [
     "version = 4",
-    ...roots.map((name) => `\n[[package]]\nname = "${name}"\nversion = "0.3.0"${name === "ardia-mobile" ? '\ndependencies = [\n "mobile-leaf",\n]' : ""}`),
+    ...roots.map((name) => `\n[[package]]\nname = "${name}"\nversion = "0.3.0"${name === "ardios-mobile" ? '\ndependencies = [\n "mobile-leaf",\n]' : ""}`),
     `\n[[package]]\nname = "mobile-leaf"\nversion = "${mobileDepVer}"\nchecksum = "m-${mobileDepVer}"`,
-    `\n[[package]]\nname = "ardia-app"\nversion = "0.3.0"\ndependencies = [\n "desktop-leaf",\n]`,
+    `\n[[package]]\nname = "ardios-app"\nversion = "0.3.0"\ndependencies = [\n "desktop-leaf",\n]`,
     `\n[[package]]\nname = "desktop-leaf"\nversion = "${desktopDepVer}"\nchecksum = "d-${desktopDepVer}"`,
   ].join("\n") + "\n";
 
@@ -5106,27 +5106,27 @@ test("Mobile core changes lock step skips desktop-only Cargo.lock churn and trig
 
 test("Android host library and depfile follow Cargo's emitted path even with a stale default artifact", (t) => {
   const build = repoFile("scripts/mobile/build-android-core.sh");
-  assert.match(build, /cargo run --locked -p ardia-uniffi-bindgen --bin uniffi-bindgen -- generate/);
+  assert.match(build, /cargo run --locked -p ardios-uniffi-bindgen --bin uniffi-bindgen -- generate/);
   const host = build.slice(build.indexOf("if [[ $build_host -eq 1 ]]; then"), build.indexOf("if [[ $build_kotlin -eq 1 ]]; then"));
   const dir = mkdtempSync(join(tmpdir(), "android host "));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const output of ["target/debug", "target/x86_64-unknown-linux-gnu/debug"]) {
     const script = `
-      build_host=1 target_dir=target out=core host_lib=libardia_mobile.so
+      build_host=1 target_dir=target out=core host_lib=libardios_mobile.so
       mkdir -p target/debug "${output}"
       echo stale > "target/debug/$host_lib"
       echo fresh > "${output}/$host_lib"
       cargo() {
         [[ "$*" == *--message-format=json-render-diagnostics* && "$*" != *--target* ]] || return 42
-        echo '{"reason":"compiler-artifact","target":{"name":"ardia_mobile"},"filenames":["${output}/libardia_mobile.so"]}'
+        echo '{"reason":"compiler-artifact","target":{"name":"ardios_mobile"},"filenames":["${output}/libardios_mobile.so"]}'
         echo '{"reason":"build-finished","success":true}'
       }
       ${host}
-      test "\${depfiles[0]}" = "${output}/libardia_mobile.d"
+      test "\${depfiles[0]}" = "${output}/libardios_mobile.d"
     `;
     const result = spawnSync("bash", ["-euo", "pipefail", "-c", script], { cwd: dir, encoding: "utf8" });
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.equal(readFileSync(join(dir, "core/host/libardia_mobile.so"), "utf8"), "fresh\n");
+    assert.equal(readFileSync(join(dir, "core/host/libardios_mobile.so"), "utf8"), "fresh\n");
   }
 });
 
@@ -5439,7 +5439,7 @@ test("ios-release exports the signed IPA on 6-vCPU Blacksmith, uploads on free m
 });
 
 test("mobile-core cas-key produces daily prefix and zero-padded 4-hour UTC window via xcode-cache-build.sh", (t) => {
-  const { xcframework, "ardia-ui": ui } = YAML.parse(workflow("mobile-core.yml")).jobs;
+  const { xcframework, "ardios-ui": ui } = YAML.parse(workflow("mobile-core.yml")).jobs;
   const casKey = xcframework.steps.find((step) => step.id === "cas-key");
   const uiKey = ui.steps.find((step) => step.id === "ui-key");
   const dir = mkdtempSync(join(tmpdir(), "mobile-cas-key-"));
@@ -5897,7 +5897,7 @@ test("Windows GPUI seeds and caches its own OS-native uBlock Origin seed", () =>
   assert.equal(restore.with.key, save.with.key);
   assert.equal(
     restore.with.key,
-    "${{ runner.os == 'Windows' && 'gpui-ubo-win-v2-' || 'gpui-ubo-v2-' }}${{ hashFiles('crates/ardia-app/resources/ubo.sh', 'scripts/ubo/seed.mjs') }}",
+    "${{ runner.os == 'Windows' && 'gpui-ubo-win-v2-' || 'gpui-ubo-v2-' }}${{ hashFiles('crates/ardios-app/resources/ubo.sh', 'scripts/ubo/seed.mjs') }}",
   );
   const winText = workflow("windows.yml");
   assert.ok(matched(triggerPaths(winText, "pull_request"), ".github/actions/ubo-seed/action.yml"));
@@ -6056,7 +6056,7 @@ test("Engine CI and PGO blobless checkouts use sparse checkout covering every en
     "apps/videos/public/launch/daybreak.mp4",
     "apps/iphone/project.yml",
     "apps/android/build.gradle.kts",
-    "crates/ardia-app/src/main.rs",
+    "crates/ardios-app/src/main.rs",
     "third_party/gpui/gpui/src/lib.rs",
     "packages/phone/android/build.gradle.kts",
   ];
@@ -6275,8 +6275,8 @@ test("Verus and Kani use parallel checkouts and Verus caches tools with blobless
     "Cargo.lock",
     "rust-toolchain.toml",
     ".cargo/config.toml",
-    "crates/ardia-sync-merge/Cargo.toml",
-    "crates/ardia-sync-merge/src/lib.rs",
+    "crates/ardios-sync-merge/Cargo.toml",
+    "crates/ardios-sync-merge/src/lib.rs",
     "packages/core-rs/.cargo/config.toml",
     "packages/core-rs/Cargo.toml",
     "packages/core-rs/crates/ardia-sync-core/Cargo.toml",

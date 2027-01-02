@@ -12,7 +12,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKSPACE = (
-    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/ardia-test-features/*",
+    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/ardios-test-features/*",
     ".github/workflows/gpui.yml", ".github/actions/rust-*", "scripts/ci/rustup.sh",
     "scripts/ci/gpui-tests.py", "scripts/ci/gpui-cache-times.py",
 )
@@ -63,23 +63,23 @@ GPUI_INPUTS = (
 MAC_SOURCES = ("crates/*.mm", "third_party/*.mm", "engine/*.mm", "crates/*.swift", "third_party/*.swift", "engine/*.swift")
 MAC_ONLY = (
     "third_party/gpui/gpui_macos/*", "third_party/gpui/gpui_apple/*",
-    "crates/ardia-app/swift/*", "crates/ardia-app/tests/macos_integration/*", "crates/ardia-app/tests/integration/macos_integration/*",
-    "crates/ardia-app/tests/macos_harnesses/*",
-    "crates/ardia-engine/tests/appkit_main_thread/*", "crates/ardia-engine/tests/framework_load/*",
+    "crates/ardios-app/swift/*", "crates/ardios-app/tests/macos_integration/*", "crates/ardios-app/tests/integration/macos_integration/*",
+    "crates/ardios-app/tests/macos_harnesses/*",
+    "crates/ardios-engine/tests/appkit_main_thread/*", "crates/ardios-engine/tests/framework_load/*",
     "*/macos/*", "*_macos.rs", "*_mac.rs",
     *MAC_SOURCES,
     "scripts/build-gpui-macos.sh",
     "scripts/ci/metal-inputs.py", "scripts/ci/metal-fallback/xcrun", "scripts/ci/metal-toolchain.sh", "scripts/ci/xcode-cache-build.sh",
 )
 LINUX_ONLY = (
-    "third_party/gpui/gpui_linux/*", "*/linux/*", "*_linux.rs", "crates/ardia-engine/src/linux.rs",
-    "crates/ardia-app/src/linux_update*.rs", "engine/ardiacore-linux/*",
+    "third_party/gpui/gpui_linux/*", "*/linux/*", "*_linux.rs", "crates/ardios-engine/src/linux.rs",
+    "crates/ardios-app/src/linux_update*.rs", "engine/ardiacore-linux/*",
     "scripts/linux/*", "scripts/ci/gpui-linux-*", "scripts/ci/linux-node24.sh",
     ".github/actions/tune-runner/*", "scripts/ci/tune-runner.sh", ".github/workflows/linux.yml",
 )
 WINDOWS_ONLY = (
-    "third_party/gpui/gpui_windows/*", "*/windows/*", "*_windows.rs", "crates/ardia-engine/src/windows.rs",
-    "crates/ardia-app/src/shared_folders/windows.rs", "scripts/release/windows-*",
+    "third_party/gpui/gpui_windows/*", "*/windows/*", "*_windows.rs", "crates/ardios-engine/src/windows.rs",
+    "crates/ardios-app/src/shared_folders/windows.rs", "scripts/release/windows-*",
     ".github/actions/rust-env/windows*", ".github/actions/rust-cache-save/windows*",
     ".github/workflows/windows.yml",
 )
@@ -105,8 +105,8 @@ ENGINE_SERVICE_SOURCES = (
     "engine/ardiacore/src/ardia/core/*.cc",
 )
 READ_ON_EVERY_PLATFORM = (
-    "crates/ardia-engine/src/macos/bridge.mm",
-    "crates/ardia-ui/tests/fixtures/WindowTreatmentView.swift",
+    "crates/ardios-engine/src/macos/bridge.mm",
+    "crates/ardios-ui/tests/fixtures/WindowTreatmentView.swift",
     *ENGINE_SERVICE_MM,
 )
 MAC_BUNDLE = (
@@ -120,8 +120,8 @@ MAC_BUNDLE = (
     "engine/*/resources/*", *MAC_SOURCES,
 )
 BACKENDS = {"linux": {"gpui_linux"}, "windows": {"gpui_windows"}, "macos": {"gpui_macos", "gpui_apple"}}
-MOBILE_ONLY = frozenset({"ardia-mobile", "ardia-mobile-store", "ardia-uniffi-bindgen"})
-MOBILE_ONLY_PATHS = ("crates/ardia-mobile/*", "crates/ardia-mobile-store/*", "crates/ardia-uniffi-bindgen/*")
+MOBILE_ONLY = frozenset({"ardios-mobile", "ardios-mobile-store", "ardios-uniffi-bindgen"})
+MOBILE_ONLY_PATHS = ("crates/ardios-mobile/*", "crates/ardios-mobile-store/*", "crates/ardios-uniffi-bindgen/*")
 MACOS_IGNORED = ("*/proofs/*", "*.md")
 PLANNER_ONLY = (
     "scripts/ci/gpui-plan.py", "scripts/ci/gpui-*.test.py", "scripts/ci/metal-inputs.test.py", "scripts/ci/known-issues.json",
@@ -134,9 +134,9 @@ PACKAGE_IGNORED = MOBILE_ONLY_PATHS + (
 ALL_OS = frozenset(BACKENDS)
 ALL_BUILDS = frozenset((os_name, test) for os_name in ALL_OS for test in (False, True))
 MACOS_FILESYSTEM_CRATES = frozenset({
-    "ardia-app", "ardia-fs", "ardia-import-readers", "ardia-profile", "ardia-sync", "ardia-ui",
+    "ardios-app", "ardios-fs", "ardios-import-readers", "ardios-profile", "ardios-sync", "ardios-ui",
 })
-MACOS_CLIPPY_CRATES = frozenset({"ardia-webkit", "ardia-engine", "ardia-app", "ardia-hotpatch"})
+MACOS_CLIPPY_CRATES = frozenset({"ardios-webkit", "ardios-engine", "ardios-app", "ardios-hotpatch"})
 LINUX_SHARDS = 12
 APP_ONLY_SHARDS = 6
 BRACE_TOKEN = re.compile(r'''[{}"']|/[*/]|b?r#*"|b"''')
@@ -907,15 +907,15 @@ def input_roots(packages, path, platform):
     if owners:
         return owners
     if platform and not path.startswith("engine/ardiacore-linux/"):
-        return {pkg for pkg in packages if packages[pkg]["name"] in BACKENDS[platform] | {"ardia-app"}}
+        return {pkg for pkg in packages if packages[pkg]["name"] in BACKENDS[platform] | {"ardios-app"}}
     if path.startswith("packages/core-rs/crates/"):
         return {"/".join(path.split("/")[:4])}
     if path.startswith("packages/core/src/"):
-        return {"crates/ardia-omnibox"}
+        return {"crates/ardios-omnibox"}
     if path.startswith("engine/"):
-        return {"crates/ardia-engine"}
+        return {"crates/ardios-engine"}
     if path.startswith(("apps/browser/", "extras/plugins/")):
-        return {"crates/ardia-app"}
+        return {"crates/ardios-app"}
     if path.startswith("third_party/"):
         return set(packages)
     return set()
@@ -930,9 +930,9 @@ def impacts_platform(path, only, changes, platform):
 
 
 def shard_list(names, max_shards, *, full=False):
-    if full or "ardia-ui" in names:
+    if full or "ardios-ui" in names:
         count = max_shards
-    elif "ardia-app" in names:
+    elif "ardios-app" in names:
         count = min(max_shards, APP_ONLY_SHARDS)
     elif len(names) > 2:
         count = min(max_shards, len(names))
@@ -953,9 +953,9 @@ def warm_lint_crates_csv(names, main, *, unify_with_test_features=True):
     scoped = lint_crates_csv(names)
     if scoped == "none" or scoped == main:
         return scoped
-    if not unify_with_test_features or "ardia-app" not in names:
+    if not unify_with_test_features or "ardios-app" not in names:
         return main
-    return scoped + ",ardia-test-features"
+    return scoped + ",ardios-test-features"
 
 
 def is_gpui_input(packages, path):
@@ -963,7 +963,7 @@ def is_gpui_input(packages, path):
 
 
 def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
-    packages = {path: pkg for path, pkg in packages.items() if pkg["name"] not in MOBILE_ONLY | {"ardia-test-features"}}
+    packages = {path: pkg for path, pkg in packages.items() if pkg["name"] not in MOBILE_ONLY | {"ardios-test-features"}}
     workspace_names = {pkg["name"] for pkg in packages.values()}
     ignored_paths = MOBILE_ONLY_PATHS + PLANNER_ONLY
     paths = [path for path in paths if not matches(path, ignored_paths) and is_gpui_input(packages, path)]
@@ -988,21 +988,21 @@ def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
     )
     linux = full or bool(shared) or "linux" in native
     desktop_harness = any(
-        path in ("crates/ardia-app/tests/refusal_dialog_attached.rs", "crates/ardia-app-host/tests/fake_engine.rs")
-        or path.startswith("crates/ardia-app-host/tests/fake_engine/")
-        or path.startswith("crates/ardia-app/tests/refusal_dialog/")
+        path in ("crates/ardios-app/tests/refusal_dialog_attached.rs", "crates/ardios-app-host/tests/fake_engine.rs")
+        or path.startswith("crates/ardios-app-host/tests/fake_engine/")
+        or path.startswith("crates/ardios-app/tests/refusal_dialog/")
         for path in shared
     )
     linux_os = workspace or gpui or desktop_harness or "linux" in native
-    host_stub = "crates/ardia-app-host/src/unsupported.rs" in build_paths
+    host_stub = "crates/ardios-app-host/src/unsupported.rs" in build_paths
     macos_native_inputs = [
         path for path in build_paths
         if not matches(path, MACOS_IGNORED) and (
             only[path] == "macos" or "macos" in changes.get(path, ())
-            or path == "crates/ardia-app-host/src/unsupported.rs"
+            or path == "crates/ardios-app-host/src/unsupported.rs"
             or ((full or land) and impacts_platform(path, only, changes, "macos") and path.startswith((
                 "third_party/gpui/gpui/", "third_party/gpui/gpui_platform/",
-                "crates/ardia-engine/", "crates/ardia-webkit/", "crates/ardia-ui/",
+                "crates/ardios-engine/", "crates/ardios-webkit/", "crates/ardios-ui/",
             )))
         )
     ]
@@ -1025,7 +1025,7 @@ def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
     )
     windows_ui_inputs = [
         path for path in build_paths
-        if (full or land) and path.startswith("crates/ardia-ui/") and only[path] in (None, "windows")
+        if (full or land) and path.startswith("crates/ardios-ui/") and only[path] in (None, "windows")
     ]
     windows_native_lint = workspace or clippy_only or gpui or desktop_harness or "windows" in native
     windows_lint = windows_native_lint or bool(windows_ui_inputs)
@@ -1047,9 +1047,9 @@ def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
     def names_for(platform, scope):
         excluded = set().union(*BACKENDS.values()) - BACKENDS[platform]
         if platform != "macos":
-            excluded.add("ardia-dev-dylib")
+            excluded.add("ardios-dev-dylib")
         elif not host_stub:
-            excluded.add("ardia-app-host")
+            excluded.add("ardios-app-host")
         return {packages[p]["name"] for p in scope} - excluded
 
     dirty_all = set().union(*(roots[path] for path in build_paths)) if build_paths else set()
@@ -1113,7 +1113,7 @@ def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
         "run_linux_clippy": run_linux_clippy,
         "run_linux_portable": linux,
         "run_linux_os": linux_os,
-        "linux_visual": "ardia-ui" in linux_names,
+        "linux_visual": "ardios-ui" in linux_names,
         "run_macos": macos,
         "run_macos_lint": bool(macos_lint),
         "run_macos_bundle": bundle,
@@ -1121,7 +1121,7 @@ def plan(packages, paths, full=False, changes=None, land=False, file_only=None):
         "run_windows_tests": windows_tests_run,
         "macos_all_tests": False,
         "macos_visual": full or any(
-            path.startswith("crates/ardia-ui/") and only[path] in (None, "macos") and not matches(path, MACOS_IGNORED)
+            path.startswith("crates/ardios-ui/") and only[path] in (None, "macos") and not matches(path, MACOS_IGNORED)
             for path in build_paths
         ),
         "macos_attached": workspace or gpui or any(path.startswith("third_party/gpui/") and only[path] == "macos" for path in build_paths),
@@ -1142,8 +1142,8 @@ def package_rules(platform, *, push=True):
             "scripts/release/windows-*",
         )
     build = (
-        ".github/actions/ubo/*", ".github/actions/ubo-seed/*", "crates/ardia-app/resources/ubo.sh", "scripts/ubo/*",
-        "crates/ardia-engine/*", "crates/ardia-app-host/*",
+        ".github/actions/ubo/*", ".github/actions/ubo-seed/*", "crates/ardios-app/resources/ubo.sh", "scripts/ubo/*",
+        "crates/ardios-engine/*", "crates/ardios-app-host/*",
         "engine/ardiacore-desktop/src/ardia/desktop/renderer/favicon_links.js",
         "packages/core-rs/Cargo.toml", "packages/core-rs/Cargo.lock", "packages/core-rs/rust-toolchain.toml",
         "packages/core-rs/crates/ardia-update-verify/*", "packages/core-rs/crates/ardia-update-core/*",
@@ -1161,7 +1161,7 @@ def package_rules(platform, *, push=True):
         if push:
             build += ("scripts/ci/gpui-tests.py",)
     else:
-        build += (".github/actions/rust-*", "crates/ardia-app/src/control_ops/windows.rs")
+        build += (".github/actions/rust-*", "crates/ardios-app/src/control_ops/windows.rs")
     return release, build
 
 

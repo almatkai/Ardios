@@ -34,7 +34,7 @@ export const COUNTS = {
   },
   threadsJoined: {
     what: "threads the main thread joined",
-    look: "join() calls in crates/ardia-state/src/store.rs, crates/ardia-app/src/boot.rs and crates/ardia-app/src/coordinator/launch.rs",
+    look: "join() calls in crates/ardios-state/src/store.rs, crates/ardios-app/src/boot.rs and crates/ardios-app/src/coordinator/launch.rs",
     from: (call) => (call.startsWith('write(-1, "launch-work: join"') ? "" : undefined),
   },
 };

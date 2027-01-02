@@ -10,7 +10,7 @@ first build. Each area also runs on its own:
 | --- | --- | --- |
 | `crates/` (GPUI desktop) | `scripts/gpui-checks.sh --touched fmt lint clippy test` | Formatting, pattern lint, Clippy and Rust tests for touched crates (`.agents/guides/gpui-checks.md`) |
 | Conventions & invariants | `node apps/browser/src/conventions.test.mjs` and `node --test scripts/gpui-invariants.test.mjs` | Repo-wide conventions, dead agent-doc path check, dated skips and GPUI/Rust static invariants (`.github/workflows/conventions.yml`) |
-| Verus proofs (PDD Kit) | `pdd-kit tool verus trust --crate crates/ardia-sync-merge` | Verifies each crate with `[package.metadata.verus]`, its SPOTs and refuted twins, and requires a justified trust account (`.agents/guides/formal-verification.md`, `.github/workflows/verus.yml`) |
+| Verus proofs (PDD Kit) | `pdd-kit tool verus trust --crate crates/ardios-sync-merge` | Verifies each crate with `[package.metadata.verus]`, its SPOTs and refuted twins, and requires a justified trust account (`.agents/guides/formal-verification.md`, `.github/workflows/verus.yml`) |
 | `packages/core` | `pnpm --filter @ardia/core test` | `src/**/*.test.ts` |
 | `packages/sync` | `pnpm --filter @ardia/sync test` | `swift test`, `node --test`, then the rename's launch migration end to end (`packages/sync/scripts/legacy-migration-e2e.mjs`) |
 | `packages/shaders` | `node packages/shaders/scripts/meadow.mjs --check` | Generated meadow shader check |
@@ -152,7 +152,7 @@ failed or were not run. Simulator Face ID and Keychain checks do not prove hardw
 
 The Mac app's tests are written in Rust. `scripts/gpui-checks.sh` runs the Rust checks locally, and
 `scripts/check-fast.sh` runs the quick subset (`.agents/guides/gpui-checks.md`). View tests render
-without a window (`ARDIA_SHOTS=<dir> cargo test -p ardia-ui --test shots`; on Linux add `--features gpui_platform/x11` and
+without a window (`ARDIA_SHOTS=<dir> cargo test -p ardios-ui --test shots`; on Linux add `--features gpui_platform/x11` and
 `FONTCONFIG_FILE=third_party/gpui/gpui_linux/src/linux/test-fonts.conf`, or no text is drawn), the configuration matrix runs every layout
 and mode (`scripts/agent/config-matrix`), and a hidden instance is driven through its control socket
 (`spec/control-socket.md`; `ARDIA_TEST_INPUT=1` for real mouse and keys) and CDP for pages. The React Native Mac app's
@@ -166,14 +166,14 @@ Measure history writes through `BrowserStore::dispatch_at` with earlier snapshot
 same test binary source on the base and candidate builds, with one timing run at a time.
 
 ```sh
-ARDIA_RUNTIME_BENCH=1 scripts/agent/run --local -- cargo test --release -p ardia-state --test hot_path_scale bench_history_store_snapshots -- --nocapture
-ARDIA_RUNTIME_BENCH=1 scripts/agent/run --local -- cargo test --release -p ardia-state --test tab_membership tab_membership_scale -- --nocapture
-z3 crates/ardia-state/tests/previously_active.smt2
-z3 crates/ardia-ui/tests/store_link.smt2
-z3 crates/ardia-app/tests/renderer_sleep.smt2
-z3 crates/ardia-theme/tests/control_corners.smt2
-z3 crates/ardia-ui/tests/suggestion_layout.smt2
-z3 crates/ardia-ui/tests/chrome_layout.smt2
+ARDIA_RUNTIME_BENCH=1 scripts/agent/run --local -- cargo test --release -p ardios-state --test hot_path_scale bench_history_store_snapshots -- --nocapture
+ARDIA_RUNTIME_BENCH=1 scripts/agent/run --local -- cargo test --release -p ardios-state --test tab_membership tab_membership_scale -- --nocapture
+z3 crates/ardios-state/tests/previously_active.smt2
+z3 crates/ardios-ui/tests/store_link.smt2
+z3 crates/ardios-app/tests/renderer_sleep.smt2
+z3 crates/ardios-theme/tests/control_corners.smt2
+z3 crates/ardios-ui/tests/suggestion_layout.smt2
+z3 crates/ardios-ui/tests/chrome_layout.smt2
 ```
 
 The three desktop geometry models should print one, two and five `unsat` results respectively.
@@ -261,7 +261,7 @@ and filming rules, and `.agents/guides/conventions.md` › Environment variables
 
 `ARDIA_BACKGROUND=1` changes:
 - **Activation and windows:** the process never steals focus or activates; windows stay behind every other app's
-  windows, full screen is acted out without creating a Space (`crates/ardia-app/src/acted_full_screen.rs`), PiP windows
+  windows, full screen is acted out without creating a Space (`crates/ardios-app/src/acted_full_screen.rs`), PiP windows
   stay hidden and click-through, and file panels/context menus never show on screen.
 - **Media:** `--mute-audio`, `--use-fake-device-for-media-stream` with the microphone kept on a fake input
   (`ac_fake_media.mm`), and `--disable-modal-animations` (a locked screen never ends a dialog's close animation).
@@ -277,9 +277,9 @@ telemetry is tagged `test`, and the release-notes page stays closed unless `rele
 
 Hover controls in the sidebar, tab strip and toolbar must never shift sibling layout when revealed.
 The static check in `scripts/gpui-invariants.test.mjs` only checks that horizontal `flex_none` rows in
-`crates/ardia-ui/src/sidebar` and `crates/ardia-ui/src/content` set a width constraint (`w`, `w_full`, `max_w`) or clip
+`crates/ardios-ui/src/sidebar` and `crates/ardios-ui/src/content` set a width constraint (`w`, `w_full`, `max_w`) or clip
 horizontal overflow (`overflow_hidden`, `overflow_x_hidden`, `overflow_x_scroll`); it does not inspect hover children
-or whether hover-revealed controls reserve space. Verify actual hover layout stability separately with `crates/ardia-ui`
+or whether hover-revealed controls reserve space. Verify actual hover layout stability separately with `crates/ardios-ui`
 view tests (measuring sibling bounds hovered vs. unhovered) or real before/after hover captures (`verify-ui`).
 
 ## Core test suites
@@ -288,13 +288,13 @@ High-value regression tests guard data loss, privacy, security boundaries and st
 
 | Suite | Covers |
 | --- | --- |
-| `crates/ardia-state/tests/integration/session_compat.rs`, `crates/ardia-state/tests/integration/react_native_rollback.rs`, `crates/ardia-state/tests/integration/state_invariants.rs` | Session persistence, v11 rollback compatibility, store invariants, tabs, groups, splits and pinned-tab lifecycle |
-| `crates/ardia-state/tests/integration/sync_parity.rs`, `crates/ardia-app/src/sync_engine/pinned_tests.rs`, `packages/sync` | Concurrent pinned-tab sync convergence, wire interop and vault encryption (`packages/sync/sync.md`) |
-| `crates/ardia-telemetry` | Consent-gated metrics with zero URLs, titles or free text |
+| `crates/ardios-state/tests/integration/session_compat.rs`, `crates/ardios-state/tests/integration/react_native_rollback.rs`, `crates/ardios-state/tests/integration/state_invariants.rs` | Session persistence, v11 rollback compatibility, store invariants, tabs, groups, splits and pinned-tab lifecycle |
+| `crates/ardios-state/tests/integration/sync_parity.rs`, `crates/ardios-app/src/sync_engine/pinned_tests.rs`, `packages/sync` | Concurrent pinned-tab sync convergence, wire interop and vault encryption (`packages/sync/sync.md`) |
+| `crates/ardios-telemetry` | Consent-gated metrics with zero URLs, titles or free text |
 | `apps/browser/src/boundaries.test.mjs` | Untrusted-input boundary table (`apps/browser/src/boundaries.json`) |
-| `crates/ardia-omnibox/tests/safety_corpus.rs` | Shared hostile inputs (`scripts/security/security-testing.md`) against addresses from outside the app and file names |
+| `crates/ardios-omnibox/tests/safety_corpus.rs` | Shared hostile inputs (`scripts/security/security-testing.md`) against addresses from outside the app and file names |
 | `apps/browser/src/conventions.test.mjs`, `scripts/gpui-invariants.test.mjs` | Repository-wide conventions, agent-doc path check, dated skips and GPUI/Rust static invariants |
-| `crates/ardia-omnibox` (`tests/old_app_cases.json` holds the old app's cases) | URL fixup, IDN homograph protection, tracking-parameter stripping and omnibox suggestion ranking |
+| `crates/ardios-omnibox` (`tests/old_app_cases.json` holds the old app's cases) | URL fixup, IDN homograph protection, tracking-parameter stripping and omnibox suggestion ranking |
 | `extras/raycast-ardia` | AppleScript quoting and profile matching |
 
 Every `cargo nextest run` in a workflow passes `--profile ci` from the root `.config/nextest.toml` (jobs in
@@ -346,20 +346,20 @@ the workspace manifest, lockfile, vendored GPUI or workflow trigger the full sui
 the pattern lint and Clippy run on each GPUI PR. The app bundle runs for packaging inputs. Linux and
 Windows attached checks are skipped when every changed path is macOS-only.
 
-**What a ready pull request runs.** Once it is ready for review, a change to shared code in `ardia-ui`, `ardia-engine`,
-`ardia-webkit` or shared GPUI runs the native Mac tests and Mac lint, and one in `ardia-ui` also compiles and lints for
+**What a ready pull request runs.** Once it is ready for review, a change to shared code in `ardios-ui`, `ardios-engine`,
+`ardios-webkit` or shared GPUI runs the native Mac tests and Mac lint, and one in `ardios-ui` also compiles and lints for
 Windows. The `land` label starts nothing and adds nothing. A draft skips the Mac and Windows tests.
 
 **Tests that depend on the Mac's file system.** A Mac ignores upper and lower case in file names and reaches its temporary
 folder through a link, so a test can pass on Linux and fail there. A ready pull request that touches a crate in
-`MACOS_FILESYSTEM_CRATES` (`scripts/ci/gpui-plan.py`: `ardia-app`, `ardia-fs`, `ardia-import-readers`, `ardia-profile`,
-`ardia-sync`, `ardia-ui`) runs the native Mac tests, without Mac lint unless something else asks for it. Those include each
+`MACOS_FILESYSTEM_CRATES` (`scripts/ci/gpui-plan.py`: `ardios-app`, `ardios-fs`, `ardios-import-readers`, `ardios-profile`,
+`ardios-sync`, `ardios-ui`) runs the native Mac tests, without Mac lint unless something else asks for it. Those include each
 test in these crates whose own body makes a call in `FILESYSTEM_CALL` (`scripts/ci/gpui-tests.py`: links, `canonicalize`,
 folder identity). Add a new helper's name there if a test reaches the file system through it. The list holds only crates
-whose test binaries the Mac builds anyway. The link tests in `ardia-state` and `ardia-shell` would each need another binary,
+whose test binaries the Mac builds anyway. The link tests in `ardios-state` and `ardios-shell` would each need another binary,
 so they run on Linux only.
 
-Other shared code, such as `ardia-state`, and other portable tests still run on Linux only, so green CI doesn't prove them on
+Other shared code, such as `ardios-state`, and other portable tests still run on Linux only, so green CI doesn't prove them on
 Windows or a Mac. Before asking for `land`, show
 the new tests passing by name on Windows and on a Mac (`scripts/agent/run --ci --runner windows`, and a build Mac or
 `--runner macos`), or write "Linux only" in the pull request.
@@ -380,8 +380,8 @@ because it touches none of those paths, for the newest main commit before it wit
 have skipped Windows or the Mac.
 
 For warm macOS and Windows test builds, `gpui-tests.py` uses the extra unification scope to select
-`ardia-test-features`. Inspect the actual Cargo package flags and dev-dependencies before trimming
-`UNIFY_CRATES`. For example, `ardia-sync` tests use `ardia-mobile-sync` for phone interoperability.
+`ardios-test-features`. Inspect the actual Cargo package flags and dev-dependencies before trimming
+`UNIFY_CRATES`. For example, `ardios-sync` tests use `ardios-mobile-sync` for phone interoperability.
 
 macOS lists the compiled test binaries directly. Linux shards list the archived binaries, and Windows lists the ones it just built.
 All three run exact-name libtest chunks. macOS groups up to 24 tests per process, Linux and Windows up to four.
@@ -427,7 +427,7 @@ just those packages to rustdoc. Cargo's explicit `--doc` can invoke rustdoc even
 Long Windows command lines can put `--test` inside an `@file`. Filter those invocations too. Keep rustdoc for
 possible code blocks, included or generated docs, and sources outside the crate.
 `GPUI Linux (x64) build` builds once, packs `gpui-linux-tests` and runs doctests. Full runs and scopes
-containing `ardia-ui` use 12 `blacksmith-4vcpu-ubuntu-2404` shards, and scopes with `ardia-app` but not `ardia-ui` use 6.
+containing `ardios-ui` use 12 `blacksmith-4vcpu-ubuntu-2404` shards, and scopes with `ardios-app` but not `ardios-ui` use 6.
 Other scopes use one shard for one or two crates, then one per crate up to 12. Tests that mostly sleep on a real
 timer (`LIBTEST_WAITING_TESTS`) are balanced apart from the rest and run in two extra lanes, so they never hold a CPU
 worker. List a test there only when its time barely changes between runs and it has
@@ -436,7 +436,7 @@ attached harnesses. `GPUI Linux shards` verifies every listed test passed exactl
 When tuning `LIBTEST_SINGLETON_WEIGHTS`, put specific names before broader prefixes. The log reports
 elapsed time for the whole chunk. Split suspected outliers before attributing that time to one test.
 The ten macOS app harnesses share one Cargo target. Run one with
-`cargo test --locked -p ardia-app --test macos_harnesses -- <name>`. Each invocation starts a separate
+`cargo test --locked -p ardios-app --test macos_harnesses -- <name>`. Each invocation starts a separate
 process on its own AppKit main thread. A harness that relaunches itself must pass its name to the child.
 As Cargo reports linked executables, finish `attached_macos` before starting any test lanes. During the
 build, up to two workers draw from the same weighted libtest queue used after Cargo exits. Up to three
@@ -464,5 +464,5 @@ its Xcode version.
 Give a new slow check a shard, and keep the jobs about equally long ([CI runners](ci-runners.md)). A release runs them on
 the installer it ships.
 
-`crates/ardia-engine/tests/kept_panels.mm` opens real windows and file panels, because AppKit only drops a sheet that is really
+`crates/ardios-engine/tests/kept_panels.mm` opens real windows and file panels, because AppKit only drops a sheet that is really
 on screen. It runs on CI and is skipped elsewhere: set `ARDIA_TEST_DESKTOP=1` on a Mac nobody is using to run it.

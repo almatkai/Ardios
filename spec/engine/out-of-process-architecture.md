@@ -1,6 +1,6 @@
-# Out-of-process engine: `ardia-shell` and `ardia-engine` as two processes
+# Out-of-process engine: `ardios-shell` and `ardios-engine` as two processes
 
-Status: RFC, phase 1 landed (`crates/ardia-engine-ipc`). Issue: #12430. Ardia 2.0 points #1, #2, #30, #31.
+Status: RFC, phase 1 landed (`crates/ardios-engine-ipc`). Issue: #12430. Ardia 2.0 points #1, #2, #30, #31.
 
 ## Why
 
@@ -34,7 +34,7 @@ iPhone and Android apps (they already keep UI and WebKit/WebView in their own OS
 ## Process topology
 
 ```
-ardia (shell process, Rust, GPUI)                   ardia-engine (Chromium browser process, headless)
+ardia (shell process, Rust, GPUI)                   ardios-engine (Chromium browser process, headless)
  ├─ UI thread: GPUI, EngineClient                     ├─ UI thread: Chromium, engine endpoint
  ├─ supervisor thread: Supervisor state machine       ├─ IO thread: frame reader/writer
  ├─ engine writer thread  ── socketpair / pipe ──────▶├─ GPU process, renderers, utilities (Chromium's own)
@@ -63,7 +63,7 @@ The same sequence runs on all three OSes; only the spawn adapter and surface ada
 
 ## Transport
 
-Phase 1 ships the transport in `crates/ardia-engine-ipc`:
+Phase 1 ships the transport in `crates/ardios-engine-ipc`:
 
 | OS | Channel | Why |
 |---|---|---|
@@ -131,7 +131,7 @@ surface for the tab that is still in flight, until the engine acknowledges that 
 engine painted before it saw the close can't bring the tab back.
 
 The ast-grep rule `engine-ipc-client-blocking` rejects `recv`, `recv_timeout`, `send`, `lock`, `join`, `wait`,
-`read_exact`, `write_all` and `sleep` anywhere in `crates/ardia-engine-ipc/src/client*`; `engine-ipc-panic-allowance`
+`read_exact`, `write_all` and `sleep` anywhere in `crates/ardios-engine-ipc/src/client*`; `engine-ipc-panic-allowance`
 rejects any `allow`/`expect` of `clippy::unwrap_used`, `expect_used` or `panic` in the crate, which denies all three.
 
 Every place that may wait lives on the host's threads. The supervisor never blocks on the command queue; it drains
@@ -223,15 +223,15 @@ The UI never learns about a hang by blocking on it. The sequence on a hang:
 4. The shell replays the visible tabs' state (URL, size, scroll restore token) as ordinary commands. The page area keeps
    showing the last surface (or the cached snapshot) until the new engine's first surface lands.
 
-The live test `crates/ardia-engine-ipc/tests/sigstop_engine_freeze_immunity.rs` proves this on a real child process:
+The live test `crates/ardios-engine-ipc/tests/sigstop_engine_freeze_immunity.rs` proves this on a real child process:
 it runs a 120 Hz loop (8.33 ms cadence) that submits two commands and polls events every tick, `SIGSTOP`s the engine
 for over 300 ms, and requires p99 tick work under 1 ms, zero ticks over 8.33 ms, backpressure observed, the frozen
 process and its group gone with no zombie, epoch 2 current with a fresh pid, and no event delivered out of epoch order.
 
 ## Formal verification
 
-Kani harnesses (`crates/ardia-engine-ipc/src/proofs.rs`, run with
-`RUSTC_WRAPPER='' cargo kani -p ardia-engine-ipc --target-dir target/kani-engine-ipc`):
+Kani harnesses (`crates/ardios-engine-ipc/src/proofs.rs`, run with
+`RUSTC_WRAPPER='' cargo kani -p ardios-engine-ipc --target-dir target/kani-engine-ipc`):
 
 | Harness | Proves |
 |---|---|
@@ -251,16 +251,16 @@ model of the slot's `Vec` passed 6 GB at two steps, so a bounded harness for it 
 
 ## Rollout: four strangler-fig PRs
 
-1. **Foundation (this PR).** This RFC; `crates/ardia-engine-ipc` with framing, typed messages, `SurfaceHandle`,
+1. **Foundation (this PR).** This RFC; `crates/ardios-engine-ipc` with framing, typed messages, `SurfaceHandle`,
    epoch fencing, the supervisor, the OS process adapter, the non-blocking `EngineClient`, a reference engine
-   (`ardia-engine-stub`) and the proofs. Nothing in the app depends on it yet.
+   (`ardios-engine-stub`) and the proofs. Nothing in the app depends on it yet.
 2. **Headless engine host behind a flag.** An `ArdiaCore` entry point that runs Chromium's browser main without
    top-level windows and speaks the protocol on its stdio channel (`engine/ardiacore`, Engine CI). The shell gains
-   `ARDIA_ENGINE_OUT_OF_PROCESS=1`, which starts `EngineHost` and routes the existing `crates/ardia-engine` command
+   `ARDIA_ENGINE_OUT_OF_PROCESS=1`, which starts `EngineHost` and routes the existing `crates/ardios-engine` command
    table through `EngineClient` for navigation, tab lifecycle and resize. In-process stays the default.
 3. **Surfaces and OS-native supervision.** `CALayerHost`, DXGI shared handles and dmabuf import in GPUI's native view
    layer; `SCM_RIGHTS` and named-pipe handle passing; `kqueue`, `pidfd` and Job-Object-close exit watching; parent-death
-   handling in the engine; consent-gated restart and hang counts in `ardia-telemetry`.
+   handling in the engine; consent-gated restart and hang counts in `ardios-telemetry`.
 4. **Flip and delete.** Out-of-process becomes the default on all three desktop OSes after a nightly cycle with the
    perf gate green; the in-process `ArdiaAppStart` path, `attached_*_application` and the engine-owned message pump
    integration are deleted.
