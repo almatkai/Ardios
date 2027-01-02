@@ -2,14 +2,14 @@ id: profiling-os-split
 language: rust
 severity: error
 message: "profiling or telemetry code forks on the OS outside its platform adapter: Linux and Windows silently lose freezes, stalls and perf events"
-note: "Keep freeze, stall, frame, attribution and event logic shared and route only the OS translation through a cfg_attr(<os>, path = ...) router to a platform/, macos.rs, linux.rs or windows.rs adapter (crates/ardia-profile/src/platform/{mod,macos}.rs, freeze/{macos,portable}.rs, runloop{,/macos}.rs, crates/ardia-app/src/profiling/{macos,platform}.rs). (#12391)"
+note: "Keep freeze, stall, frame, attribution and event logic shared and route only the OS translation through a cfg_attr(<os>, path = ...) router to a platform/, macos.rs, linux.rs or windows.rs adapter (crates/ardios-profile/src/platform/{mod,macos}.rs, freeze/{macos,portable}.rs, runloop{,/macos}.rs, crates/ardios-app/src/profiling/{macos,platform}.rs). (#12391)"
 files:
-  - crates/ardia-profile/src/**/*.rs
-  - crates/ardia-telemetry/src/**/*.rs
-  - crates/ardia-app/src/profiling.rs
-  - crates/ardia-app/src/profiling/**/*.rs
-  - crates/ardia-app/src/telemetry_events.rs
-  - crates/ardia-app/src/telemetry_events/**/*.rs
+  - crates/ardios-profile/src/**/*.rs
+  - crates/ardios-telemetry/src/**/*.rs
+  - crates/ardios-app/src/profiling.rs
+  - crates/ardios-app/src/profiling/**/*.rs
+  - crates/ardios-app/src/telemetry_events.rs
+  - crates/ardios-app/src/telemetry_events/**/*.rs
 ignores:
   - crates/**/platform/**
   - crates/**/macos.rs

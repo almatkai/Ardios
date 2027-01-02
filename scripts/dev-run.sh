@@ -17,8 +17,8 @@ The key is rebuilt when Info.plist, Ardia.entitlements, scripts/build-gpui-macos
 or engine/patches/series is newer than it, when the bundled engine is gone, or with --rebundle.
 
 Builds link with -C link-arg=-Wl,-no_deduplicate (dev only; release builds keep deduplication), use
-[profile.dev-fast] when Cargo.toml has it and the ardia-app dev-dylib feature when it exists (ardia-app's
-build.rs bakes the Frameworks, Rust toolchain and target rpaths), symlinking libardia_dev_dylib.dylib into
+[profile.dev-fast] when Cargo.toml has it and the ardios-app dev-dylib feature when it exists (ardios-app's
+build.rs bakes the Frameworks, Rust toolchain and target rpaths), symlinking libardios_dev_dylib.dylib into
 Contents/Frameworks.
 
 Options:
@@ -27,7 +27,7 @@ Options:
   --cranelift          Compile workspace crates with Cranelift and dependencies with LLVM
                        (cargo +nightly -Zcodegen-backend into <target>/cranelift); needs the nightly toolchain
                        with rustc-codegen-cranelift-preview
-  --no-dylib           Link statically even when ardia-app has a dev-dylib feature
+  --no-dylib           Link statically even when ardios-app has a dev-dylib feature
   --entitlements       Swap in a copy signed with Ardia.entitlements (camera, microphone, location prompts)
                        instead of the hard link
   --skip-build         Swap in the binary that's already built
@@ -118,10 +118,10 @@ app="$out/Ardia.app"
 dst="$app/Contents/MacOS/ardia"
 stamp="$out/.dev-bundle-key"
 framework_record="$out/.dev-bundle-framework"
-resources="$repo/crates/ardia-app/resources"
+resources="$repo/crates/ardios-app/resources"
 entitlements_file="$resources/Ardia.entitlements"
 
-app_manifest_path="$repo/crates/ardia-app/Cargo.toml"
+app_manifest_path="$repo/crates/ardios-app/Cargo.toml"
 facts="$out/.dev-build-facts"
 wanted="$hot_reload $dylib"
 profile=""
@@ -151,7 +151,7 @@ if [[ -z "$profile" ]]; then
   printf '%s %s %s %s\n' "$wanted" "$profile" "$use_dylib" "$hot_feature" >"$facts"
 fi
 bin="$build_target/$profile/ardia"
-dylib_name=libardia_dev_dylib.dylib
+dylib_name=libardios_dev_dylib.dylib
 
 framework=""
 [[ -f "$framework_record" ]] && IFS= read -r framework <"$framework_record"
@@ -197,7 +197,7 @@ build() {
     local section="${profile/debug/dev}"
     cargo_cmd=(cargo +nightly -Zcodegen-backend)
     codegen=(--config "profile.$section.codegen-backend=\"cranelift\"" --config "profile.$section.package.\"*\".codegen-backend=\"llvm\"")
-    [[ $use_dylib -eq 0 ]] || codegen+=(--config "profile.$section.package.ardia-dev-dylib.codegen-backend=\"llvm\"")
+    [[ $use_dylib -eq 0 ]] || codegen+=(--config "profile.$section.package.ardios-dev-dylib.codegen-backend=\"llvm\"")
   fi
   while IFS= read -r line; do
     [[ "$line" == ARDIA_MIN_MACOS=* ]] && deployment="${line#ARDIA_MIN_MACOS=}"
@@ -217,13 +217,13 @@ build() {
   local described="$profile"
   [[ ${#features[@]} -eq 0 ]] || described="$described, ${features[*]}"
   [[ $cranelift -eq 0 ]] || described="$described, cranelift"
-  say "building ardia-app ($described)"
+  say "building ardios-app ($described)"
   ${slot[@]+"${slot[@]}"} env ${unset_flags[@]+"${unset_flags[@]}"} \
     CARGO_TARGET_DIR="$build_target" ${bootstrap[@]+"${bootstrap[@]}"} \
     CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="${CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS:+$CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS }$link" \
     ARDIA_LINK_CHROMIUM_FRAMEWORK="$framework/Chromium Framework" \
     MACOSX_DEPLOYMENT_TARGET="$deployment" \
-    "${cargo_cmd[@]}" build -p ardia-app --bin ardia --features bin ${profile_flags[@]+"${profile_flags[@]}"} \
+    "${cargo_cmd[@]}" build -p ardios-app --bin ardia --features bin ${profile_flags[@]+"${profile_flags[@]}"} \
     ${features[@]+"${features[@]}"} ${codegen[@]+"${codegen[@]}"} --manifest-path "$repo/Cargo.toml"
 }
 

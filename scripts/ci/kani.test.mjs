@@ -183,13 +183,13 @@ test("a proof slow enough to hold up its suite alone is named", () => {
 test("a change runs the suites that compile it and no others", () => {
   const affected = (...paths) => affectedSuites(paths).map((suite) => suite.name);
   assert.deepEqual(affected(["docs", "nothing-reads-this.txt"].join("/")), []);
-  assert.deepEqual(affected("crates/ardia-ui/src/content/toolbar.rs"), []);
-  assert.deepEqual(affected("crates/ardia-app/src/reconcile/placement.rs"), ["app"]);
-  assert.ok(affected("packages/core-rs/crates/ardia-sync-core/src/keys.rs").includes("state"), "ardia-state builds against ardia-sync-core");
+  assert.deepEqual(affected("crates/ardios-ui/src/content/toolbar.rs"), []);
+  assert.deepEqual(affected("crates/ardios-app/src/reconcile/placement.rs"), ["app"]);
+  assert.ok(affected("packages/core-rs/crates/ardia-sync-core/src/keys.rs").includes("state"), "ardios-state builds against ardia-sync-core");
   assert.ok(affected("third_party/gpui/gpui_apple/src/metal_renderer/transaction_wait.rs").includes("desktop-transitions"));
-  assert.deepEqual(affected("crates/ardia-webkit/assets/webkit/logins.js"), ["webkit"], "include_str! makes an asset a build input");
-  assert.deepEqual(affected("crates/ardia-state/tests/store_scale.rs"), []);
-  assert.ok(affected("crates/ardia-units/README.md").includes("foundations"), "ardia-units compiles its README");
+  assert.deepEqual(affected("crates/ardios-webkit/assets/webkit/logins.js"), ["webkit"], "include_str! makes an asset a build input");
+  assert.deepEqual(affected("crates/ardios-state/tests/store_scale.rs"), []);
+  assert.ok(affected("crates/ardios-units/README.md").includes("foundations"), "ardios-units compiles its README");
   const core = affected("packages/core-rs/Cargo.toml");
   assert.ok(core.includes("crypto") && core.includes("state") && !core.includes("app"), core.join());
   assert.ok(affected("Cargo.toml").includes("state"), "crates inherit their dependencies from the workspace manifest");

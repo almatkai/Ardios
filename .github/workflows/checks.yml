@@ -265,7 +265,7 @@ jobs:
                 ".github/workflows/checks.yml"
               ],
               "translate": [
-                "crates/ardia-app/src/translate/**",
+                "crates/ardios-app/src/translate/**",
                 ".github/workflows/checks.yml"
               ]
             }
@@ -564,7 +564,7 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             .github/actions/tune-runner
-            crates/ardia-app/src/translate
+            crates/ardios-app/src/translate
             scripts/ci
       - uses: ./.github/actions/tune-runner
         with:
@@ -573,4 +573,4 @@ jobs:
         with:
           node-version: 24
       - name: Page translator tests
-        run: node --test --test-concurrency="$(nproc)" crates/ardia-app/src/translate/pageTranslator.test.mjs
+        run: node --test --test-concurrency="$(nproc)" crates/ardios-app/src/translate/pageTranslator.test.mjs

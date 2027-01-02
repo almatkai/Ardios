@@ -171,7 +171,7 @@ export function extractDeclaredOps() {
   const add = (key, source) => {
     if (!declared.has(key)) declared.set(key, source);
   };
-  const commandsCode = production(read("crates/ardia-engine/src/commands.rs"));
+  const commandsCode = production(read("crates/ardios-engine/src/commands.rs"));
   for (const [enumName, scope] of [
     ["TabCommand", "tab"],
     ["TabAction", "tab"],
@@ -201,9 +201,9 @@ export function extractDeclaredOps() {
     }
   }
   for (const file of [
-    "crates/ardia-engine/src/desktop_ops.rs",
-    "crates/ardia-engine/src/desktop.rs",
-    "crates/ardia-engine/src/wire_engine/mod.rs",
+    "crates/ardios-engine/src/desktop_ops.rs",
+    "crates/ardios-engine/src/desktop.rs",
+    "crates/ardios-engine/src/wire_engine/mod.rs",
   ]) {
     const code = production(read(file));
     for (const fn of extractFnBlocks(code)) {
@@ -278,8 +278,8 @@ const topLevelObjcDictKeys = (dictBody) => {
 };
 
 export function extractMacHandledOps() {
-  const bridge = stripComments(read("crates/ardia-engine/src/macos/bridge.mm"));
-  const macMod = production(read("crates/ardia-engine/src/macos/mod.rs"));
+  const bridge = stripComments(read("crates/ardios-engine/src/macos/bridge.mm"));
+  const macMod = production(read("crates/ardios-engine/src/macos/mod.rs"));
   const handled = new Set();
   for (const [fnName, scope] of [
     ["EngineOps", "engine"],
@@ -322,8 +322,8 @@ export function extractMacHandledOps() {
 }
 
 function extractRustRouting() {
-  const desktopCode = production(read("crates/ardia-engine/src/desktop.rs"));
-  const desktopOpsCode = production(read("crates/ardia-engine/src/desktop_ops.rs"));
+  const desktopCode = production(read("crates/ardios-engine/src/desktop.rs"));
+  const desktopOpsCode = production(read("crates/ardios-engine/src/desktop_ops.rs"));
   const tabMethodBody = braceBlock(desktopCode, /fn tab_method\([^)]*\)[^{]*\{/, "tab_method");
   const tabMethodMap = new Map();
   for (const match of tabMethodBody.matchAll(
@@ -1247,7 +1247,7 @@ export function extractRustTabOps(sources) {
     if (wireMethod === "mediaCommand" && /kind\s*==\s*"media"/.test(guard)) {
       const media = extractMediaCommandKeys(desktopCode);
       desktop.set("mediaCommand", {
-        rustSource: "crates/ardia-engine/src/desktop.rs:tab_method",
+        rustSource: "crates/ardios-engine/src/desktop.rs:tab_method",
         verb: tabMethodVerb,
         wireOp: "mediaCommand",
         payloadKeys: media.payloadKeys,
@@ -1382,7 +1382,7 @@ export function extractRustTabOps(sources) {
       const verb = extractRustSendVerb(fn.body, `desktop.rs:${fn.name}`);
       const opId = method === "getSecurityInfo" ? "securityInfo" : method;
       const route = {
-        rustSource: `crates/ardia-engine/src/desktop.rs:${fn.name}`,
+        rustSource: `crates/ardios-engine/src/desktop.rs:${fn.name}`,
         verb,
         wireOp: method,
         payloadKeys: parsed.payloadKeys,
@@ -1395,7 +1395,7 @@ export function extractRustTabOps(sources) {
       const parsed = extractFirstJsonObjectAfter(fn.body, m.index + m[0].length);
       if (!parsed || !parsed.opName) continue;
       desktop.set(parsed.opName, {
-        rustSource: `crates/ardia-engine/src/desktop.rs:${fn.name}`,
+        rustSource: `crates/ardios-engine/src/desktop.rs:${fn.name}`,
         verb: tabQueryVerb,
         wireOp: parsed.opName,
         payloadKeys: parsed.payloadKeys,
@@ -1404,7 +1404,7 @@ export function extractRustTabOps(sources) {
     }
     for (const m of fn.body.matchAll(/\bself\.prompt_op\([^,]+,\s*"([A-Za-z0-9_]+)"\)/g)) {
       desktop.set(m[1], {
-        rustSource: `crates/ardia-engine/src/desktop.rs:${fn.name}`,
+        rustSource: `crates/ardios-engine/src/desktop.rs:${fn.name}`,
         verb: promptOpVerb,
         wireOp: m[1],
         payloadKeys: [],
@@ -1415,7 +1415,7 @@ export function extractRustTabOps(sources) {
       const parsed = extractFirstJsonObjectAfter(fn.body, m.index + m[0].length);
       assert.ok(parsed, `expected json!({...}) in desktop.rs:${fn.name} for extension_tab_query ${m[1]}`);
       desktop.set(m[1], {
-        rustSource: `crates/ardia-engine/src/desktop.rs:${fn.name}`,
+        rustSource: `crates/ardios-engine/src/desktop.rs:${fn.name}`,
         verb: extensionPrimaryVerb,
         fallbackVerb: extensionFallbackVerb,
         wireOp: m[1],
@@ -1436,7 +1436,7 @@ export function extractRustTabOps(sources) {
         .map((x) => x[1])
         .filter((k) => !ENVELOPE_KEYS.has(k));
       const entry = {
-        rustSource: `crates/ardia-engine/src/desktop_ops.rs:${fn.name}`,
+        rustSource: `crates/ardios-engine/src/desktop_ops.rs:${fn.name}`,
         verb,
         wireOp: opName,
         payloadKeys: sortedUnique(assigned),
@@ -1464,7 +1464,7 @@ export function extractRustTabOps(sources) {
     const parsed = extractFirstJsonObjectAfter(fn.body, 0);
     if (!parsed || !parsed.opName) continue;
     desktop.set(parsed.opName, {
-      rustSource: `crates/ardia-engine/src/wire_engine/mod.rs:${fn.name}`,
+      rustSource: `crates/ardios-engine/src/wire_engine/mod.rs:${fn.name}`,
       verb: wireTabVerb,
       wireOp: parsed.opName,
       payloadKeys: parsed.payloadKeys,
@@ -1784,12 +1784,12 @@ export function extractDesktopCppTabKeys(sources) {
 
 export function loadDesktopTabOpSources() {
   return {
-    commands: read("crates/ardia-engine/src/commands.rs"),
-    desktop: read("crates/ardia-engine/src/desktop.rs"),
-    desktopOps: read("crates/ardia-engine/src/desktop_ops.rs"),
-    wireEngine: read("crates/ardia-engine/src/wire_engine/mod.rs"),
-    macMod: read("crates/ardia-engine/src/macos/mod.rs"),
-    macBridge: read("crates/ardia-engine/src/macos/bridge.mm"),
+    commands: read("crates/ardios-engine/src/commands.rs"),
+    desktop: read("crates/ardios-engine/src/desktop.rs"),
+    desktopOps: read("crates/ardios-engine/src/desktop_ops.rs"),
+    wireEngine: read("crates/ardios-engine/src/wire_engine/mod.rs"),
+    macMod: read("crates/ardios-engine/src/macos/mod.rs"),
+    macBridge: read("crates/ardios-engine/src/macos/bridge.mm"),
     sharedTabCalls: read("engine/ardiacore-desktop/src/ardia/desktop/ac_desktop_tab_calls.cc"),
     linuxHost: read("engine/ardiacore-linux/src/ardia/linux/ac_linux_app_host.cc"),
     winTabCalls: read("scripts/windows/engine/src/ardia/win/tab_calls.cc"),
@@ -2571,7 +2571,7 @@ test("desktop-tab-ops schema checker catches C++, Linux, Windows, and macOS brid
     sortedWithOrphan[key] =
       key === "ghostOp"
         ? {
-            rustSource: "crates/ardia-engine/src/desktop_ops.rs:ghost_op",
+            rustSource: "crates/ardios-engine/src/desktop_ops.rs:ghost_op",
             wireOp: "ghostOp",
             desktop: { verb: "tab.op", wireOp: "ghostOp", payloadKeys: [] },
             macos: { dispatch: "TabOps", wireOp: "ghostOp", payloadKeys: [] },

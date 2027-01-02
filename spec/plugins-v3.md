@@ -1,7 +1,7 @@
 # Plugins v3: manifest 3 runtime
 
-Manifest 3 plugins run on `ardia-shell` (one QuickJS VM per plugin on its own thread) beside the
-legacy manifest 2 plugin host. Code: `crates/ardia-app/src/plugins/v3/`.
+Manifest 3 plugins run on `ardios-shell` (one QuickJS VM per plugin on its own thread) beside the
+legacy manifest 2 plugin host. Code: `crates/ardios-app/src/plugins/v3/`.
 
 ## Where plugins live
 
@@ -150,7 +150,7 @@ a lost file never undoes your Off.
 | `ardia/clipboard` | `readText`, `writeText`; a private clipboard for hidden and scratch instances. |
 | `ardia/worker` | `start(module)`, `post`, `terminate`; event `message`. Workers run with a 512 MB heap, 10 s turn budget, and 16 MB messages, and can import `ardia/worker/self`, `ardia/storage`, `ardia/process`, `ardia/fs`, `ardia/net`, `ardia/secrets`, `ardia/clipboard`, `ardia/tabs`, `ardia/browser`, `ardia/state`, and `ardia/engine` (each gated by the plugin's declared capabilities; `ardia/cdp`, `ardia/theme`, `ardia/shortcuts`, and `ardia/chrome` run on the main plugin VM). |
 | `ardia/state` | `snapshot({ include })`, `windowLayout(windowId?)`, `eventsSince(cursor?, { limit, types })`, `latestCursor()`, `apiVersion()`; events `changed`, `historyDeleted`, `profileDeleted`. Exposes full browser state (windows, tabs, groups, folders, splits, profiles, settings, bookmarks, history, downloads, closed tabs) filtered by the Private Windows grant, plus a durable host-maintained event journal (`<data>/PluginsV3/event-journal.jsonl`, non-private windows only) for catch-up across plugin restarts, crashes, hot reloads, and Safe Mode. Clearing a profile's history or deleting a profile purges prior `navigation` entries for that profile from the journal. |
-| `ardia/engine` | `call(service, args, { profile })`, `profiles()`. Calls any Chromium or WebKit engine service in a loaded regular profile when the Engine Services grant is on, except `ac_profile_data_delete`, which is refused: `profiles.delete` asks the person and deletes a profile. Services that handle secrets, such as revealing or exporting passwords, are refused too: see `SECRET_SERVICES` and `DESKTOP_SECRET_SERVICES` in `crates/ardia-engine/src/services.rs`. |
+| `ardia/engine` | `call(service, args, { profile })`, `profiles()`. Calls any Chromium or WebKit engine service in a loaded regular profile when the Engine Services grant is on, except `ac_profile_data_delete`, which is refused: `profiles.delete` asks the person and deletes a profile. Services that handle secrets, such as revealing or exporting passwords, are refused too: see `SECRET_SERVICES` and `DESKTOP_SECRET_SERVICES` in `crates/ardios-engine/src/services.rs`. |
 | `ardia/tabs` | `contentType`, `saveDocument`, `active`, `list`, `layout`, `open`, `activate`, `close`, `navigate`, `restoreLayout` (see › Saving and restoring a tab layout); events `activeChanged`, `opened`, `updated`, `closed`, with full tab metadata (pin kind, home URL, group, split, order, favicon, audio, mute, discard, back/forward, unread count). |
 | `ardia/browser` | `call(method, params)` across Ardia's control catalog, `methods()`, `windows()`. Page-reading/driving methods (`tabs.snapshot`, `tabs.pageDelta`, `tabs.networkDelta`, `tabs.act`, `tabs.waitSettled`, `tabs.hitTest`, `tabs.click`, `tabs.screenshot`, `tabs.diagnostics`, `tabs.input`, `tabs.setInterceptors`, `tabs.getInterceptors`, `tabs.answerDialog`, `offscreen`) require `cdp`, `extensions.*` requires `extensions`, `downloads.open`/`downloads.reveal` require `process`, and `files.*`, `passwords.*`, `autofill.*`, `permissions.*`, `sites.set`/`sites.reset`, `downloads.setSettings`/`downloads.keep`, `devtools.*` (use `ardia/cdp`), and `test.*` are excluded. |
 | `ardia/cdp` | `attach(tabId)`, `send`, `detach`; events `event`, `detached`. |
@@ -436,7 +436,7 @@ sockets, fetches, watches, CDP sessions, store subscriptions), release every slo
 view it owns, and stop its VM. App exit gives every plugin 4 seconds in all, including one that is
 still starting. Host events waiting for a plugin's VM hold at most 8 MiB; process and socket readers
 wait for room instead of piling up. Work queued on a plugin's VM counts telemetry under the consent
-in force when it was queued. Counts, timings and error kinds go to `ardia_telemetry::plugins_v3`
+in force when it was queued. Counts, timings and error kinds go to `ardios_telemetry::plugins_v3`
 with no URLs, titles or free text.
 
 ## Plugin Inspector

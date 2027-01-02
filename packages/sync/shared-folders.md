@@ -126,8 +126,8 @@ Mac adds the shared folder once.
 
 | Concern | Where |
 | --- | --- |
-| Directory read, coordinated writes, placeholders, link files | `crates/ardia-app/src/shared_folders.rs` (`shared_folders/windows.rs` on Windows) |
-| Tree entries, three-way merge, order, file operations | `crates/ardia-state/src/shared_folders.rs` |
+| Directory read, coordinated writes, placeholders, link files | `crates/ardios-app/src/shared_folders.rs` (`shared_folders/windows.rs` on Windows) |
+| Tree entries, three-way merge, order, file operations | `crates/ardios-state/src/shared_folders.rs` |
 | Swift reference of the directory side | `packages/sync/ios/Core/SharedFolderDirectory.swift` |
 
 Tests: the unit tests in both Rust files and, for the Swift reference, `packages/sync/tests/SharedFolderDirectoryTests.swift`

@@ -458,7 +458,7 @@ callback. Linux and Windows retain empty Browsers that own a hosted window. Exte
 popup, badge and tab-strip colour lookups still need to handle those empty strips and regular Browsers closing
 asynchronously after their last tab leaves.
 
-The engine reads no environment variable. The app turns its launch variables into switches (`crates/ardia-engine`'s
+The engine reads no environment variable. The app turns its launch variables into switches (`crates/ardios-engine`'s
 `launch.rs`: `--ardia-background`, `--ardia-data-dir`, `--ardia-downloads-dir`, `--ardia-switches`, and
 `--ardia-test`/`--ardia-trace` in a test instance), and `//ardia/core:launch_switches` (`ac_launch_switches.{h,cc}`,
 also used by `chrome/browser/ardia`) reads them: `BackgroundInstance()`, `InstanceValue()`, `SwitchOn()`,
@@ -506,7 +506,7 @@ framework.
   `offTheRecord` (`OffTheRecord::kAllow`) and answers a private window only for extensions allowed there
   (`extensions::util::IsIncognitoEnabled`).
 - **The app** includes `public/ac_engine.h` from the repo and looks each export up with `dlsym` on the engine
-  framework (`crates/ardia-engine/src/macos/bridge.mm`). A missing export aborts: the app bundles an engine it wasn't built
+  framework (`crates/ardios-engine/src/macos/bridge.mm`). A missing export aborts: the app bundles an engine it wasn't built
   for.
 
 The Mac post-install hook in `ac_installed_bubble.mm` sends `extensionInstalled` with the extension ID and name.

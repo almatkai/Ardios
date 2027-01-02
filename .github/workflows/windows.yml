@@ -242,8 +242,8 @@ jobs:
                     "engine/",
                     "scripts/windows/installer/",
                     "scripts/windows/engine/inputs/",
-                    "crates/ardia-engine/",
-                    "crates/ardia-app-host/",
+                    "crates/ardios-engine/",
+                    "crates/ardios-app-host/",
                     "third_party/gpui/gpui_windows/",
                   ];
                   const changed = execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", base, "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean);
@@ -422,12 +422,12 @@ jobs:
             !/crates/*/src/**/tests/
             !/crates/*/src/**/tests.rs
             !/crates/*/src/**/*_tests.rs
-            !/crates/ardia-mobile*/src/*
-            /crates/ardia-mobile*/src/lib.rs
-            !/crates/ardia-app/resources/*
-            /crates/ardia-app/resources/AppIcon.appiconset/icon_128x128_2x.png
-            /crates/ardia-app/resources/AppIcon.appiconset/icon_512x512_2x.png
-            /crates/ardia-app/resources/app-icons/
+            !/crates/ardios-mobile*/src/*
+            /crates/ardios-mobile*/src/lib.rs
+            !/crates/ardios-app/resources/*
+            /crates/ardios-app/resources/AppIcon.appiconset/icon_128x128_2x.png
+            /crates/ardios-app/resources/AppIcon.appiconset/icon_512x512_2x.png
+            /crates/ardios-app/resources/app-icons/
             /third_party/gpui/
             !/third_party/gpui/gpui_apple/test-fonts/
             !/third_party/gpui/gpui_linux/tests/fonts/
@@ -632,18 +632,18 @@ jobs:
           work="$RUNNER_TEMP/win-build"
           bins="$RUNNER_TEMP/win-bins"
           mkdir -p "$work" "$bins"
-          echo "Building ardia-app-host ($SLUG) with --profile $APP_PROFILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Building ardios-app-host ($SLUG) with --profile $APP_PROFILE" >> "$GITHUB_STEP_SUMMARY"
           profile="target/$TARGET/$APP_PROFILE"
-          if [[ -f "$profile/deps/ardia_app_host.dll" && ! -s "$profile/ardia_app_host.pdb" ]]; then
+          if [[ -f "$profile/deps/ardios_app_host.dll" && ! -s "$profile/ardios_app_host.pdb" ]]; then
             echo "Rebuilding cached Windows host missing its symbols"
-            pwsh -NoProfile -WorkingDirectory "$profile" -Command 'Get-ChildItem -Path ".\*", ".\deps\*" -Include "ardia_app_host*.dll", "ardia_app_host*.pdb" -File | Remove-Item -Force -ErrorAction Stop'
+            pwsh -NoProfile -WorkingDirectory "$profile" -Command 'Get-ChildItem -Path ".\*", ".\deps\*" -Include "ardios_app_host*.dll", "ardios_app_host*.pdb" -File | Remove-Item -Force -ErrorAction Stop'
           fi
           if [[ -d target/windows-incremental ]]; then
             rm -rf "$profile/incremental" && mkdir -p "$profile" && mv target/windows-incremental "$profile/incremental"
           fi
           profile_env=$(printf '%s' "$APP_PROFILE" | tr 'a-z-' 'A-Z_')
           export "CARGO_PROFILE_${profile_env}_STRIP=none"
-          cargo build --locked --profile "$APP_PROFILE" -p ardia-app-host --target "$TARGET" --message-format=json-render-diagnostics >"$work/app.jsonl" 2>"$work/app.log" &
+          cargo build --locked --profile "$APP_PROFILE" -p ardios-app-host --target "$TARGET" --message-format=json-render-diagnostics >"$work/app.jsonl" 2>"$work/app.log" &
           builds=("app:$!")
           verifier="$RUNNER_TEMP/win-verify/ardia-update-verify.exe"
           if [[ "$VERIFIER_READY" != true ]]; then
@@ -666,14 +666,14 @@ jobs:
           stage_bin() { cp -f "$1" "$2"; }
           stage_bin "$verifier" "$bins/ardia-update-verify.exe"
           stage_bin "$RUNNER_TEMP/win-verify/ardia_update_verify.pdb" "$bins/ardia_update_verify.pdb"
-          stage_bin "target/$TARGET/$APP_PROFILE/ardia_app_host.dll" "$bins/ardia_app_host.dll"
-          stage_bin "target/$TARGET/$APP_PROFILE/ardia_app_host.pdb" "$bins/ardia_app_host.pdb"
-          node scripts/windows/app-symbols.mjs check "$bins/ardia-update-verify.exe" "$bins/ardia_update_verify.pdb" "$bins/ardia_app_host.dll" "$bins/ardia_app_host.pdb"
+          stage_bin "target/$TARGET/$APP_PROFILE/ardios_app_host.dll" "$bins/ardios_app_host.dll"
+          stage_bin "target/$TARGET/$APP_PROFILE/ardios_app_host.pdb" "$bins/ardios_app_host.pdb"
+          node scripts/windows/app-symbols.mjs check "$bins/ardia-update-verify.exe" "$bins/ardia_update_verify.pdb" "$bins/ardios_app_host.dll" "$bins/ardios_app_host.pdb"
           rm -f "$work/zstd.started" "$work/zstd.status" "$work/zstd.status.part" "$work/zstd.log"
           if command -v zstd >/dev/null; then
             touch "$work/zstd.started"
             nohup bash -s -- "$bins" "$work/zstd.status" >"$work/zstd.log" 2>&1 </dev/null <<'BASH' &
-            cd "$1" && zstd -T0 -1 ardia_app_host.dll ardia_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb
+            cd "$1" && zstd -T0 -1 ardios_app_host.dll ardios_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb
             rc=$?
             echo "$rc" > "$2.part" && mv "$2.part" "$2"
           BASH
@@ -736,7 +736,7 @@ jobs:
               export PATH="/c/ProgramData/chocolatey/bin:$PATH"
             fi
             cd "$RUNNER_TEMP/win-bins"
-            zstd -T0 -1 ardia_app_host.dll ardia_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb
+            zstd -T0 -1 ardios_app_host.dll ardios_app_host.pdb ardia-update-verify.exe ardia_update_verify.pdb
           fi
       - if: ${{ success() && env.PACKAGE_BUILD == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -841,8 +841,8 @@ jobs:
             /scripts/windows/engine/prebuilt.json
             /scripts/windows/engine/inputs/Ardia.ico
             /scripts/windows/windows-update.pem
-            /crates/ardia-app/resources/ubo.sh
-            /crates/ardia-app/resources/extensions/ublock-lite-settings/
+            /crates/ardios-app/resources/ubo.sh
+            /crates/ardios-app/resources/extensions/ublock-lite-settings/
             /scripts/ubo/
       - uses: ./.github/actions/tune-runner
         if: env.PACKAGE_BUILD == 'true'
@@ -861,7 +861,7 @@ jobs:
             export PATH="/c/ProgramData/chocolatey/bin:$PATH"
           fi
           cd "$RUNNER_TEMP/win-bins"
-          zstd -d ardia_app_host.dll.zst ardia_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst
+          zstd -d ardios_app_host.dll.zst ardios_app_host.pdb.zst ardia-update-verify.exe.zst ardia_update_verify.pdb.zst
       - id: ubo
         if: env.PACKAGE_BUILD == 'true'
         uses: ./.github/actions/ubo
@@ -1002,7 +1002,7 @@ jobs:
         run: |
           node scripts/build-easel.mjs --out "${{ runner.temp }}/easel"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardia_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
+          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardios_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
       - name: Verify every DLL dependency
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && env.FULL != 'true' }}
         shell: pwsh
@@ -1081,7 +1081,7 @@ jobs:
           $relScript = Join-Path $env:RUNNER_TEMP "run-release-files.ps1"
           Set-Content -LiteralPath $relScript -Value @'
           $ErrorActionPreference = "Stop"
-          scripts/windows/release-files.ps1 -Installer "${{ runner.temp }}/installer-gpui" -Identity "${{ runner.temp }}/ArdiaGPUI/Ardia.build.json" -Cpu $env:SLUG -AppDll "${{ runner.temp }}/win-bins/ardia_app_host.dll" -AppPdb "${{ runner.temp }}/win-bins/ardia_app_host.pdb" -VerifierExe "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VerifierPdb "${{ runner.temp }}/win-bins/ardia_update_verify.pdb" -Out "${{ runner.temp }}/release"
+          scripts/windows/release-files.ps1 -Installer "${{ runner.temp }}/installer-gpui" -Identity "${{ runner.temp }}/ArdiaGPUI/Ardia.build.json" -Cpu $env:SLUG -AppDll "${{ runner.temp }}/win-bins/ardios_app_host.dll" -AppPdb "${{ runner.temp }}/win-bins/ardios_app_host.pdb" -VerifierExe "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VerifierPdb "${{ runner.temp }}/win-bins/ardia_update_verify.pdb" -Out "${{ runner.temp }}/release"
           '@
           $relProc = Start-Process -FilePath "pwsh" -ArgumentList @("-NoProfile", "-File", $relScript) -NoNewWindow -PassThru -RedirectStandardOutput $relOut -RedirectStandardError $relErr
           $checkErr = $null
@@ -1234,7 +1234,7 @@ jobs:
         run: |
           node scripts/build-easel.mjs --out "${{ runner.temp }}/easel"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardia_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
+          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardios_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
       - name: Smoke test and Peek clicks
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         timeout-minutes: 30
@@ -1568,7 +1568,7 @@ jobs:
         run: |
           node scripts/build-easel.mjs --out "${{ runner.temp }}/easel"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardia_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VcRedist "${{ runner.temp }}/win-bins/vc-redist" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
+          scripts/windows/assemble-gpui.ps1 -Engine "${{ runner.temp }}/engine" -AppDll "${{ runner.temp }}/win-bins/ardios_app_host.dll" -UboDir "${{ steps.ubo.outputs.ext_dir }}" -EaselDir "${{ runner.temp }}/easel" -UpdateVerify "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VcRedist "${{ runner.temp }}/win-bins/vc-redist" -Out "${{ runner.temp }}/ArdiaGPUI" -Shippable -Version $env:VERSION -Build $env:BUILD
       - name: Verify every DLL dependency
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && env.FULL != 'true' }}
         shell: pwsh
@@ -1611,7 +1611,7 @@ jobs:
           $relScript = Join-Path $env:RUNNER_TEMP "run-release-files.ps1"
           Set-Content -LiteralPath $relScript -Value @'
           $ErrorActionPreference = "Stop"
-          scripts/windows/release-files.ps1 -Installer "${{ runner.temp }}/installer-gpui" -Identity "${{ runner.temp }}/ArdiaGPUI/Ardia.build.json" -Cpu arm64 -AppDll "${{ runner.temp }}/win-bins/ardia_app_host.dll" -AppPdb "${{ runner.temp }}/win-bins/ardia_app_host.pdb" -VerifierExe "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VerifierPdb "${{ runner.temp }}/win-bins/ardia_update_verify.pdb" -Out "${{ runner.temp }}/release"
+          scripts/windows/release-files.ps1 -Installer "${{ runner.temp }}/installer-gpui" -Identity "${{ runner.temp }}/ArdiaGPUI/Ardia.build.json" -Cpu arm64 -AppDll "${{ runner.temp }}/win-bins/ardios_app_host.dll" -AppPdb "${{ runner.temp }}/win-bins/ardios_app_host.pdb" -VerifierExe "${{ runner.temp }}/win-bins/ardia-update-verify.exe" -VerifierPdb "${{ runner.temp }}/win-bins/ardia_update_verify.pdb" -Out "${{ runner.temp }}/release"
           '@
           $relProc = Start-Process -FilePath "pwsh" -ArgumentList @("-NoProfile", "-File", $relScript) -NoNewWindow -PassThru -RedirectStandardOutput $relOut -RedirectStandardError $relErr
           $checkErr = $null

@@ -20,12 +20,12 @@ import { record, scenarios } from "./sync-vectors/scenarios.mjs";
 const HELP = `usage: node scripts/mobile/sync-vectors.mjs [--check]
 
 Runs the TypeScript sync companion and writes the JSON and .nns fixtures that
-crates/ardia-mobile-sync replays. --check regenerates in memory and fails if the
-committed fixtures differ. When crates/ardia-mobile-sync/tests/vectors/rust-folder
+crates/ardios-mobile-sync replays. --check regenerates in memory and fails if the
+committed fixtures differ. When crates/ardios-mobile-sync/tests/vectors/rust-folder
 exists, the files the Rust crate wrote are opened and merged by the TypeScript code.`;
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const out = join(repo, "crates/ardia-mobile-sync/tests/vectors");
+const out = join(repo, "crates/ardios-mobile-sync/tests/vectors");
 const syncFixtures = join(repo, "packages/sync/tests/fixtures/sync-vectors");
 const args = process.argv.slice(2);
 if (args.includes("--help")) {

@@ -27,11 +27,11 @@ mkdir -p "$logs"
 team="$(security cms -D -i "$profile" 2>/dev/null | plutil -extract TeamIdentifier.0 raw -o - - 2>/dev/null || true)"
 [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "$profile has no team identifier"
 
-app_entitlements="$root/crates/ardia-app/resources/release/Ardia.entitlements"
+app_entitlements="$root/crates/ardios-app/resources/release/Ardia.entitlements"
 passkeys=0
 if grants_browser_passkeys "$profile"; then
   passkeys=1
-  app_entitlements="$root/crates/ardia-app/resources/release/Ardia-ICloudPasskeys.entitlements"
+  app_entitlements="$root/crates/ardios-app/resources/release/Ardia-ICloudPasskeys.entitlements"
 fi
 say_step() { printf '    %s\n' "$*"; }
 say_step "Developer ID ($team, $(basename "$profile"), $(basename "$app_entitlements"))"

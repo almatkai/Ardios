@@ -77,9 +77,9 @@ on:
       - "extras/plugins/zen-tiling-shell/plugin.json"
       - "extras/plugins/agent/**"
       - ".github/workflows/gpui.yml"
-      - "!crates/ardia-mobile/**"
-      - "!crates/ardia-mobile-store/**"
-      - "!crates/ardia-uniffi-bindgen/**"
+      - "!crates/ardios-mobile/**"
+      - "!crates/ardios-mobile-store/**"
+      - "!crates/ardios-uniffi-bindgen/**"
   push:
     branches: [main]
     tags: ["v*"]
@@ -536,7 +536,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_PROFILE_TEST_OPT_LEVEL: "0"
       CARGO_PROFILE_TEST_CODEGEN_UNITS: "128"
-      GPUI_TEST_PROFILE: --config profile.test.package.gpui.opt-level=1 --config profile.test.package.ardia-state.opt-level=2 --config profile.test.package.ardia-sync.opt-level=2 --config profile.test.package.ardia-sync-merge.opt-level=2
+      GPUI_TEST_PROFILE: --config profile.test.package.gpui.opt-level=1 --config profile.test.package.ardios-state.opt-level=2 --config profile.test.package.ardios-sync.opt-level=2 --config profile.test.package.ardios-sync-merge.opt-level=2
       CARGO_TARGET_DIR: /home/runner/.gpui-cache/linux/target
       CARGO_HOME: /home/runner/.gpui-cache/linux/cargo
       RUSTUP_HOME: /home/runner/.gpui-cache/linux/rustup
@@ -708,14 +708,14 @@ jobs:
             /scripts/security/hostile-inputs.mjs
             /crates/*/Cargo.toml
             /crates/*/src/
-            /crates/ardia-app/tests/
-            /crates/ardia-app/assets/
-            /crates/ardia-webkit/assets/
-            /crates/ardia-engine/tests/page_script.test.mjs
-            /crates/ardia-mobile-sync/tests/vectors/
-            /crates/ardia-state/tests/fixtures/
-            /crates/ardia-telemetry/*.json
-            /crates/ardia-ui/tests/shots/goldens/linux/
+            /crates/ardios-app/tests/
+            /crates/ardios-app/assets/
+            /crates/ardios-webkit/assets/
+            /crates/ardios-engine/tests/page_script.test.mjs
+            /crates/ardios-mobile-sync/tests/vectors/
+            /crates/ardios-state/tests/fixtures/
+            /crates/ardios-telemetry/*.json
+            /crates/ardios-ui/tests/shots/goldens/linux/
             /third_party/gpui/*/Cargo.toml
             /third_party/gpui/gpui/examples/image/exif-orientation-rotate-180.jpg
             /third_party/gpui/gpui/resources/fonts/
@@ -1056,7 +1056,7 @@ jobs:
           GPUI_FFMPEG_LOG: ${{ needs.plan.outputs.macos_attached == 'true' && format('{0}/ffmpeg-install.log', runner.temp) || '' }}
           UNIFY_CRATES: >-
             ${{ (needs.plan.outputs.full == 'true' || steps.env.outputs.main_lock_hit == 'true' ||
-            (needs.plan.outputs.macos_all_tests != 'true' && contains(format(',{0},', env.GPUI_CRATES), ',ardia-app,')))
+            (needs.plan.outputs.macos_all_tests != 'true' && contains(format(',{0},', env.GPUI_CRATES), ',ardios-app,')))
             && needs.plan.outputs.macos_unify_crates_csv || '' }}
           PRUNE_STALE: ${{ steps.env.outputs.save == 'true' && '--prune-stale-executables' || '' }}
         run: |
@@ -1163,7 +1163,7 @@ jobs:
           . scripts/lib/releases.sh
           MACOSX_DEPLOYMENT_TARGET="$(app_version_setting ARDIA_MIN_MACOS)"
           export MACOSX_DEPLOYMENT_TARGET
-          ARDIA_LINK_CHROMIUM_FRAMEWORK="" cargo build --locked -p ardia-app --bin ardia --features bin --message-format=json-render-diagnostics > "$RUNNER_TEMP/bundle.jsonl"
+          ARDIA_LINK_CHROMIUM_FRAMEWORK="" cargo build --locked -p ardios-app --bin ardia --features bin --message-format=json-render-diagnostics > "$RUNNER_TEMP/bundle.jsonl"
           python3 -I scripts/ci/gpui-tests.py prune-bundle "$RUNNER_TEMP/bundle.jsonl"
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.warm-bundle.outcome == 'success'
         continue-on-error: true
@@ -1176,7 +1176,7 @@ jobs:
           metal_stamp: ${{ steps.env.outputs.metal_stamp }}
           xcode_build: ${{ steps.env.outputs.xcode_build }}
           save: "true"
-          crates: ardia-app
+          crates: ardios-app
 
   macos-lint:
     name: GPUI lint (macOS)
@@ -1516,7 +1516,7 @@ jobs:
       - name: Check workspace
         if: needs.plan.outputs.full == 'true'
         run: |
-          excludes=(--exclude ardia-mobile --exclude ardia-mobile-store --exclude ardia-uniffi-bindgen)
+          excludes=(--exclude ardios-mobile --exclude ardios-mobile-store --exclude ardios-uniffi-bindgen)
           if [ "$GPUI_CRATES" != none ] && [ -n "$GPUI_CRATES" ]; then
             IFS=, read -r -a crates <<<"$GPUI_CRATES"
             for crate in "${crates[@]}"; do
@@ -1657,10 +1657,10 @@ jobs:
         env:
           WINDOWS_SOURCES: |
             /crates/
-            !/crates/ardia-app/resources/*
-            /crates/ardia-app/resources/AppIcon.appiconset/icon_128x128_2x.png
-            /crates/ardia-app/resources/AppIcon.appiconset/icon_512x512_2x.png
-            /crates/ardia-app/resources/app-icons/
+            !/crates/ardios-app/resources/*
+            /crates/ardios-app/resources/AppIcon.appiconset/icon_128x128_2x.png
+            /crates/ardios-app/resources/AppIcon.appiconset/icon_512x512_2x.png
+            /crates/ardios-app/resources/app-icons/
             /third_party/gpui/
             !/third_party/gpui/gpui_apple/src/*
             !/third_party/gpui/gpui_apple/test-fonts/

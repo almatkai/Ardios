@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage="usage: GPUI_TREE=<port checkout> scripts/release/gpui-archive.sh <dist> <framework> <cargo target dir> <version> <build number> <channel> <min macOS>
-  Builds the GPUI app (crates/ardia-app) with the port's scripts/build-gpui-macos.sh and lays it out as
+  Builds the GPUI app (crates/ardios-app) with the port's scripts/build-gpui-macos.sh and lays it out as
   <dist>/Ardia.xcarchive, the archive the React Native build makes: Ardia.app as com.ardia.browser with the
   executable Ardia, the release version and build number, Sparkle.framework and the update keys, and
   dSYMs/Ardia.app.dSYM. The sign phase (export-sign.sh, verify.sh) takes it unchanged.
@@ -26,16 +26,16 @@ release_dir="$target${rust_target:+/$rust_target}/release"
 sparkle_version=2.9.6
 sparkle_sha=52bf9e88cdd972fc0c81501377a880e90d47031bd8ca5462488f843e2609e192
 gpui="$(cd "${GPUI_TREE:-$root}" && pwd -P)"
-release_plist="$root/crates/ardia-app/resources/release/Info.plist"
-release_entitlements="$root/crates/ardia-app/resources/release/Ardia.entitlements"
-port_entitlements="$gpui/crates/ardia-app/resources/Ardia.entitlements"
+release_plist="$root/crates/ardios-app/resources/release/Info.plist"
+release_entitlements="$root/crates/ardios-app/resources/release/Ardia.entitlements"
+port_entitlements="$gpui/crates/ardios-app/resources/Ardia.entitlements"
 archive="$dist/Ardia.xcarchive"
 app="$archive/Products/Applications/Ardia.app"
 work="$(mktemp -d "${TMPDIR:-/tmp}/ac-gpui-archive.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-[ -x "$gpui/scripts/build-gpui-macos.sh" ] && [ -f "$gpui/crates/ardia-app/Cargo.toml" ] \
-  || die "$gpui holds no GPUI port (crates/ardia-app, scripts/build-gpui-macos.sh): set GPUI_TREE"
+[ -x "$gpui/scripts/build-gpui-macos.sh" ] && [ -f "$gpui/crates/ardios-app/Cargo.toml" ] \
+  || die "$gpui holds no GPUI port (crates/ardios-app, scripts/build-gpui-macos.sh): set GPUI_TREE"
 [[ "$target" == /* ]] || target="$PWD/$target"
 
 echo "==> GPUI port"
@@ -54,7 +54,7 @@ port, *release = (plistlib.load(open(path, "rb")) for path in sys.argv[1:])
 granted = {key for doc in release for key in doc}
 missing = sorted(set(port) - granted)
 if missing:
-    sys.exit("error: the release isn't signed with these (crates/ardia-app/resources/release/Ardia.entitlements), so the GPUI app can't ask for them: " + ", ".join(missing))
+    sys.exit("error: the release isn't signed with these (crates/ardios-app/resources/release/Ardia.entitlements), so the GPUI app can't ask for them: " + ", ".join(missing))
 PY
 
 if [ "${ARDIA_WAIT_FOR_METAL:-}" = 1 ]; then
@@ -104,7 +104,7 @@ feed_suffix="$(mac_arch_suffix "$arch")"
 python3 -I - "$release_plist" "$plist" "$version" "$build" "$min_macos" "$channel" "$port_commit" "$feed_suffix" \
   SUFeedURL SUPublicEDKey SUEnableAutomaticChecks SUAutomaticallyUpdate \
   SUScheduledCheckInterval ACReleaseNotesURL ACFeedbackURL ACFeedbackEmail \
-  NSCalendarsFullAccessUsageDescription CFBundleLocalizations <<'PY' || die "the update and app keys didn't carry over from crates/ardia-app/resources/release/Info.plist (above)"
+  NSCalendarsFullAccessUsageDescription CFBundleLocalizations <<'PY' || die "the update and app keys didn't carry over from crates/ardios-app/resources/release/Info.plist (above)"
 import plistlib, sys
 source_path, target_path, version, build, min_macos, channel, port_commit, feed_suffix, *keys = sys.argv[1:]
 source = plistlib.load(open(source_path, "rb"))

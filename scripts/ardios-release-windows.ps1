@@ -184,12 +184,12 @@ if (-not $env:CARGO_INCREMENTAL) { $env:CARGO_INCREMENTAL = "0" }
 Say "The app"
 $buildLog = Join-Path $dist "build.log"
 $env:CARGO_PROFILE_RELEASE_STRIP = "none"
-$code = Invoke-Native { & cmd.exe /d /c "cargo build --locked --release -p ardia-app-host > `"$buildLog`" 2>&1" }
+$code = Invoke-Native { & cmd.exe /d /c "cargo build --locked --release -p ardios-app-host > `"$buildLog`" 2>&1" }
 if ($code -ne 0) { Get-Content (Join-Path $dist "build.log") -Tail 25 | Out-Host; throw "the app didn't build ($dist\build.log)" }
 $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root "target" }
-$appDll = Join-Path $targetDir "release\ardia_app_host.dll"
+$appDll = Join-Path $targetDir "release\ardios_app_host.dll"
 if (-not (Test-Path -LiteralPath $appDll -PathType Leaf)) { throw "the build made no $appDll" }
-$appPdb = Join-Path $targetDir "release\ardia_app_host.pdb"
+$appPdb = Join-Path $targetDir "release\ardios_app_host.pdb"
 if (-not (Test-Path -LiteralPath $appPdb -PathType Leaf)) { throw "the build made no $appPdb" }
 $bins = Join-Path $work "bins"
 & (Join-Path $windows "update-verify.ps1") -Cpu x64 -Out $bins
@@ -214,7 +214,7 @@ if (-not $UboDir) {
   if (-not $bash) { throw "bundling uBlock Origin needs Git Bash next to $git, or pass -UboDir" }
   $env:UBO_VENDOR_DIR = (Join-Path $work "ubo-vendor").Replace('\', '/')
   $env:UBO_LOCKED = "1"
-  $code = Invoke-Native { & $bash (Join-Path $root "crates/ardia-app/resources/ubo.sh") 2>&1 | Out-Host }
+  $code = Invoke-Native { & $bash (Join-Path $root "crates/ardios-app/resources/ubo.sh") 2>&1 | Out-Host }
   $UboDir = Join-Path $work "ubo-vendor\ubo\ext"
   if ($code -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $UboDir "manifest.json"))) { throw "uBlock Origin didn't vendor" }
 }

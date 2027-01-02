@@ -32,7 +32,7 @@ Settings live in Tabs alongside the existing Picture in Picture and Playing now 
 
 macOS, Windows and Linux use the same `BrowserEngine::devtools_call` transport. Both MacEngine and DesktopEngine implement it through `wire_engine::delegate_wire_engine_methods!`. The isolated-world setup follows Reader: `Page.getFrameTree`, `Page.createIsolatedWorld` with universal access disabled, then `Runtime.evaluate` with `contextId` and `returnByValue`.
 
-The app installs `crates/ardia-app/src/media/spectrum_tap.js` in the named `ardia-music-spectrum` world. Its read and stop functions exist only in that isolated world; they are not installed in the page's world. This avoids the platform-specific app-owned page-script injection and page-message allowlists. `crates/ardia-engine/src/page_script.js` is unchanged.
+The app installs `crates/ardios-app/src/media/spectrum_tap.js` in the named `ardia-music-spectrum` world. Its read and stop functions exist only in that isolated world; they are not installed in the page's world. This avoids the platform-specific app-owned page-script injection and page-message allowlists. `crates/ardios-engine/src/page_script.js` is unchanged.
 
 The tap chooses the largest unpaused, unmuted media element with positive volume. `captureStream()` feeds `createMediaStreamSource()` and an analyser with FFT size 2048. Video tracks of the captured stream are stopped at once, because only the sound is read. It never creates a media-element source, never connects to the destination, and never changes page playback or volume. A 30 Hz interval computes 32 logarithmic bands spanning 40 Hz–16 kHz. Silence updates the sequence once; repeated silent samples leave it unchanged. Trusted media events retap, and a trusted pointer/key gesture resumes a suspended context.
 
@@ -42,11 +42,11 @@ Many players, Yandex Music among them, play through a `new Audio()` that never j
 
 The app starts a tap only when an enabled feature can use a playing session and a browser window showing that session's UI is visible; the waveform's recording is the one exception (see Track waveform). The card and the waveform use the sidebar-selected session. The equalizer listens to every playing tab of the window, at most the four most recently started, so each playing tab shows its own bars; a playing tab beyond that keeps its speaker icon. Polls run about every 33 ms, never overlap, and ignore unchanged sequence numbers. A lost context gets one reinstall; persistent failure stops polling until the feature/session is restarted. A read that times out because the page is busy is skipped, and only 25 in a row count as failure. Cancellation interrupts pending work and runs the isolated stop function. A replacement run waits for the old run's teardown, preventing an old stop from stopping a new tap.
 
-Samples go into a per-coordinator `SpectrumBook`, never `ardia_state`, persistence or sync. Per-tab channels notify only their mounted visualizer views. Payloads accept exactly 32 integers in 0–255 or an unavailable marker. Consent-gated telemetry contains tap/unavailable counts only, never samples, URLs, titles, artwork or reason text.
+Samples go into a per-coordinator `SpectrumBook`, never `ardios_state`, persistence or sync. Per-tab channels notify only their mounted visualizer views. Payloads accept exactly 32 integers in 0–255 or an unavailable marker. Consent-gated telemetry contains tap/unavailable counts only, never samples, URLs, titles, artwork or reason text.
 
 ## Renderer seam
 
-`crates/ardia-ui/src/media/visualizer/` owns the renderer seam:
+`crates/ardios-ui/src/media/visualizer/` owns the renderer seam:
 
 - `SpectrumChannel` supplies raw non-persisted samples and lifecycle state.
 - `Smoothing::step(Spectrum, now, reduced)` produces a fixed-size `VisualizerFrame`: smoothed bands, held/falling peaks, average, opacity, fallback, frame-request and Reduce Motion (`still`) state, and `seconds`, the motion-clock time that slow movement reads.
@@ -93,7 +93,7 @@ The shape is drawn as rounded 2-point bars with 1.5-point gaps, snapped to devic
 
 ## Verification
 
-Run the standalone tap tests with `node --test crates/ardia-app/tests/spectrum_tap.test.mjs`. Rust tests cover settings, bounded samples, single-flight CDP polling, cancellation/reinstallation, lifecycle triggers, smoothing, palettes and real GPUI player/row integration. Keep `CARGO_TARGET_DIR` under this checkout's `target/` and use `gpui_platform/runtime_shaders` when Metal build tools are unavailable.
+Run the standalone tap tests with `node --test crates/ardios-app/tests/spectrum_tap.test.mjs`. Rust tests cover settings, bounded samples, single-flight CDP polling, cancellation/reinstallation, lifecycle triggers, smoothing, palettes and real GPUI player/row integration. Keep `CARGO_TARGET_DIR` under this checkout's `target/` and use `gpui_platform/runtime_shaders` when Metal build tools are unavailable.
 
 A real before/after video and owner UI approval are required before landing. Unit tests and mock CDP transport do not establish live-site audio compatibility or cross-platform visual parity.
 

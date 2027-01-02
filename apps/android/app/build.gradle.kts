@@ -462,7 +462,7 @@ composeCompiler {
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
-val mobileCore = project(":ardia-mobile")
+val mobileCore = project(":ardios-mobile")
 
 tasks.withType<Test>().configureEach {
     systemProperty("jna.library.path", mobileCore.projectDir.resolve("core/host").path)
@@ -527,7 +527,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
     implementation(project(":design"))
     implementation(project(":engine"))
-    implementation(project(":ardia-mobile"))
+    implementation(project(":ardios-mobile"))
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

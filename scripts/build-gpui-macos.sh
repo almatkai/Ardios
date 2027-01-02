@@ -5,16 +5,16 @@ usage() {
   cat <<'EOF'
 Usage: scripts/build-gpui-macos.sh [options]
 
-Builds the GPUI Ardia (crates/ardia-app) and packages it as a macOS app:
+Builds the GPUI Ardia (crates/ardios-app) and packages it as a macOS app:
   <out>/Ardia.app/Contents/{MacOS/ardia,
                             Frameworks/Chromium Framework.framework,
                             Resources/{AppIcon.icns, Ardia.sdef, Extensions/ublock, Extensions/easel,
                                        Extensions/ublock-lite-settings, ContentRules, HSTS},
                             Info.plist, PkgInfo}
 uBlock Origin is downloaded once at the pinned version, checked against its SHA-256 and
-patched (crates/ardia-app/resources/ubo.sh); without network the app is built without it.
-The WebKit content rules (uBOL, crates/ardia-app/resources/ubol-webkit.sh) and Chromium's
-HSTS preload list (crates/ardia-app/resources/hsts-preload.sh) are built the same way.
+patched (crates/ardios-app/resources/ubo.sh); without network the app is built without it.
+The WebKit content rules (uBOL, crates/ardios-app/resources/ubol-webkit.sh) and Chromium's
+HSTS preload list (crates/ardios-app/resources/hsts-preload.sh) are built the same way.
 The Chromium Framework is cloned (copy-on-write) into the bundle, never changed in
 place, and the bundle is signed ad hoc so macOS launches it.
 
@@ -27,9 +27,9 @@ Options:
                        after an install or update (#8235)
   --profile <dev-hot|dev-fast>
                        Build with that Cargo profile (target/<profile>). dev-hot: opt-level 0 and 256 codegen
-                       units for the workspace, opt-level 2 for dependencies, so ardia-hotpatch recompiles one
+                       units for the workspace, opt-level 2 for dependencies, so ardios-hotpatch recompiles one
                        crate and relinks a few object files per edit (scripts/dev-hot). Not with --release
-  --hot-reload         Turn on GPUI's hot reload (the ardia-app hot-reload feature, else gpui/hot-reload) and link
+  --hot-reload         Turn on GPUI's hot reload (the ardios-app hot-reload feature, else gpui/hot-reload) and link
                        for patching: -C link-arg=-Wl,-export_dynamic -C link-arg=-Wl,-no_deduplicate
                        -C symbol-mangling-version=v0, and with RUSTC_BOOTSTRAP=1 -Z default-visibility=interposable
                        -Z direct-access-external-data=no, so the base exports its statics and patches reach
@@ -40,7 +40,7 @@ Options:
                        never with --release
   --brand <dev|release>
                        dev (the default) names the app "Ardia Dev" and gives it the old app's
-                       Debug icon (crates/ardia-app/resources/AppIcon-Dev.icon), so a local
+                       Debug icon (crates/ardios-app/resources/AppIcon-Dev.icon), so a local
                        build never looks like the Ardia people install; release keeps "Ardia"
                        and AppIcon.icon (scripts/release/gpui-archive.sh passes it). Either icon
                        is compiled with actool into Assets.car, so it follows the Default, Dark,
@@ -222,11 +222,11 @@ if [[ -n "$arch" ]]; then
 fi
 rust_target=""
 [[ -z "$arch" ]] || rust_target="$(mac_rust_target "$arch")"
-crate="$repo/crates/ardia-app"
+crate="$repo/crates/ardios-app"
 target_dir="${CARGO_TARGET_DIR:-$repo/target}"
 [[ "$target_dir" == /* ]] || target_dir="$repo/$target_dir"
 profile="debug"
-cargo_flags=(build -p ardia-app --bin ardia --features bin)
+cargo_flags=(build -p ardios-app --bin ardia --features bin)
 target_flags=()
 profile_dir="$target_dir"
 if [[ -n "$rust_target" ]]; then
@@ -582,7 +582,7 @@ seed_before_resource_jobs() (
 
 cargo_pid=""
 if [[ $skip_build -eq 0 ]]; then
-  say "building ardia-app ($profile${rust_target:+, $rust_target})"
+  say "building ardios-app ($profile${rust_target:+, $rust_target})"
   . "$repo/scripts/lib/cargo-path.sh"
   ardia_cargo_on_path cargo rustup
   if [[ $dry -eq 0 ]] && command -v rustup >/dev/null; then
@@ -606,8 +606,8 @@ if [[ $skip_build -eq 0 ]]; then
   [[ "$runtime_shaders" != 1 ]] || shader_choice=1
   [[ -n "$shader_choice" ]] || ! engine_strict || shader_choice=0
   if GPUI_CHECKS_RUNTIME_SHADERS="$shader_choice" runtime_shaders_needed; then
-    shader_features="$(cd "$repo" && runtime_shader_features ardia-app)" \
-      || fail "cargo metadata failed, so the runtime_shaders features of ardia-app are unknown"
+    shader_features="$(cd "$repo" && runtime_shader_features ardios-app)" \
+      || fail "cargo metadata failed, so the runtime_shaders features of ardios-app are unknown"
     [[ -z "$shader_features" ]] || read -r -a shader_flags <<<"$shader_features"
     cargo_flags+=(${shader_flags[@]+"${shader_flags[@]}"})
     printf 'build-gpui-macos: building with %s, so GPUI compiles its Metal shaders at launch\n' "${shader_flags[*]:-no runtime_shaders feature}" >&2
@@ -738,7 +738,7 @@ fi
 if [[ -n "$engine_match" ]]; then
   run plutil -replace ArdiaEngineMatch -string "$engine_match" "$contents/Info.plist"
 fi
-styled_icon_dir="$repo/crates/ardia-app/resources"
+styled_icon_dir="$repo/crates/ardios-app/resources"
 styled_icon_stamp() {
   local name=$1 src="$styled_icon_dir/$1.icon" sdk_ver="" actool_ver="" dev_dir file_hashes
   dev_dir="$(xcode-select -p 2>/dev/null || true)"

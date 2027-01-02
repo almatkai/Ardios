@@ -36,7 +36,7 @@ GitHub Actions. Each has these assets:
 Each version's notes are a file in the repo, `apps/site/src/content/release-notes/<version>.md` (how to write one:
 `apps/site/src/content/release-notes/README.md`). The GitHub release, the update dialog and the website's
 `https://ardia.dev/release-notes` all come from it. The first launch after an update opens
-`/release-notes#<version>` in a new tab (`crates/ardia-app/src/ntp_extras.rs`, `crates/ardia-app/src/boot.rs`, `crates/ardia-app/src/coordinator.rs`), so the site has to be
+`/release-notes#<version>` in a new tab (`crates/ardios-app/src/ntp_extras.rs`, `crates/ardios-app/src/boot.rs`, `crates/ardios-app/src/coordinator.rs`), so the site has to be
 deployed with the new entry by the time the update reaches people.
 
 ## Channels
@@ -44,7 +44,7 @@ deployed with the new entry by the time the update reaches people.
 Ardia is one app with two Sparkle channels. A stable item in the appcast has no channel; a nightly item carries
 `<sparkle:channel>nightly</sparkle:channel>` (`generate_appcast --channel nightly`). Sparkle skips items on a channel the
 app doesn't allow, and allows none by default, so every shipped build (all on Sparkle 2.9.6, which has channels) and
-every copy on Stable sees only stable items. A copy on Nightly allows `nightly` (`crates/ardia-app/src/updater/channel.rs`) and so gets the newest of both.
+every copy on Stable sees only stable items. A copy on Nightly allows `nightly` (`crates/ardios-app/src/updater/channel.rs`) and so gets the newest of both.
 
 - **Which channel a copy is on.** Settings › General › "Update channel" (Stable / Nightly), kept in the defaults key
   `ACUpdateChannel`. Until the user picks, it's the channel of the build that first ran: the `ACUpdateChannel` key in
@@ -108,7 +108,7 @@ every copy on Stable sees only stable items. A copy on Nightly allows `nightly` 
   every nightly's own item.
 - **Switching.** Leaving Nightly drops a nightly Sparkle holds (staged for install on quit, downloading, or shown in
   its window) through Sparkle itself: the app answers Skip, and Sparkle's installer cancels and clears its own folder
-  (`crates/ardia-app/src/updater/staging.rs`). Ardia never moves
+  (`crates/ardios-app/src/updater/staging.rs`). Ardia never moves
   or deletes anything in Sparkle's folder or its cache. Quit waits for the drop, also while a switch is still in flight
   with Sparkle busy, and for a staged entry it can't read, which it asks Sparkle to resume so a live installer still
   gets the Skip; whatever happens, quit goes by 8 s. A copy nothing drops in time (a leftover with no installer, or
@@ -188,7 +188,7 @@ stays up. That's GPL-3.0 §6(d) for the GPL parts (uBlock Origin today), and it'
   appcast.sh stop without it and never read the login keychain, where a lookup puts a password prompt on the screen
   (`scripts/release/sparkle-key.test.mjs` fails on any script that runs `generate_keys` or `sign_update`, or
   `generate_appcast` without `--ed-key-file`; test scripts sign with a throwaway key from a temp file). Its public half
-  is `SUPublicEDKey` in `crates/ardia-app/resources/release/Info.plist`. Every update must be signed with it, so keep a
+  is `SUPublicEDKey` in `crates/ardios-app/resources/release/Info.plist`. Every update must be signed with it, so keep a
   backup of the file.
 - For notarization, an App Store Connect API key (Team Keys, Developer role). Keep `AuthKey_<id>.p8`
   outside the repo (e.g. `~/.private_keys/`, mode 600) and point `scripts/.notary.env` (untracked) at it:
@@ -230,7 +230,7 @@ stays up. That's GPL-3.0 §6(d) for the GPL parts (uBlock Origin today), and it'
    prints its usage and runs alone). It writes `dist/<version>/`:
    - builds the GPUI app with `scripts/release/gpui-archive.sh` (below) and exports it with Developer ID through
      `RELEASE_PROVISIONING_PROFILE`: `scripts/lib/export-developer-id.sh` embeds that profile and re-signs inside out
-     with Developer ID, the entitlements in `crates/ardia-app/resources/release/`,
+     with Developer ID, the entitlements in `crates/ardios-app/resources/release/`,
    - leaves out what Ardia never loads (`packages/ardiacore/scripts/prune-bundle.sh`, after `strip-engine.sh`): Chrome's
      locales other than the ones the app declares (Chrome takes its locale from the app bundle's localizations, so
      `Info.plist`'s `CFBundleLocalizations` lists Chromium's 55 desktop locales, and the script stops when one has no
@@ -653,7 +653,7 @@ good (`infra/site/hexclave.deploy.ts`).
 
 ## The GPUI app as the Mac app
 
-The Mac app is the GPUI app (`crates/ardia-app`, built by `scripts/build-gpui-macos.sh`) on both channels: nightlies
+The Mac app is the GPUI app (`crates/ardios-app`, built by `scripts/build-gpui-macos.sh`) on both channels: nightlies
 since 0.2.50-nightly.1, and stable from 0.2.51, gated by `scripts/benchmarks/desktop/stable-gate.sh` against the
 previous stable (the `release` skill, step 4b). To macOS and Sparkle it is the same app the React Native releases were: `com.ardia.browser`, executable `Ardia`, the same Developer ID team,
 designated requirement, provisioning profile, entitlements, feed and EdDSA key, and a higher build number. So Sparkle
@@ -674,11 +674,11 @@ set, so `--version`, diagnostics and plugin compatibility report the release ver
 an `Ardia.xcarchive`, the layout the sign phase takes. It renames the executable to `Ardia`, adds Sparkle 2.9.6 (pinned SHA-256), stamps the version, build, channel, `ArdiaMacApp=gpui` and
 `ArdiaGpuiCommit`, and copies the update and app keys (`SUFeedURL`, `SUPublicEDKey`, the `SU*` defaults,
 `ACReleaseNotesURL`, the feedback keys, the calendar usage string, `CFBundleLocalizations`) from
-`crates/ardia-app/resources/release/Info.plist`. It writes `dSYMs/Ardia.app.dSYM` (cargo's packed debug info, renamed) and
+`crates/ardios-app/resources/release/Info.plist`. It writes `dSYMs/Ardia.app.dSYM` (cargo's packed debug info, renamed) and
 checks its UUID against the executable. It refuses:
 
 - a port whose compiled-in `official-plugins.json` isn't this release's pin;
-- entitlements the release isn't signed with (`crates/ardia-app/resources/release/Ardia.entitlements`; the main
+- entitlements the release isn't signed with (`crates/ardios-app/resources/release/Ardia.entitlements`; the main
   executable has no `allow-jit`; the renderer and GPU helpers carry their own);
 - a bundler without the flags it uses;
 - an engine whose Chromium version isn't the port's `env.sh`.

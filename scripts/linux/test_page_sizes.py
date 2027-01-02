@@ -72,7 +72,7 @@ class PageSizeTests(unittest.TestCase):
         engine = make_fake_engine(self.root / f'engine-{app_align:x}-{extra_align}')
         if extra_align is not None:
             (engine / 'libEGL.so').write_bytes(elf_fixture.elf_loading(align=extra_align))
-        app_lib = self.elf(f'libardia_app_host-{app_align:x}.so', elf_fixture.elf_loading(align=app_align))
+        app_lib = self.elf(f'libardios_app_host-{app_align:x}.so', elf_fixture.elf_loading(align=app_align))
         return package.package(engine, app_lib, self.root / f'Ardia-{app_align:x}-{extra_align}.tar.xz', cpu='arm64', fast=True, allow_host_glibc=True)
 
     def test_arm64_packages_refuse_any_shipped_elf_built_for_4k_pages(self):

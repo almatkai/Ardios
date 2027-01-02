@@ -2,7 +2,7 @@ id: os-split-outside-adapter
 language: rust
 severity: error
 message: "a raw target_os split in shared code forks business logic per OS: Linux and Windows drift from macOS and silently lose the feature"
-note: "Keep one shared implementation and put the OS difference in a thin adapter: a platform/{macos,linux,windows}.rs file selected by #[cfg_attr(target_os = ..., path = ...)] on a mod, or ardia_platform::OsKind at runtime. A missing Linux or Windows adapter is a stub listed in spec/desktop-stubs/<module>.json (scripts/parity-check.mjs). Existing sites are ratcheted in tools/lint-rules/ratchet.txt and only shrink."
+note: "Keep one shared implementation and put the OS difference in a thin adapter: a platform/{macos,linux,windows}.rs file selected by #[cfg_attr(target_os = ..., path = ...)] on a mod, or ardios_platform::OsKind at runtime. A missing Linux or Windows adapter is a stub listed in spec/desktop-stubs/<module>.json (scripts/parity-check.mjs). Existing sites are ratcheted in tools/lint-rules/ratchet.txt and only shrink."
 files:
   - crates/**/*.rs
 ignores:

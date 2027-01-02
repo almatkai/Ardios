@@ -4,7 +4,7 @@
 
 **Goal:** Bring two Arc behaviours into the `almatkai/ardia` fork: (1) Arc's Space ↔ Profile model, where a space can be assigned to, or moved to, a named login profile at any time, and (2) Boosts: per-site CSS, JS, font/colour tweaks and Zap.
 
-**Architecture:** Boosts ship as a **plugin** (`extras/plugins/boosts/`). It is built only on the public Plugins v3 host modules (`ardia/scripts`, `ardia/storage`, `ardia/tabs`, `ardia/chrome`, `ardia/cdp`), so it touches **zero upstream files**, and syncing with `ardia-browser/ardia` stays conflict-free. Spaces need core changes in `crates/ardia-state` and `crates/ardia-ui`. They are kept small and placed in **new files** wherever possible, so upstream merges rarely conflict.
+**Architecture:** Boosts ship as a **plugin** (`extras/plugins/boosts/`). It is built only on the public Plugins v3 host modules (`ardia/scripts`, `ardia/storage`, `ardia/tabs`, `ardia/chrome`, `ardia/cdp`), so it touches **zero upstream files**, and syncing with `ardia-browser/ardia` stays conflict-free. Spaces need core changes in `crates/ardios-state` and `crates/ardios-ui`. They are kept small and placed in **new files** wherever possible, so upstream merges rarely conflict.
 
 **Tech Stack:** Rust, GPUI (`crates/`), TypeScript plugins on Plugins v3 (`spec/plugins-v3.md`), `node --test` for plugin logic.
 
@@ -16,7 +16,7 @@
 
 ### Spaces
 Ardia already has Arc Spaces under the name **profile**:
-- `crates/ardia-state/src/profiles.rs:175` `Profile`: name, colour, icon, theme, pinned/Top Apps, tabs (`Tab.profile_id`).
+- `crates/ardios-state/src/profiles.rs:175` `Profile`: name, colour, icon, theme, pinned/Top Apps, tabs (`Tab.profile_id`).
 - `Profile.data_id: Option<String>` chooses the engine (Chromium) profile, which holds cookies, logins, extensions and history. Several Ardia profiles can share one `data_id`. That is exactly Arc's *Space → Profile* relation. `engine_profile()` is at `profiles.rs:313`.
 - Already done:
   - Switching: ⌃1–9 (`shortcuts.rs:~450`), swipe (`window/profile_pager.rs`), footer dots (`sidebar/footer.rs:409`), ⌥⌘←/→.
@@ -30,7 +30,7 @@ Ardia already has Arc Spaces under the name **profile**:
   4. **Nothing in the switcher shows which login profile a space uses.**
 
 ### Boosts
-- The plugin `ardia/scripts` host module (`crates/ardia-app/src/plugins/v3/host/scripts.rs`) offers:
+- The plugin `ardia/scripts` host module (`crates/ardios-app/src/plugins/v3/host/scripts.rs`) offers:
   - `registerScript({id, matches, excludeMatches, code, runAt, world, allFrames})`
   - `registerStyle({id, matches, excludeMatches, css, allFrames})`
   - `updateStyle(id, css)`, `unregisterScript(id)`, `unregisterStyle(id)`, `list()`
@@ -170,11 +170,11 @@ Build Boosts first: it's self-contained and conflict-free.
 
 ### Task B4a: Multi-line plugin TextInput (small core change)
 
-The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-line text (`TextInput::multiline()` builder, `crates/ardia-ui/src/primitives/text_input.rs:1647`), but the plugin widget `TextInputWidget` (`crates/ardia-ui/src/shell_widgets.rs:~405`) only exposes `{ value?: string; placeholder?: string }` and documents itself as single-line. The input limit is `MAX_INPUT_BYTES` = 64 KiB.
+The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-line text (`TextInput::multiline()` builder, `crates/ardios-ui/src/primitives/text_input.rs:1647`), but the plugin widget `TextInputWidget` (`crates/ardios-ui/src/shell_widgets.rs:~405`) only exposes `{ value?: string; placeholder?: string }` and documents itself as single-line. The input limit is `MAX_INPUT_BYTES` = 64 KiB.
 
 **Files:**
-- Modify: `crates/ardia-ui/src/shell_widgets.rs` (`TextInputWidget`, `ShellInput::new`). Keep the diff minimal; it's a candidate to upstream.
-- Test: next to the existing shell widget tests (find them with `rg -n 'shell-text-input|TextInputWidget' crates/ardia-ui`).
+- Modify: `crates/ardios-ui/src/shell_widgets.rs` (`TextInputWidget`, `ShellInput::new`). Keep the diff minimal; it's a candidate to upstream.
+- Test: next to the existing shell widget tests (find them with `rg -n 'shell-text-input|TextInputWidget' crates/ardios-ui`).
 
 **Interfaces:**
 - Produces: the props type `"{ value?: string; placeholder?: string; multiline?: boolean; minLines?: number }"`.
@@ -184,7 +184,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
   - The doc string says single-line by default, multi-line with `multiline`.
 
 - [x] **Step 1:** Failing GPUI test: a `TextInput` mounted with `multiline: true`, then typing `a`, Enter, `b`, emits `change` with `"a\nb"`. A test with no `multiline` prop keeps Enter emitting `submit` (today's behaviour).
-- [x] **Step 2:** The baseline binary built by `scripts/agent/run --local -- scripts/gpui-checks.sh --crates ardia-ui test` fails the new multiline regression; the default single-line test passes. The full crate test command passes after implementation.
+- [x] **Step 2:** The baseline binary built by `scripts/agent/run --local -- scripts/gpui-checks.sh --crates ardios-ui test` fails the new multiline regression; the default single-line test passes. The full crate test command passes after implementation.
 - [x] **Step 3:** Implement.
 - [x] **Step 4:** The tests pass. Then run `scripts/agent/run scripts/gpui-checks.sh --touched fmt lint clippy test`.
 - [x] **Step 5:** Commit `Plugins: multi-line TextInput widget`.
@@ -196,7 +196,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
 - Modify: `extras/plugins/boosts/plugin.json`, adding:
   - `contributes.docks`: `[{id:"boosts.panel", title:"Boost", edge:"right", view:"src/panel.tsx"}]`
   - `contributes.commands`: `boosts.edit` "Boost This Site", `boosts.toggleSite` "Turn Boost On/Off for This Site", `boosts.toggleAll` "Turn All Boosts On/Off", `boosts.zap` "Zap Element"
-  - `contributes.shortcuts`: `boosts.edit` → `mod-alt-shift-b` (⇧⌥⌘B). Before choosing, check that `mod-alt-b` doesn't collide with a stock shortcut in `crates/ardia-state/src/shortcuts.rs`, and pick a free chord if it does.
+  - `contributes.shortcuts`: `boosts.edit` → `mod-alt-shift-b` (⇧⌥⌘B). Before choosing, check that `mod-alt-b` doesn't collide with a stock shortcut in `crates/ardios-state/src/shortcuts.rs`, and pick a free chord if it does.
 
 **Interfaces:**
 - Consumes: `BoostStore`, `Applier`, `siteOf`, and `ardia/tabs.active()` for the current tab URL.
@@ -217,7 +217,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
   - `boosts.toggleSite` flips `enabled` and applies.
   - `boosts.toggleAll` flips `globalOn`, syncs, and shows a notification ("Boosts off") through `ardia/chrome.notify`.
 
-- [x] **Step 0 (spike, no commit; resolved by B4a):** confirm `ardia/widgets` `TextInput` supports multi-line text. Read `crates/ardia-shell/src/widgets.rs` and the `TextInput` props there. If it's single-line only, stop and record it in this plan under Decisions. The fallback is an "Open in editor" button: write `<storage>/boosts/<slug>.css|.js` through `ardia/storage.writeFile`, open it with `ardia/process` (`open -t`), and watch it with `ardia/fs.watch`, so the user edits in their own editor and saves apply live.
+- [x] **Step 0 (spike, no commit; resolved by B4a):** confirm `ardia/widgets` `TextInput` supports multi-line text. Read `crates/ardios-shell/src/widgets.rs` and the `TextInput` props there. If it's single-line only, stop and record it in this plan under Decisions. The fallback is an "Open in editor" button: write `<storage>/boosts/<slug>.css|.js` through `ardia/storage.writeFile`, open it with `ardia/process` (`open -t`), and watch it with `ardia/fs.watch`, so the user edits in their own editor and saves apply live.
 - [x] **Step 1: Failing reducer tests:**
   - `open` with no existing boost gives an `emptyBoost` draft and `dirty:false`;
   - `edit` sets `dirty:true`;
@@ -272,20 +272,20 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
 
 ### Task S0: Land the space title row
 
-**Files:** the fork branch `origin/fix/sidebar-space-name` (`crates/ardia-ui/src/sidebar/space_title.rs`, plus 6 lines in `sidebar/mod.rs`).
+**Files:** the fork branch `origin/fix/sidebar-space-name` (`crates/ardios-ui/src/sidebar/space_title.rs`, plus 6 lines in `sidebar/mod.rs`).
 
 - [ ] **Step 1:** `git rebase main fix/sidebar-space-name`, resolving conflicts if any.
-- [ ] **Step 2:** `scripts/agent/run scripts/gpui-checks.sh --crates ardia-ui fmt lint clippy test` passes.
+- [ ] **Step 2:** `scripts/agent/run scripts/gpui-checks.sh --crates ardios-ui fmt lint clippy test` passes.
 - [ ] **Step 3:** Merge into `feat/arc-spaces-boosts` with `git merge --no-ff fix/sidebar-space-name`.
 
 ### Task S1: Named login profiles
 
 **Files:**
-- Create: `crates/ardia-state/src/login_profiles.rs`, `crates/ardia-state/tests/login_profiles.rs`
+- Create: `crates/ardios-state/src/login_profiles.rs`, `crates/ardios-state/tests/login_profiles.rs`
 - Modify:
-  - `crates/ardia-state/src/lib.rs` (one `mod` line)
-  - `crates/ardia-state/src/settings.rs`: one `settings!` entry, `login_profile_names: "loginProfileNames" => IndexMap<String, String> = IndexMap::new(), <validator>, synced;`. Copy the validator style from `adaptiveDarkModeSites`.
-  - `crates/ardia-app/src/config_settings.rs` and `crates/ardia-app/src/control_ops/setting_schemas.json`: allowlist entries, as `spec/config.md:35-60` requires.
+  - `crates/ardios-state/src/lib.rs` (one `mod` line)
+  - `crates/ardios-state/src/settings.rs`: one `settings!` entry, `login_profile_names: "loginProfileNames" => IndexMap<String, String> = IndexMap::new(), <validator>, synced;`. Copy the validator style from `adaptiveDarkModeSites`.
+  - `crates/ardios-app/src/config_settings.rs` and `crates/ardios-app/src/control_ops/setting_schemas.json`: allowlist entries, as `spec/config.md:35-60` requires.
 
 **Interfaces:**
 - Produces (in `login_profiles.rs`):
@@ -300,7 +300,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
   - `RenameLoginProfile` changes the name;
   - an empty name falls back;
   - deleting the last space of a group prunes its name.
-- [ ] **Step 2:** `scripts/agent/run scripts/gpui-checks.sh --crates ardia-state test` fails.
+- [ ] **Step 2:** `scripts/agent/run scripts/gpui-checks.sh --crates ardios-state test` fails.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** The tests pass and `check_invariants` stays green.
 - [ ] **Step 5:** Commit `State: name the login profile a group of spaces shares`.
@@ -308,10 +308,10 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
 ### Task S2: Move a space to another login profile after creation
 
 **Files:**
-- Create: `crates/ardia-state/tests/space_login_move.rs`
+- Create: `crates/ardios-state/tests/space_login_move.rs`
 - Modify:
-  - `crates/ardia-state/src/actions/action.rs`: add `Action::SetSpaceLogin { profile: ProfileId, login: SpaceLogin }`, with `pub enum SpaceLogin { Own, SharedWith(String) }`, where the `String` is a `data_id`.
-  - `crates/ardia-state/src/actions/login_profile_ops.rs`: the handler.
+  - `crates/ardios-state/src/actions/action.rs`: add `Action::SetSpaceLogin { profile: ProfileId, login: SpaceLogin }`, with `pub enum SpaceLogin { Own, SharedWith(String) }`, where the `String` is a `data_id`.
+  - `crates/ardios-state/src/actions/login_profile_ops.rs`: the handler.
 
 **Interfaces:**
 - Consumes: `LoginProfile` from S1, and the existing tab reload machinery that moving a tab to another profile uses (`actions/profile_moves.rs`). **Read it first** to find how a tab is re-created in another engine profile, and how a shared Top App is skipped when the data is the same.
@@ -330,14 +330,14 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
   - `check_invariants` passes after each step.
 - [ ] **Step 2:** The tests fail.
 - [ ] **Step 3:** Implement. Keep the state-level `ShareProfileData` as it is, for backwards compatibility with the CLI and import.
-- [ ] **Step 4:** The tests pass. Then run `crates/ardia-state` and `crates/ardia-app` tests: `scripts/agent/run scripts/gpui-checks.sh --crates ardia-state,ardia-app test`.
+- [ ] **Step 4:** The tests pass. Then run `crates/ardios-state` and `crates/ardios-app` tests: `scripts/agent/run scripts/gpui-checks.sh --crates ardios-state,ardios-app test`.
 - [ ] **Step 5:** Commit `State: move a space to another login profile with its tabs`.
 
 ### Task S3: Login profile picker in the space's settings
 
 **Files:**
-- Create: `crates/ardia-ui/src/profiles/login_picker.rs`, `crates/ardia-ui/src/tests/login_picker.rs`
-- Modify: the space or profile edit surface. Find where Settings › Profiles edits one profile (`crates/ardia-ui/src/settings/extras.rs:~1217` holds the "share data" code) and add one row, "Login profile". Also `crates/ardia-ui/src/settings/keyword_phrases.json` (search words "login profile", "cookies", "arc profile").
+- Create: `crates/ardios-ui/src/profiles/login_picker.rs`, `crates/ardios-ui/src/tests/login_picker.rs`
+- Modify: the space or profile edit surface. Find where Settings › Profiles edits one profile (`crates/ardios-ui/src/settings/extras.rs:~1217` holds the "share data" code) and add one row, "Login profile". Also `crates/ardios-ui/src/settings/keyword_phrases.json` (search words "login profile", "cookies", "arc profile").
 
 **Interfaces:**
 - Consumes: `login_profiles()`, `Action::SetSpaceLogin`, `Action::RenameLoginProfile`.
@@ -346,7 +346,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
   2. Picking a different entry shows a confirmation in Dia's data-loss warning style ("Its open tabs will reload and sign in with that profile's accounts") and then dispatches `SetSpaceLogin`.
   3. "Rename…" opens a text field sheet that dispatches `RenameLoginProfile`.
 
-- [ ] **Step 1: Failing GPUI test** (copy the setup from `crates/ardia-ui/src/tests/settings_profiles.rs`):
+- [ ] **Step 1: Failing GPUI test** (copy the setup from `crates/ardios-ui/src/tests/settings_profiles.rs`):
   - the row shows the current login profile's name;
   - choosing another entry and confirming dispatches `SetSpaceLogin` with the right id;
   - cancelling dispatches nothing.
@@ -358,7 +358,7 @@ The B4 Step 0 spike was done on 2026-12-13. The native primitive supports multi-
 ### Task S4: Show the login profile in the space switcher
 
 **Files:**
-- Modify: `crates/ardia-ui/src/sidebar/footer.rs`, the tooltip of a space dot only. Create `crates/ardia-ui/src/sidebar/login_badge.rs` for the label logic.
+- Modify: `crates/ardios-ui/src/sidebar/footer.rs`, the tooltip of a space dot only. Create `crates/ardios-ui/src/sidebar/login_badge.rs` for the label logic.
 
 **Interfaces:**
 - Produces: `pub fn switcher_label(space: &Profile, login: &LoginProfile, total_logins: usize) -> String`. It returns `"Work"` when there is only one login profile, and otherwise `"Work · Login: Personal"`.

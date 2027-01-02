@@ -8,7 +8,7 @@ import { CHROMIUM, CHROMIUM_MISSING } from "../../../scripts/lib/test-chromium.m
 import { OfflineError, patchedUblock } from "../../../scripts/lib/ublock-pinned.mjs";
 import { dumpDom, dumpEnd, QUIET_CHROME_FLAGS } from "./headless-dom.mjs";
 
-const UBO_SCRIPT = new URL("../../../crates/ardia-app/resources/ubo.sh", import.meta.url);
+const UBO_SCRIPT = new URL("../../../crates/ardios-app/resources/ubo.sh", import.meta.url);
 
 let built;
 

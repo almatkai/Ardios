@@ -20,11 +20,11 @@ printf 'rustc 1.90.0 (stub)\n'
 RUSTC
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
   mkdir -p "$CARGO_TARGET_DIR/$target/mobile"
-  touch "$CARGO_TARGET_DIR/$target/mobile/libardia_mobile.a"
+  touch "$CARGO_TARGET_DIR/$target/mobile/libardios_mobile.a"
 done
 cat > "$CARGO_TARGET_DIR/debug/uniffi-bindgen-swift" <<'BINDGEN'
 #!/bin/bash
-touch "${!#}/ardia_mobileFFI.h" "${!#}/ArdiaMobile.swift"
+touch "${!#}/ardios_mobileFFI.h" "${!#}/ArdiaMobile.swift"
 BINDGEN
 cat > "$root/bin/xcodebuild" <<'XCODE'
 #!/bin/bash

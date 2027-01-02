@@ -22,7 +22,7 @@ test("public /demo/ serves the GPUI WASM demo with Subresource Integrity and no 
   assert.equal(digestHex.length, 64);
   assert.equal(digestHex.slice(0, 8), hashPrefix);
   assert.match(html, /fetch\(WASM_PATH,\s*\{\s*integrity:\s*WASM_INTEGRITY\s*\}\)/);
-  assert.ok(existsSync(new URL("public/demo/ardia_web_demo.js", site)));
+  assert.ok(existsSync(new URL("public/demo/ardios_web_demo.js", site)));
   assert.equal(existsSync(new URL(`public/demo/${wasmName}`, site)), false);
 });
 

@@ -14,9 +14,9 @@ on:
       - "packages/ardiacore/prebuilt-engines-linux.tsv"
       - "packages/ardiacore/prebuilt-engines-linux-arm64.tsv"
       - "scripts/windows/engine/**"
-      - "crates/ardia-engine/src/page_script.js"
-      - "crates/ardia-engine/src/launch.rs"
-      - "crates/ardia-engine/src/launch/**"
+      - "crates/ardios-engine/src/page_script.js"
+      - "crates/ardios-engine/src/launch.rs"
+      - "crates/ardios-engine/src/launch/**"
       - "packages/ardiacore/ios/page_script.js"
       - "packages/ardiacore/tests/fixtures/feature-switches/**"
       - "apps/browser/assets/offline-game/**"
@@ -85,8 +85,8 @@ jobs:
           sparse-checkout: |
             apps/browser/assets/offline-game
             apps/browser/assets/offline-game-pipeline
-            crates/ardia-engine/include
-            crates/ardia-engine/src
+            crates/ardios-engine/include
+            crates/ardios-engine/src
             engine
             packages/ardiacore/ios
             packages/ardiacore/tests/fixtures/feature-switches

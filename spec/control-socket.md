@@ -478,7 +478,7 @@ socket's own (`socketWire.ts`, `ControlOutput.swift`), the same for every event.
 
 ### Sync
 
-The sync methods call the sync engine as Settings does (`crates/ardia-app/src/control_ops/sync.rs`), and each refuses while sync is off, unavailable or
+The sync methods call the sync engine as Settings does (`crates/ardios-app/src/control_ops/sync.rs`), and each refuses while sync is off, unavailable or
 locked. The writes (`sync.now`, every `sync.set*`, `sync.addRemoteProfile`, `sync.removeRemoteProfile` and `sync.sendTab`) also refuse while sync is starting (its
 saved state isn't loaded yet) or turning off (Settings still shows it on during the last pass), so an `ok` is never
 dropped afterwards. `sync.now` answers after a pass that started after the call: when a pass is already running it
@@ -712,7 +712,7 @@ tells an agent that a page is showing a bot challenge, so it hands the tab to th
 clicking into it. It is a read and never solves anything. Ardia opens a full DevTools session on the tab (the one
 `devtools.attach` uses, under an owner of its own for this one call), auto-attaches to its cross-site iframes, reads every
 frame in an isolated world the page's scripts can't see or change, and closes the session before it answers, within
-1.5 s. What it looks for is one table in `crates/ardia-app/src/control_ops/challenge.rs`: widget selectors and frame
+1.5 s. What it looks for is one table in `crates/ardios-app/src/control_ops/challenge.rs`: widget selectors and frame
 addresses for reCAPTCHA (`checkbox`, `image`), hCaptcha (`checkbox`, `image`), Cloudflare Turnstile (`turnstile`,
 `checkbox`), Cloudflare's managed interstitial (`cloudflare`, `interstitial`), GeeTest (`slider`) and Arkose
 (`puzzle`), with each provider's answer token. A widget counts when it is inside the viewport and, for an iframe, when
@@ -823,7 +823,7 @@ bound chrome surfaces also turn on), `uses_chrome_surfaces`, `chrome_surfaces_bo
 `link_frames_deferred` (display link frames dropped because glass layers moved), `composited_frames`, `composited_live`
 and `composited_placed`; elsewhere it is `null`. Only flags, counts and that fixed name, and it stays off `app_stuck`.
 A row never carries a window id, tab, URL, title or profile, so a private window is
-only the category `private`. Plugins can't call it, whatever their grants: a row of a private window would reach a plugin without the Private Windows grant. Rows come from `ardia_profile::expect`'s health table, which the shell refreshes at most
+only the category `private`. Plugins can't call it, whatever their grants: a row of a private window would reach a plugin without the Private Windows grant. Rows come from `ardios_profile::expect`'s health table, which the shell refreshes at most
 every 250 ms while it pumps, on every activation change and just before an expectation's deadline; the platform fields
 come from GPUI's `Window::presentation_health` (key, main, on screen, display link, parked drawables, pending presents on
 the Mac; GPUI's active and visibility state elsewhere). The same fields ride on the `app_stuck` event.
@@ -996,7 +996,7 @@ navigation, tab, group, split, sidebar, DevTools and profile-switching commands.
 
 **Commands this system can't run.** A command that can't work on this operating system, or in this build, is left out of
 `commands`, and `run` answers `refused` with the reason, such as "std:hideOtherApplications: can't run here: Hiding apps
-works only on macOS." The list is `Availability::of` in `crates/ardia-state/src/commands/availability.rs`; the command bar,
+works only on macOS." The list is `Availability::of` in `crates/ardios-state/src/commands/availability.rs`; the command bar,
 menus, Settings › Shortcuts and default keys read the same list. Command names stay the same on every system.
 
 **Opening a file the socket names is allowed.** `apply`'s `open` op, `windows.create` and `tabs.navigate` load `file:`

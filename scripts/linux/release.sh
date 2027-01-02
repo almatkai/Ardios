@@ -4,10 +4,10 @@ usage='usage: scripts/linux/release.sh <version> [--cpu x64|arm64] [--engine exa
 
 Builds the Linux GPUI release of Ardia <version> (a -nightly.<n> version is
 a nightly), the Linux counterpart of scripts/release.sh: it fetches the engine,
-builds libardia_app.so from crates/ardia-app-host with ARDIA_RELEASE_VERSION,
+builds libardia_app.so from crates/ardios-app-host with ARDIA_RELEASE_VERSION,
 fetches the pinned ardia CLI,
 builds lib/ardia/ardia-update-verify (scripts/linux/update-verify.sh), prepares
-uBlock Origin via crates/ardia-app/resources/ubo.sh, packages
+uBlock Origin via crates/ardios-app/resources/ubo.sh, packages
 Ardia-<version>-linux-<cpu>.tar.xz with lib/ardia/VERSION and the CLI, with
 Ardia-<version>-linux-<cpu>-symbols.tar.xz (the app library'"'"'s symbols by build ID,
 scripts/linux/app_symbols.py, from the .debug file beside --app-lib), and the
@@ -25,7 +25,7 @@ manifest Ardia-<version>-linux-update.txt (scripts/linux/sign-update.mjs).
   --engine nearest     the published engine of this commit'"'"'s engine key, or else the
                        nearest earlier one (only that fallback is a test build)
   --engine DIR         an engine dir or Chromium out dir, read only
-  --app-lib FILE       prebuilt libardia_app_host.so (default: build crates/ardia-app-host)
+  --app-lib FILE       prebuilt libardios_app_host.so (default: build crates/ardios-app-host)
   --ubo-dir DIR        prepared uBlock Origin directory (default: scripts/linux/fetch-ubo.sh)
   --update-verify FILE prebuilt ardia-update-verify (default: scripts/linux/update-verify.sh)
   --out DIR            where the assets go (default dist/<version>/linux)
@@ -258,9 +258,9 @@ else
 fi
 
 if [ -z "$app_lib" ]; then
-  echo "==> GPUI app library (crates/ardia-app-host)"
+  echo "==> GPUI app library (crates/ardios-app-host)"
   app_lib=$(ARDIA_RELEASE_VERSION="$version" scripts/linux/build-gpui.sh app-lib --cpu "$cpu" 2>"$out/app-lib-build.log") \
-    || { tail -40 "$out/app-lib-build.log" >&2; die "building libardia_app_host.so failed ($out/app-lib-build.log)"; }
+    || { tail -40 "$out/app-lib-build.log" >&2; die "building libardios_app_host.so failed ($out/app-lib-build.log)"; }
   [ -f "$app_lib" ] || die "the build left no $app_lib"
 fi
 

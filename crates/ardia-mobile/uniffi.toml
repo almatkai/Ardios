@@ -1,6 +1,0 @@
-[bindings.swift]
-module_name = "ArdiaMobile"
-ffi_module_name = "ArdiaMobileFFI"
-ffi_module_filename = "ardia_mobileFFI"
-generate_immutable_records = true
-omit_checksums = false

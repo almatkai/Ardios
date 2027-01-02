@@ -466,7 +466,7 @@ test("the release's ubo-seed job checks out every local file it runs, down to th
   const sparse = /sparse-checkout: \|\n((?:\s{12}\/.*\n)+)/.exec(job)[1].trim().split(/\s+/).map((path) => path.slice(1));
   const covered = (path) => sparse.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
   const closure = dependencyClosure(job);
-  for (const needed of ["scripts/linux/runtime_files.py", "scripts/linux/glibc_baseline.py", "scripts/linux/wayland_dispatch_probe.py", "engine/engine-key.sh", "crates/ardia-app/resources/ubo.sh", "scripts/ubo/seed.mjs"]) {
+  for (const needed of ["scripts/linux/runtime_files.py", "scripts/linux/glibc_baseline.py", "scripts/linux/wayland_dispatch_probe.py", "engine/engine-key.sh", "crates/ardios-app/resources/ubo.sh", "scripts/ubo/seed.mjs"]) {
     assert.ok(closure.includes(needed), `the dependency walk reaches ${needed}: ${closure.join(", ")}`);
   }
   assert.deepEqual(closure.filter((path) => !covered(path)), [], "ubo-seed's sparse checkout misses files the job runs");
@@ -497,13 +497,13 @@ function plistValue(app, key) {
 
 test("a release bundle compiles AppIcon.icon into its asset catalog, so the icon follows the Dark, Clear and Tinted styles", onMac, (t) => {
   const steps = dryRun(t, "--brand", "release");
-  assert.match(steps, /actool --compile .* --app-icon AppIcon .*crates\/ardia-app\/resources\/AppIcon\.icon/);
+  assert.match(steps, /actool --compile .* --app-icon AppIcon .*crates\/ardios-app\/resources\/AppIcon\.icon/);
   assert.doesNotMatch(steps, /Ardia\\? Dev/);
 });
 
 test("a dev bundle compiles the Debug icon instead and is named Ardia Dev", onMac, (t) => {
   const steps = dryRun(t);
-  assert.match(steps, /actool --compile .* --app-icon AppIcon-Dev .*crates\/ardia-app\/resources\/AppIcon-Dev\.icon/);
+  assert.match(steps, /actool --compile .* --app-icon AppIcon-Dev .*crates\/ardios-app\/resources\/AppIcon-Dev\.icon/);
   assert.match(steps, /CFBundleDisplayName -string Ardia\\ Dev/);
 });
 
@@ -584,7 +584,7 @@ function planShaders(t, { metal, env = {} }, ...extra) {
   const metadata = join(work, "metadata.json");
   const member = (name, features, dependencies = []) => ({ name, features: Object.fromEntries(features.map((feature) => [feature, []])), dependencies: dependencies.map((dependency) => ({ name: dependency })) });
   writeFileSync(metadata, JSON.stringify({ packages: [
-    member("ardia-app", ["default", "test-build"], ["gpui_platform", "gpui_macos"]),
+    member("ardios-app", ["default", "test-build"], ["gpui_platform", "gpui_macos"]),
     member("gpui_macos", ["default", "runtime_shaders"], ["gpui_apple"]),
     member("gpui_platform", ["default", "runtime_shaders"], ["gpui_macos"]),
   ] }));
@@ -604,8 +604,8 @@ function planShaders(t, { metal, env = {} }, ...extra) {
 
 const runtimeShaders = /--features gpui_macos\/runtime_shaders\\?,gpui_platform\/runtime_shaders /;
 
-test("ardia-app depends on the GPUI crates whose runtime_shaders feature the bundler turns on", () => {
-  const app = readFileSync(join(root, "crates/ardia-app/Cargo.toml"), "utf8");
+test("ardios-app depends on the GPUI crates whose runtime_shaders feature the bundler turns on", () => {
+  const app = readFileSync(join(root, "crates/ardios-app/Cargo.toml"), "utf8");
   for (const crate of ["gpui_macos", "gpui_platform"]) {
     assert.match(app, new RegExp(`^${crate}(?:\\.workspace = true| = \\{ workspace = true)`, "m"), crate);
     assert.match(readFileSync(join(root, "third_party/gpui", crate, "Cargo.toml"), "utf8"), /^runtime_shaders = \[/m, crate);
@@ -676,7 +676,7 @@ function refused(t, ...extra) {
   });
 }
 
-test("--profile dev-hot --hot-reload builds the dev-hot profile with GPUI hot reload and links for ardia-hotpatch", onMac, (t) => {
+test("--profile dev-hot --hot-reload builds the dev-hot profile with GPUI hot reload and links for ardios-hotpatch", onMac, (t) => {
   const plan = planShaders(t, { metal: true, env: devQuiet }, "--arch", "arm64", "--profile", "dev-hot", "--hot-reload");
   assert.match(plan.cargo, / --profile dev-hot /);
   assert.match(plan.cargo, / --features (?:hot-reload|gpui\/hot-reload) /);
@@ -764,9 +764,9 @@ test("the bundle declares the floor it is built for, and the Swift shim targets 
     return true;
   };
   const floor = shippedFloor();
-  const plist = readFileSync(join(root, "crates/ardia-app/resources/Info.plist"), "utf8");
+  const plist = readFileSync(join(root, "crates/ardios-app/resources/Info.plist"), "utf8");
   assert.equal(plist.match(/<key>LSMinimumSystemVersion<\/key>\s*<string>([^<]+)<\/string>/)?.[1], floor);
-  const shim = readFileSync(join(root, "crates/ardia-app/build.rs"), "utf8").match(/"\{arch\}-apple-macos([0-9.]+)"/)?.[1];
+  const shim = readFileSync(join(root, "crates/ardios-app/build.rs"), "utf8").match(/"\{arch\}-apple-macos([0-9.]+)"/)?.[1];
   assert.ok(shim, "build.rs passes swiftc -target {arch}-apple-macos<version>");
   assert.ok(atLeast(version(floor), version(shim)), `the shim targets ${shim}, newer than the ${floor} floor`);
   assert.ok(atLeast(version(floor), [10, 14, 4]), `${floor} is below 10.14.4, where the SDK starts naming the OS Swift runtime /usr/lib/swift`);
@@ -777,7 +777,7 @@ test("an Apple Silicon build is unchanged: no --target, no rustup, builds bin ar
     const result = planBuild(t, { ARDIA_HOST_ARCH: "arm64", ...env });
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(result.stdout, /--target|rustup/);
-    assert.match(result.stdout, / cargo build -p ardia-app --bin ardia --features bin /);
+    assert.match(result.stdout, / cargo build -p ardios-app --bin ardia --features bin /);
     assert.match(result.stdout, /\+ cp \S*\/target\/release\/ardia \S*\/Contents\/MacOS\/ardia/);
   }
 });

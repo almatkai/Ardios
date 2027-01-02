@@ -23,7 +23,7 @@
 #                    on battery or a short disk.
 #   --ci             go straight to CI. Without --runner it picks Ubuntu, unless the command, or a script it runs, needs a
 #                    Mac: Xcode, Swift, Metal, clang, Homebrew, codesign, lldb, an .app or .dmg, the iPhone app, a macos
-#                    path or test, the ardia-webkit or ardia-hotpatch crate, a gpui-checks.sh bundle, a cargo build whose
+#                    path or test, the ardios-webkit or ardios-hotpatch crate, a gpui-checks.sh bundle, a cargo build whose
 #                    --artifact comes back here, or an encoded script it can't read. It prints the runner and why. Ubuntu
 #                    never compiles cfg(target_os = "macos") code: use --runner macos to check that.
 #   --runner macos   run it on Blacksmith's macOS 27, or in a free slot here without --ci.
@@ -302,7 +302,7 @@ why_a_mac() {
   local text="$* $artifact" rest part word
   local tools='(^|[^a-z0-9_])(xcodebuild|xcrun|xcframework|simctl|swiftc?|codesign|hdiutil|osascript|sw_vers|caffeinate|brew|clang|lldb|verify-ui|film-flow)([^a-z0-9_]|$)'
   local places='(apps/iphone|gpui_apple|gpui_macos|macos_harnesses|build-gpui-macos|apple-darwin|\.app/Contents|\.dmg|AppKit|WebKit\.framework|/System/Library)'
-  local names='(ardia-webkit|ardia-hotpatch|macos|darwin|iphone|(^|[^a-z0-9])mac([^a-z0-9]|$)|\.app([^a-z0-9_]|$)|(^|[^a-z0-9_-])open[[:space:]]|(^|[^a-z0-9_])metal([^a-z0-9_]|$))'
+  local names='(ardios-webkit|ardios-hotpatch|macos|darwin|iphone|(^|[^a-z0-9])mac([^a-z0-9]|$)|\.app([^a-z0-9_]|$)|(^|[^a-z0-9_-])open[[:space:]]|(^|[^a-z0-9_])metal([^a-z0-9_]|$))'
   local builds='cargo[[:space:]]+(build|rustc)([[:space:]]|$)'
   local explicit_target='(^|[[:space:]])--target([[:space:]=]|$)'
   if [[ "$text" =~ $tools ]]; then echo "the command names ${BASH_REMATCH[2]}"; return; fi

@@ -39,7 +39,7 @@ Work top-down from the audit's Pareto table:
 4. **Eliminate duplicate cross-OS coverage**: Never re-run portable test suites on paid macOS when Linux already runs them in the same workflow and the coverage aggregator verifies the union (`macos_passed | linux_passed`).
 5. **Scope triggers and architectures**:
    - Exclude test-only paths (`*/tests/*`) from app bundle/packaging triggers.
-   - Exclude mobile-only crates (`crates/ardia-mobile*`, `crates/ardia-uniffi-bindgen`) from desktop GPUI plans.
+   - Exclude mobile-only crates (`crates/ardios-mobile*`, `crates/ardios-uniffi-bindgen`) from desktop GPUI plans.
    - Gate `arm64` packaging builds to `main`, releases, `full-ci`, and `arm64`-specific path edits.
 6. **Right-size Blacksmith runners**: Match vCPU tier to actual parallelism. I/O-bound packaging, lint, and short builds rarely scale past 8–16 vCPU. Always check **billed cost** (`ceil(seconds / 60) * rate`) and critical-path timing. Recheck runner sizing when test selection or caching changes the workload, as in `GPUI macOS (native)` (#11898).
 7. **Cache budget hygiene**: GitHub's repository cache (30 GB limit; pruned to at most 7.5 GB by `.github/workflows/caches.yml`, with room for the largest observed save under the free 10 GB tier) turns read-only when full, causing cold builds across all GitHub-hosted jobs. Keep Blacksmith Linux/Windows cache prefixes dropped from GitHub (`--drop-prefix` in `.github/workflows/caches.yml`) and save large Gradle/SDK caches only on `main`.

@@ -15,7 +15,7 @@ when an absolute override is set. If the GPUI config omits `theme`, an installed
 the CLI theme choice and its sibling `themes/` folder. An explicit GPUI choice, including `null`, takes precedence.
 An explicit data directory keeps its own `config/` folder.
 
-[shared_table.json](../crates/ardia-app/src/plugins/folders/shared_table.json) is the one list of cases for this rule.
+[shared_table.json](../crates/ardios-app/src/plugins/folders/shared_table.json) is the one list of cases for this rule.
 The app's test beside it reads it. The `ardia` command tests against a copy of the file in ardia-browser/plugins
 (#15845); released commands up to 0.12.1 still use the nested folder. Change the rule there first, then in both programs.
 
@@ -406,7 +406,7 @@ absolute `ARDIA_CONFIG_HOME`, else its own `config/`.
 They are generated from the accepted setting keys (`CONFIG_SETTING_KEYS`, each with its row in
 `setting_schemas.json` and its value in `Settings::default()`; `shortcuts` and `launchActions` list the command ids
 this platform accepts), the theme roles (each role's `default` is Ardia's dark or light value) and the look
-ranges, parts and defaults in `ardia-theme`.
+ranges, parts and defaults in `ardios-theme`.
 They help editors and the CLI; the app always validates with its own code. `plugin.schema.json` isn't written yet:
 there is no schema for manifest 3.
 

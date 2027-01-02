@@ -3,8 +3,8 @@ language: rust
 severity: error
 message: "Keep production core inputs panic-free. Use checked access and propagate errors."
 files:
-  - crates/ardia-omnibox/src/**/*.rs
-  - crates/ardia-browsing-core/src/**/*.rs
+  - crates/ardios-omnibox/src/**/*.rs
+  - crates/ardios-browsing-core/src/**/*.rs
   - packages/core-rs/crates/ardia-crypto/src/**/*.rs
   - packages/core-rs/crates/ardia-import-core/src/**/*.rs
 ignores:

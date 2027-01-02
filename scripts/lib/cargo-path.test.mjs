@@ -151,9 +151,9 @@ for (const rustIn of ["brew", "cargo-home"]) {
 
   test(`scripts/mobile/build-android-core.sh finds cargo in ${where}`, () => {
     const { env, calls } = sandbox(`build-android-core-${rustIn}`, { rustIn });
-    const result = ended(run("scripts/mobile/build-android-core.sh", ["--check", "--abi", "arm64-v8a"], env), 1, /cargo tree listed no local crates for ardia-mobile/);
+    const result = ended(run("scripts/mobile/build-android-core.sh", ["--check", "--abi", "arm64-v8a"], env), 1, /cargo tree listed no local crates for ardios-mobile/);
     assert.doesNotMatch(result.stderr, /command not found/);
-    assert.match(calls(), /^cargo tree --locked -p ardia-mobile/m);
+    assert.match(calls(), /^cargo tree --locked -p ardios-mobile/m);
   });
 
   test(`packages/core-rs/scripts/build-xcframework.sh finds rustup and cargo in ${where}`, { skip: process.platform !== "darwin" && "the XCFramework builds on macOS" }, () => {
@@ -288,11 +288,11 @@ test("scripts/mobile/build-core.sh's inputs hash changes when scripts/lib/cargo-
 
 test("scripts/mobile/build-android-core.sh's source hash changes when scripts/lib/cargo-path.sh changes", () => {
   const { env, rust } = sandbox("android-digest");
-  fs.writeFileSync(path.join(rust, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardia-mobile v0.1.0 ($PWD/crates/ardia-mobile)"\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(rust, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardios-mobile v0.1.0 ($PWD/crates/ardios-mobile)"\nexit 0\n', { mode: 0o755 });
   const dir = miniRepo("android-tree", {
     git: false,
     copy: ["scripts/mobile/build-android-core.sh", "scripts/lib/cargo-path.sh", "scripts/ci/rustup.sh", "packages/mobile-core/android/core.properties", "packages/mobile-core/android/uniffi.toml"],
-    write: { "Cargo.toml": "", "Cargo.lock": "", "rust-toolchain.toml": "", "crates/ardia-mobile/src/lib.rs": "" },
+    write: { "Cargo.toml": "", "Cargo.lock": "", "rust-toolchain.toml": "", "crates/ardios-mobile/src/lib.rs": "" },
   });
   const hash = () => {
     const result = runIn(dir, "scripts/mobile/build-android-core.sh", ["--print-hash"], env);
@@ -315,7 +315,7 @@ test("the mobile core scripts stop with a clear error instead of hashing a rustc
     for (const argv of args) {
       const { env, rust } = sandbox("broken-rustc");
       fs.writeFileSync(path.join(rust, "rustc"), "#!/bin/bash\nexit 1\n", { mode: 0o755 });
-      fs.writeFileSync(path.join(rust, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardia-mobile v0.1.0 ($PWD/crates/ardia-mobile)"\nexit 0\n', { mode: 0o755 });
+      fs.writeFileSync(path.join(rust, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardios-mobile v0.1.0 ($PWD/crates/ardios-mobile)"\nexit 0\n', { mode: 0o755 });
       const result = run(script, argv, env);
       assert.notEqual(result.status, 0, `${script} ${argv.join(" ")}`);
       assert.equal(result.stdout.match(/[0-9a-f]{64}/), null, `${script} ${argv.join(" ")} printed a hash`);
@@ -332,7 +332,7 @@ test("the mobile core scripts stop with a clear error when no rustc can be found
       const { env, base } = sandbox("missing-rustc", { rustIn: "none" });
       const cargoOnly = path.join(base, "cargo-only");
       fs.mkdirSync(cargoOnly);
-      fs.writeFileSync(path.join(cargoOnly, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardia-mobile v0.1.0 ($PWD/crates/ardia-mobile)"\nexit 0\n', { mode: 0o755 });
+      fs.writeFileSync(path.join(cargoOnly, "cargo"), '#!/bin/bash\n[ "$1" = tree ] && echo "ardios-mobile v0.1.0 ($PWD/crates/ardios-mobile)"\nexit 0\n', { mode: 0o755 });
       const result = run(script, argv, { ...env, PATH: `${env.PATH}:${cargoOnly}` });
       assert.notEqual(result.status, 0, `${script} ${argv.join(" ")}`);
       assert.equal(result.stdout.match(/[0-9a-f]{64}/), null, `${script} ${argv.join(" ")} printed a hash`);
@@ -399,7 +399,7 @@ function standaloneAhead(env, base) {
 function pinnedToolchain(base) {
   const bin = fakeRust(path.join(base, "rustup-home", "toolchains", "pinned", "bin"), "toolchain:");
   fs.rmSync(path.join(bin, "rustup"));
-  fs.writeFileSync(path.join(bin, "cargo"), `#!/bin/bash\nprintf '%s %s\\n' toolchain:cargo "$*" >>"$RUST_LOG"\n[ "$1" = tree ] && echo "ardia-mobile v0.1.0 ($PWD/crates/ardia-mobile)"\nexit 0\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "cargo"), `#!/bin/bash\nprintf '%s %s\\n' toolchain:cargo "$*" >>"$RUST_LOG"\n[ "$1" = tree ] && echo "ardios-mobile v0.1.0 ($PWD/crates/ardios-mobile)"\nexit 0\n`, { mode: 0o755 });
   return bin;
 }
 
@@ -416,7 +416,7 @@ test("scripts/mobile/build-android-core.sh hashes and builds with the pinned rus
   const dir = miniRepo("android-pinned-tree", {
     git: false,
     copy: ["scripts/mobile/build-android-core.sh", "scripts/lib/cargo-path.sh", "scripts/ci/rustup.sh", "packages/mobile-core/android/core.properties", "packages/mobile-core/android/uniffi.toml"],
-    write: { "Cargo.toml": "", "Cargo.lock": "", "rust-toolchain.toml": "", "crates/ardia-mobile/src/lib.rs": "" },
+    write: { "Cargo.toml": "", "Cargo.lock": "", "rust-toolchain.toml": "", "crates/ardios-mobile/src/lib.rs": "" },
   });
   const ndkVersion = fs.readFileSync(path.join(dir, "packages/mobile-core/android/core.properties"), "utf8").match(/^ndkVersion=(.+)$/m)[1];
   const ndk = fakeNdk(path.join(base, "ndk", ndkVersion), ndkVersion, process.platform === "darwin" ? "darwin-x86_64" : "linux-x86_64");
@@ -428,7 +428,7 @@ test("scripts/mobile/build-android-core.sh hashes and builds with the pinned rus
   assert.match(calls(), /^rustup toolchain install --profile minimal --no-self-update$/m);
   assert.match(calls(), /^toolchain:rustc --version$/m);
   assert.match(calls(), /^rustup target add aarch64-linux-android$/m);
-  assert.match(calls(), /^toolchain:cargo rustc --locked --profile mobile --target aarch64-linux-android -p ardia-mobile /m);
+  assert.match(calls(), /^toolchain:cargo rustc --locked --profile mobile --target aarch64-linux-android -p ardios-mobile /m);
 });
 
 test("scripts/mobile/build-android-core.sh --check with a prebuilt core never installs or pins a toolchain", () => {
@@ -492,8 +492,8 @@ for (const native of [true, false]) {
     assert.doesNotMatch(calls(), /^standalone:/m);
     assert.match(calls(), /^rustup which cargo$/m);
     assert.match(calls(), /^rustup target add x86_64-unknown-linux-gnu$/m);
-    if (native) assert.match(calls(), new RegExp(`^toolchain:cargo build --locked --profile ci-package -p ardia-app-host --target x86_64-unknown-linux-gnu --target-dir ${target}$`, "m"));
-    else assert.match(calls(), new RegExp(`^zigbuild zigbuild --locked --release -p ardia-app-host --target x86_64-unknown-linux-gnu\\.2\\.28 --target-dir ${target} with ${path.join(toolchain, "cargo")}$`, "m"));
+    if (native) assert.match(calls(), new RegExp(`^toolchain:cargo build --locked --profile ci-package -p ardios-app-host --target x86_64-unknown-linux-gnu --target-dir ${target}$`, "m"));
+    else assert.match(calls(), new RegExp(`^zigbuild zigbuild --locked --release -p ardios-app-host --target x86_64-unknown-linux-gnu\\.2\\.28 --target-dir ${target} with ${path.join(toolchain, "cargo")}$`, "m"));
   });
 }
 
@@ -520,7 +520,7 @@ for (const arch of ["x86_64", "arm64"]) {
     assert.match(calls(), /^rustup which cargo$/m);
     if (arch === "x86_64") assert.match(calls(), /^rustup target add x86_64-apple-darwin$/m);
     else assert.doesNotMatch(calls(), /^rustup target add/m);
-    assert.match(calls(), new RegExp(`^toolchain:cargo build -p ardia-app --bin ardia --features bin ${arch === "x86_64" ? "--target x86_64-apple-darwin " : ""}--release `, "m"));
+    assert.match(calls(), new RegExp(`^toolchain:cargo build -p ardios-app --bin ardia --features bin ${arch === "x86_64" ? "--target x86_64-apple-darwin " : ""}--release `, "m"));
   });
 }
 
@@ -562,7 +562,7 @@ test("the pin checker flags a script that adds a rustup target and runs a cargo 
     'rustup target add "$target"\ncargo build --target "$target"',
     'scripts/ci/rustup.sh target add "$triple"\ncargo rustc --target "$triple"',
     '"$retriedRustup" target add --toolchain "$rust" "${targets[@]}"\ncargo build --release',
-    'cargo tree -p ardia-mobile\nardia_use_rustup_toolchain "$root"\nrustup target add "$t"',
+    'cargo tree -p ardios-mobile\nardia_use_rustup_toolchain "$root"\nrustup target add "$t"',
     'rustup target add "$t"\n"$zigbuild_bin" zigbuild --release',
     'rustup target add "$t"\ncargo-zigbuild build --release',
     'rustup target add "$t"\nzigbuild --release',

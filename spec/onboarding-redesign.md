@@ -36,7 +36,7 @@ The `ardia` command is offered as an official plugin on screen 9 and in Settings
 
 ## Shared controls
 
-Use the controls in `crates/ardia-ui/src/onboarding/parts.rs` for every setup path, including setup codes
+Use the controls in `crates/ardios-ui/src/onboarding/parts.rs` for every setup path, including setup codes
 and plugin states. Cards and the setup selector use the panel radius. Inset surfaces subtract their inset
 from the outer radius so glass, selection rings and segment backgrounds follow the same curve.
 Keep the border space reserved when a control changes state.
@@ -46,7 +46,7 @@ Keep the Back slot in the footer even when disabled so the primary action stays 
 
 ## Presets
 
-Both modes use the selected browser's preset in `crates/ardia-ui/src/onboarding/flow.rs`. Continue applies
+Both modes use the selected browser's preset in `crates/ardios-ui/src/onboarding/flow.rs`. Continue applies
 the preset when the selected browser changes. Custom setup lets you edit those defaults. Starting fresh and Skip
 use the selected setup mode without applying an imported browser preset.
 

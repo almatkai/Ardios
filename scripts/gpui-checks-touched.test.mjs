@@ -55,7 +55,7 @@ function rustFixture() {
     copyFileSync(join(scripts, path), join(tree, "scripts", path));
   }
   write(tree, "Cargo.toml", "[workspace]\n");
-  for (const crate of ["ardia-ui", "ardia-state"]) {
+  for (const crate of ["ardios-ui", "ardios-state"]) {
     write(tree, `crates/${crate}/Cargo.toml`, "[package]\n");
     write(tree, `crates/${crate}/src/lib.rs`, `pub fn ${crate.replace("-", "_")}() {}\n`);
   }
@@ -98,31 +98,31 @@ function fixtureWithNewerChecksOnMain() {
 test("a stacked branch tests only its own crates, and says when it can't find its base", () => {
   const { tree } = rustFixture();
   rustGit(tree, "switch", "-q", "-c", "stack-base");
-  commitFile(tree, "crates/ardia-state/src/lib.rs", "pub fn base_change() {}\n");
+  commitFile(tree, "crates/ardios-state/src/lib.rs", "pub fn base_change() {}\n");
   rustGit(tree, "push", "-q", "origin", "stack-base");
   rustGit(tree, "switch", "-q", "-c", "layer");
-  commitFile(tree, "crates/ardia-ui/src/lib.rs", "pub fn layer_change() {}\n");
+  commitFile(tree, "crates/ardios-ui/src/lib.rs", "pub fn layer_change() {}\n");
   const unstacked = scopeOf(tree);
-  assert.deepEqual(unstacked.crates, ["ardia-state", "ardia-ui"]);
+  assert.deepEqual(unstacked.crates, ["ardios-state", "ardios-ui"]);
 
   rustGit(tree, "config", "branch.layer.ardiaBase", "stack-base");
   const stacked = scopeOf(tree);
-  assert.deepEqual(stacked.crates, ["ardia-ui"]);
+  assert.deepEqual(stacked.crates, ["ardios-ui"]);
   assert.match(stacked.said, new RegExp(`measuring against origin/stack-base at ${rustGit(tree, "rev-parse", "--short=10", "stack-base")}`));
   rustGit(tree, "tag", "layer");
   assert.deepEqual(scopeOf(tree), stacked);
 
   rustGit(tree, "config", "branch.layer.ardiaBase", "gone");
   const missing = scopeOf(tree);
-  assert.deepEqual(missing.crates, ["ardia-state", "ardia-ui"]);
+  assert.deepEqual(missing.crates, ["ardios-state", "ardios-ui"]);
   assert.match(missing.said, /measuring against origin\/main: branch\.layer\.ardiaBase names gone, but origin\/gone isn't here/);
 });
 
 test("gpui-checks.sh refuses an unknown step before it runs any step", () => {
   const { tree } = rustFixture();
-  commitFile(tree, "crates/ardia-ui/src/lib.rs", "pub fn unknown_step() {}\n");
+  commitFile(tree, "crates/ardios-ui/src/lib.rs", "pub fn unknown_step() {}\n");
   const log = join(tree, "cargo.log");
-  for (const args of [["schema"], ["--touched", "fmt", "clippy", "test", "schema"], ["--crates", "ardia-ui", "fmt", "bogus"], ["fmt", "--touched"]]) {
+  for (const args of [["schema"], ["--touched", "fmt", "clippy", "test", "schema"], ["--crates", "ardios-ui", "fmt", "bogus"], ["fmt", "--touched"]]) {
     const result = checks(tree, args, { log });
     assert.equal(result.status, 64, args.join(" "));
     assert.match(result.stderr, /gpui-checks: no step '[^']+' \(fmt lint check clippy test bundle attached dialogs apphost\); nothing ran/, args.join(" "));
@@ -133,12 +133,12 @@ test("gpui-checks.sh refuses an unknown step before it runs any step", () => {
 
 test("touched Clippy scopes the pre-push check while workspace Clippy covers all crates", () => {
   const { tree } = rustFixture();
-  commitFile(tree, "crates/ardia-ui/src/lib.rs", "pub fn more() {}\n");
+  commitFile(tree, "crates/ardios-ui/src/lib.rs", "pub fn more() {}\n");
   const log = join(tree, "cargo.log");
   assert.equal(checks(tree, ["--touched", "clippy"], { log }).status, 0);
-  assert.match(readFileSync(log, "utf8"), /^cargo clippy --locked --no-deps -p ardia-ui --all-targets --/m);
+  assert.match(readFileSync(log, "utf8"), /^cargo clippy --locked --no-deps -p ardios-ui --all-targets --/m);
   assert.equal(checks(tree, ["clippy"], { log }).status, 0);
-  assert.match(readFileSync(log, "utf8"), /cargo clippy .* -p ardia-state .* -p ardia-ui /);
+  assert.match(readFileSync(log, "utf8"), /cargo clippy .* -p ardios-state .* -p ardios-ui /);
 });
 
 test("a test lane stopped mid-selection starts no further selection and leaves none running", () => {
@@ -181,7 +181,7 @@ if [ "$2" = "$(cat "$LANE/lane" 2>/dev/null)" ]; then echo go > "$LANE/gap"; rea
   };
   const started = () => (existsSync(join(lane, "pids")) ? readFileSync(join(lane, "pids"), "utf8").split("\n").filter(Boolean).map(Number) : []);
   try {
-    const result = spawnSync("bash", ["-c", 'echo $$ > "$LANE/main.pid"; exec "$0" --crates ardia-ui test', join(tree, "scripts", "gpui-checks.sh")], { cwd: tree, encoding: "utf8", env, timeout: 60000, killSignal: "SIGKILL" });
+    const result = spawnSync("bash", ["-c", 'echo $$ > "$LANE/main.pid"; exec "$0" --crates ardios-ui test', join(tree, "scripts", "gpui-checks.sh")], { cwd: tree, encoding: "utf8", env, timeout: 60000, killSignal: "SIGKILL" });
     assert.equal(result.status, 143, result.stderr);
     assert.deepEqual(started().filter(alive), [], "a selection the lane started while it was being stopped is still running");
   } finally {
@@ -194,7 +194,7 @@ if [ "$2" = "$(cat "$LANE/lane" 2>/dev/null)" ]; then echo go > "$LANE/gap"; rea
 test("a manifest change among thousands of crate changes still tests every crate", () => {
   const { tree } = rustFixture();
   for (let index = 0; index < 3000; index += 1) {
-    write(tree, `crates/ardia-ui/src/generated_${index}.rs`, `pub fn generated_${index}() {}\n`);
+    write(tree, `crates/ardios-ui/src/generated_${index}.rs`, `pub fn generated_${index}() {}\n`);
   }
   write(tree, "Cargo.lock", "# lock\n");
   rustGit(tree, "add", "-A");

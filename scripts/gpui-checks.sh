@@ -32,7 +32,7 @@ export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 . "$repo/scripts/lib/runtime-shaders.sh"
 refuse_old_copy "$0"
 cd "$repo"
-all_crates=(ardia-app ardia-app-host ardia-state ardia-sync-merge ardia-sync-protocol ardia-omnibox ardia-content-rules ardia-engine ardia-engine-ipc ardia-ui ardia-theme ardia-telemetry ardia-flight-recorder ardia-profile ardia-shell ardia-import-readers ardia-fs ardia-platform ardia-units ardia-doctor ardia-sync ardia-webkit ardia-storage)
+all_crates=(ardios-app ardios-app-host ardios-state ardios-sync-merge ardios-sync-protocol ardios-omnibox ardios-content-rules ardios-engine ardios-engine-ipc ardios-ui ardios-theme ardios-telemetry ardios-flight-recorder ardios-profile ardios-shell ardios-import-readers ardios-fs ardios-platform ardios-units ardios-doctor ardios-sync ardios-webkit ardios-storage)
 rust_inputs=(crates third_party/gpui Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml)
 
 package_flags() {
@@ -252,7 +252,7 @@ for step in "${steps[@]}"; do
         trap 'exit 143' TERM
         macos_app=0
         check_shims=0
-        if [[ " ${tested[*]} " == *" ardia-app "* ]]; then
+        if [[ " ${tested[*]} " == *" ardios-app "* ]]; then
           if [ "$(uname -s)" = Darwin ]; then macos_app=1; fi
           check_shims=${ARDIA_REQUIRE_TRANSLATE_SHIM:-0}
         fi
@@ -271,14 +271,14 @@ for line in open(sys.argv[1]):
     except ValueError:
         continue
     package = message.get("package_id", "").replace("\\", "/")
-    if message.get("reason") == "build-script-executed" and ("/ardia-app#" in package or "#ardia-app@" in package):
+    if message.get("reason") == "build-script-executed" and ("/ardios-app#" in package or "#ardios-app@" in package):
         scripts.append(message)
 if not scripts:
-    sys.exit("gpui-checks: cargo reported no build script for ardia-app, so the translation shim can't be checked")
+    sys.exit("gpui-checks: cargo reported no build script for ardios-app, so the translation shim can't be checked")
 if not all("translate_shim" in message.get("cfgs", []) for message in scripts):
-    sys.exit("gpui-checks: ardia-app built without the translation shim (swiftc failed in crates/ardia-app/build.rs), so page translation would be off")
+    sys.exit("gpui-checks: ardios-app built without the translation shim (swiftc failed in crates/ardios-app/build.rs), so page translation would be off")
 if not all("popover_shim" in message.get("cfgs", []) for message in scripts):
-    sys.exit("gpui-checks: ardia-app built without the native popovers (swiftc failed in crates/ardia-app/build.rs), so they would fall back to the built-in panels")
+    sys.exit("gpui-checks: ardios-app built without the native popovers (swiftc failed in crates/ardios-app/build.rs), so they would fall back to the built-in panels")
 print("==> the translation shim and the native popovers are built and linked")
 PY
         fi
@@ -297,7 +297,7 @@ PY
             [ "$stopped" = 0 ] || break
             read -ra selection <<<"$selection"
             if [ "${selection[0]}" = macos_harnesses ]; then
-              cd "$repo/crates/ardia-app"
+              cd "$repo/crates/ardios-app"
               command=(env "CARGO_MANIFEST_DIR=$PWD" "$dispatcher" "${selection[1]}")
             else
               cd "$repo"
@@ -366,19 +366,19 @@ PY
       ;;
     dialogs)
       case "$(uname -s)" in
-        Linux) GPUI_ATTACHED_REQUIRE_DISPLAY=1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" cargo test --locked -p ardia-app --features attached-harness --test refusal_dialog_attached ;;
-        MINGW* | MSYS* | CYGWIN*) cargo test --locked -p ardia-app --features attached-harness --test refusal_dialog_attached ;;
+        Linux) GPUI_ATTACHED_REQUIRE_DISPLAY=1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" cargo test --locked -p ardios-app --features attached-harness --test refusal_dialog_attached ;;
+        MINGW* | MSYS* | CYGWIN*) cargo test --locked -p ardios-app --features attached-harness --test refusal_dialog_attached ;;
         Darwin)
-          set_shader_flags ardia-app
-          cargo test --locked -p ardia-app ${shader_flags[@]+"${shader_flags[@]}"} --test macos_harnesses -- quit_question_attached
+          set_shader_flags ardios-app
+          cargo test --locked -p ardios-app ${shader_flags[@]+"${shader_flags[@]}"} --test macos_harnesses -- quit_question_attached
           ;;
         *) echo "gpui-checks: no dialogs harness for $(uname -s)" >&2; exit 64 ;;
       esac
       ;;
     apphost)
       case "$(uname -s)" in
-        Linux) GPUI_ATTACHED_REQUIRE_DISPLAY=1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" cargo test --locked -p ardia-app-host --test fake_engine ;;
-        MINGW* | MSYS* | CYGWIN*) cargo test --locked -p ardia-app-host --test fake_engine ;;
+        Linux) GPUI_ATTACHED_REQUIRE_DISPLAY=1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" cargo test --locked -p ardios-app-host --test fake_engine ;;
+        MINGW* | MSYS* | CYGWIN*) cargo test --locked -p ardios-app-host --test fake_engine ;;
         *) echo "gpui-checks: the app library runs inside the Linux and Windows engines; apphost runs there" >&2 ;;
       esac
       ;;

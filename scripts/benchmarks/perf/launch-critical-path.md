@@ -391,7 +391,7 @@ when the app didn't reach it:
 | Field | Stamped | Reads as |
 |---|---|---|
 | `main_ms` | first statement of `main.swift`, before `LaunchConfig` and `LegacyMigration` | the OS's time before our code runs |
-| `premain_ms` | GPUI: first line of `ardia_app::run` (`mark_main_entry`), read as now minus the OS's process start time (macOS `proc_pidinfo`, Linux `/proc/self/stat` on `CLOCK_BOOTTIME`, Windows `GetProcessTimes`); null in the engine-hosted app | the OS loading, mapping and signature-checking the app and every library it links before `main()` |
+| `premain_ms` | GPUI: first line of `ardios_app::run` (`mark_main_entry`), read as now minus the OS's process start time (macOS `proc_pidinfo`, Linux `/proc/self/stat` on `CLOCK_BOOTTIME`, Windows `GetProcessTimes`); null in the engine-hosted app | the OS loading, mapping and signature-checking the app and every library it links before `main()` |
 | `premain_offcpu_ms` | same moment: `premain_ms` less the process's user + system CPU time then, never below 0 | of that, the time spent waiting (page-ins, `amfid`) rather than running; a cold stall like #8222's 1.9 to 3.1 s is almost all off-CPU |
 | `startup_ms` | after `ardia_host::PrepareStartup` in `runWithArgc` | `startup_ms - main_ms`: migration, launch config, data directory |
 | `chromium_ms` | just before `ArdiaCoreEngine runWithArgc:` | `chromium_ms - startup_ms`: the rest of our setup |

@@ -268,7 +268,7 @@ for (const [script, vendorVar, lockVar] of [
     t.after(() => rmSync(work, { recursive: true, force: true }));
     const calls = join(work, "calls");
     writeTool(join(work, "bin/curl"), `printf '%s\\n' "$*" >> ${JSON.stringify(calls)}\nexit 28`);
-    const result = spawnSync("bash", [join(root, "crates/ardia-app/resources", script)], {
+    const result = spawnSync("bash", [join(root, "crates/ardios-app/resources", script)], {
       cwd: work,
       encoding: "utf8",
       env: { ...process.env, PATH: `${join(work, "bin")}:${process.env.PATH}`, [vendorVar]: join(work, "vendor"), [lockVar]: "1" },
@@ -288,7 +288,7 @@ for (const [script, vendorVar, lockVar] of [
 function hstsMirrorTree(t, mirrorBody) {
   const work = mkdtempSync(join(tmpdir(), "hsts-mirror-"));
   t.after(() => rmSync(work, { recursive: true, force: true }));
-  const script = join(root, "crates/ardia-app/resources/hsts-preload.sh");
+  const script = join(root, "crates/ardios-app/resources/hsts-preload.sh");
   const source = readFileSync(script, "utf8");
   const pin = source.match(/^HSTS_SHA256="([0-9a-f]{64})"$/m)[1];
   const tag = source.match(/^CHROMIUM_TAG="([^"]+)"$/m)[1];

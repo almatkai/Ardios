@@ -3,7 +3,7 @@
 Builds this checkout's Ardia for Windows as a runnable folder, keeping Cargo's disk use small.
 
 .DESCRIPTION
-Compiles ardia-app-host with the ci-package profile (no debug info, no LTO, no incremental cache), fetches the
+Compiles ardios-app-host with the ci-package profile (no debug info, no LTO, no incremental cache), fetches the
 pinned prebuilt engine once into target\windows-dev, adds uBlock Origin when Git Bash is found, and assembles the
 app into -Out with Ardia.exe as its launcher. Only the pinned engine is kept in the cache.
 
@@ -62,13 +62,13 @@ New-Item -ItemType Directory -Path $cache -Force | Out-Null
 
 Push-Location $repository
 try {
-  $code = Invoke-Native { cargo build --locked --profile $profileName -p ardia-app-host 2>&1 | Out-Host }
+  $code = Invoke-Native { cargo build --locked --profile $profileName -p ardios-app-host 2>&1 | Out-Host }
   if ($code -ne 0) { throw "cargo build failed" }
 } finally {
   Pop-Location
 }
 $targetRoot = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $repository "target" }
-$appDll = Join-Path $targetRoot "$profileName\ardia_app_host.dll"
+$appDll = Join-Path $targetRoot "$profileName\ardios_app_host.dll"
 if (-not (Test-Path -LiteralPath $appDll -PathType Leaf)) { throw "cargo produced no $appDll" }
 
 $prebuilt = Get-Content -LiteralPath (Join-Path $PSScriptRoot "engine\prebuilt.json") -Raw | ConvertFrom-Json
@@ -97,7 +97,7 @@ if ($gitBash) {
   $env:UBO_VENDOR_DIR = (Join-Path $cache "ubo-vendor").Replace('\', '/')
   $env:UBO_LOCKED = "1"
   $env:PYTHONUTF8 = "1"
-  $code = Invoke-Native { & $gitBash (Join-Path $repository "crates/ardia-app/resources/ubo.sh") 2>&1 | Out-Host }
+  $code = Invoke-Native { & $gitBash (Join-Path $repository "crates/ardios-app/resources/ubo.sh") 2>&1 | Out-Host }
   $candidate = Join-Path $cache "ubo-vendor\ubo\ext"
   if ($code -eq 0 -and (Test-Path -LiteralPath (Join-Path $candidate "manifest.json"))) { $uboDir = $candidate }
   else { Write-Warning "uBlock Origin could not be prepared; the build runs without it" }

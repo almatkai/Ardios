@@ -60,7 +60,7 @@ test("unhooking a Node test's workflow step, package script, Rust test or fixtur
   assert.ok(lost(checks, "working-directory: apps/vault", "working-directory: apps").includes("apps/vault/test/auth.test.ts"));
   const dropped = lost(checks, '"$@" >"$logs/$name.log"', 'echo "$@" >"$logs/$name.log"');
   assert.ok(dropped.some((path) => path.startsWith("packages/core/")) && dropped.some((path) => path.startsWith("packages/sync/")));
-  assert.deepEqual(lost("crates/ardia-app/tests/integration/capture_target.rs", '"--test"', '"--check"'), ["crates/ardia-app/tests/capture_target/target.test.mjs"]);
+  assert.deepEqual(lost("crates/ardios-app/tests/integration/capture_target.rs", '"--test"', '"--check"'), ["crates/ardios-app/tests/capture_target/target.test.mjs"]);
   const bootstrap = "engine/ardiacore-linux/tests/bootstrap.test.mjs";
   const withoutBootstrap = { ...repo, fixtureTasks: () => fixtureTasks.split("\n").filter((line) => !line.includes(bootstrap)).join("\n") };
   assert.deepEqual(newOrphans(withoutBootstrap), [bootstrap]);
@@ -119,7 +119,7 @@ test("losing the fixture runner, a suite, an include or a Cargo module is report
   assert.deepEqual(newOrphans(listed), newOrphans(unhooked), "listing the fixtures doesn't run them");
 
   const built = changed(".github/workflows/gpui.yml", (text) => text.replace('args=(macos "$RUNNER_TEMP', 'args=(macos-build "$RUNNER_TEMP'));
-  assert.ok(newOrphans(built).includes("crates/ardia-engine/tests/pip_click.cc"), "building a crate's tests doesn't run them");
+  assert.ok(newOrphans(built).includes("crates/ardios-engine/tests/pip_click.cc"), "building a crate's tests doesn't run them");
 
   const token = "engine/chromium/src/chrome/browser/ardia/tests/test_token_policy.py";
   const withoutToken = { ...repo, fixtureTasks: () => fixtureTasks.split("\n").filter((line) => !line.includes("test_token_policy.py")).join("\n") };
@@ -128,8 +128,8 @@ test("losing the fixture runner, a suite, an include or a Cargo module is report
   const layer = "engine/ardiacore-desktop/tests/test_desktop_layer.py";
   assert.deepEqual(newOrphans(changed(layer, (text) => text.replaceAll("quit_stall_test.cc", ""))), ["engine/ardiacore-desktop/tests/quit_stall_test.cc"]);
 
-  const modules = "crates/ardia-engine/tests/integration/macos/mod.rs";
-  assert.deepEqual(newOrphans(changed(modules, (text) => text.replace(/\bmod pip_click;/, ""))), ["crates/ardia-engine/tests/pip_click.cc"]);
+  const modules = "crates/ardios-engine/tests/integration/macos/mod.rs";
+  assert.deepEqual(newOrphans(changed(modules, (text) => text.replace(/\bmod pip_click;/, ""))), ["crates/ardios-engine/tests/pip_click.cc"]);
 });
 
 const fixture = (files) => ({ files: new Set(Object.keys(files)), read: (path) => files[path], fixtureTasks: () => "" });

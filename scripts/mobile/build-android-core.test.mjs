@@ -23,19 +23,19 @@ if [[ "$HOLD_AT" == "$step" ]]; then
   done
 fi
 case "$step" in
-  tree) echo "ardia-mobile v0.1.0 ($PWD/crates/ardia-mobile)" ;;
+  tree) echo "ardios-mobile v0.1.0 ($PWD/crates/ardios-mobile)" ;;
   rustc)
-    case "$(uname -s)" in Darwin) name=libardia_mobile.dylib ;; *) name=libardia_mobile.so ;; esac
+    case "$(uname -s)" in Darwin) name=libardios_mobile.dylib ;; *) name=libardios_mobile.so ;; esac
     lib="$CARGO_TARGET_DIR/debug/$name"
     mkdir -p "$CARGO_TARGET_DIR/debug"
     echo "$BUILD_LABEL" >"$lib"
-    : >"$CARGO_TARGET_DIR/debug/libardia_mobile.d"
-    printf '{"reason":"compiler-artifact","target":{"name":"ardia_mobile"},"filenames":["%s"]}\n' "$lib"
+    : >"$CARGO_TARGET_DIR/debug/libardios_mobile.d"
+    printf '{"reason":"compiler-artifact","target":{"name":"ardios_mobile"},"filenames":["%s"]}\n' "$lib"
     ;;
   run)
     while (($#)) && [[ "$1" != --out-dir ]]; do shift; done
     mkdir -p "$2/com/ardia/mobile"
-    echo "class Core" >"$2/com/ardia/mobile/ardia_mobile.kt"
+    echo "class Core" >"$2/com/ardia/mobile/ardios_mobile.kt"
     ;;
 esac
 `;
@@ -74,7 +74,7 @@ function sandbox(t, { script } = {}) {
   }
   if (script) writeFileSync(join(checkout, SCRIPT), script);
   chmodSync(join(checkout, SCRIPT), 0o755);
-  for (const file of ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/ardia-mobile/src/lib.rs"]) {
+  for (const file of ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/ardios-mobile/src/lib.rs"]) {
     mkdirSync(dirname(join(checkout, file)), { recursive: true });
     writeFileSync(join(checkout, file), "");
   }
@@ -252,7 +252,7 @@ test("every long cargo or rustup step closes the lock fd so an orphan never hold
   const script = readFileSync(join(repo, SCRIPT), "utf8");
   assert.doesNotMatch(script, /\$\(source_hash\)/);
   assert.match(script, /host_artifact="\$\(exec 9<&-; cargo rustc/);
-  for (const line of script.split("\n").filter((text) => /scripts\/ci\/rustup\.sh target add|-Wl,-soname,libardia_mobile\.so|--out-dir "\$work\/kotlin"/.test(text))) {
+  for (const line of script.split("\n").filter((text) => /scripts\/ci\/rustup\.sh target add|-Wl,-soname,libardios_mobile\.so|--out-dir "\$work\/kotlin"/.test(text))) {
     assert.match(line, /9<&-$/, line);
   }
   assert.doesNotMatch(script, /\.core\.lock(?!f)|\/tmp\/ardia-android-core/);

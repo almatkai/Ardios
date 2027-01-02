@@ -29,7 +29,7 @@ const author = ["-c", "user.name=t", "-c", "user.email=t@t"];
 const git = (...args) => execFileSync("git", ["-C", repo, ...author, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
 mkdirSync(join(repo, "scripts", "agent"), { recursive: true });
-mkdirSync(join(repo, "crates", "ardia-ui", "src"), { recursive: true });
+mkdirSync(join(repo, "crates", "ardios-ui", "src"), { recursive: true });
 mkdirSync(bin);
 mkdirSync(locks);
 for (const name of ["run", "locked", "ci-status", "ci-log-digest.mjs", "warm-main", "warm-main-lib.mjs", "build-folders", "build-folders-lib.mjs", "reclaim-lib.mjs", "disk-guard.mjs", "free-space.mjs"]) copyFileSync(join(here, name), join(repo, "scripts", "agent", name));
@@ -42,8 +42,8 @@ copyFileSync(join(here, "..", "lib", "runtime-shaders.sh"), join(repo, "scripts"
 for (const name of ["warm-seed.sh", "worktree-deps.mjs", "worktree-push.mjs", "unique-blocks.py"]) copyFileSync(join(here, "..", "lib", name), join(repo, "scripts", "lib", name));
 writeFileSync(join(repo, "Cargo.toml"), "[workspace]\n");
 writeFileSync(join(repo, ".gitignore"), "/target\n");
-writeFileSync(join(repo, "crates", "ardia-ui", "Cargo.toml"), "[package]\n");
-writeFileSync(join(repo, "crates", "ardia-ui", "src", "lib.rs"), "pub fn ui() {}\n");
+writeFileSync(join(repo, "crates", "ardios-ui", "Cargo.toml"), "[package]\n");
+writeFileSync(join(repo, "crates", "ardios-ui", "src", "lib.rs"), "pub fn ui() {}\n");
 execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
 git("init", "-q", "-b", "main");
 git("add", ".");
@@ -153,7 +153,7 @@ test("a free slot runs the command here with the slot's jobs", { skip: !canLock 
 });
 
 test("on battery the command goes to CI: a snapshot of the working tree is pushed, dispatched, recorded and cleaned up", { skip: !canLock && "needs lockf or flock" }, () => {
-  writeFileSync(join(repo, "crates", "ardia-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn edited() {}\n");
+  writeFileSync(join(repo, "crates", "ardios-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn edited() {}\n");
   writeFileSync(join(repo, ".env"), "TOKEN=x\n");
   writeFileSync(join(repo, "notes.txt"), "a new file\n");
   writeFileSync(join(repo, "big.bin"), Buffer.alloc(5 * 1024 * 1024 + 1));
@@ -171,10 +171,10 @@ test("on battery the command goes to CI: a snapshot of the working tree is pushe
   assert.match(result.stderr, /left out of the snapshot: \.env/);
   const dispatch = readFileSync(ghLog, "utf8").split("\n").find((line) => line.includes("dispatches"));
   assert.match(dispatch, /-f ref=main/);
-  assert.match(dispatch, /inputs\[command\]=scripts\/gpui-checks\.sh --crates ardia-ui fmt clippy test/);
+  assert.match(dispatch, /inputs\[command\]=scripts\/gpui-checks\.sh --crates ardios-ui fmt clippy test/);
   const sha = dispatch.match(/inputs\[sha\]=([0-9a-f]{40})/)[1];
   assert.notEqual(sha, head, "the uncommitted edit is in the snapshot");
-  assert.match(execFileSync("git", ["-C", repo, "show", `${sha}:crates/ardia-ui/src/lib.rs`], { encoding: "utf8" }), /edited/);
+  assert.match(execFileSync("git", ["-C", repo, "show", `${sha}:crates/ardios-ui/src/lib.rs`], { encoding: "utf8" }), /edited/);
   assert.throws(() => execFileSync("git", ["-C", repo, "cat-file", "-e", `${sha}:.env`], { stdio: "ignore" }));
   assert.equal(execFileSync("git", ["-C", repo, "show", `${sha}:notes.txt`], { encoding: "utf8" }), "a new file\n");
   assert.match(result.stderr, /big\.bin \(over 5 MB\)/);
@@ -671,7 +671,7 @@ test("a Linux run never goes to another Mac, and the guards' opt-in doesn't keep
   assert.equal(logTail(pickLog, pickBefore), "");
   assert.equal(logTail(sshLog, sshBefore), "");
   const ghBefore = logSize(ghLog);
-  const checks = spawnSync(runScript, ["--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt", "clippy"], {
+  const checks = spawnSync(runScript, ["--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt", "clippy"], {
     cwd: repo,
     env: env({ FAKE_POWER: "Battery Power", FAKE_GH_SIGNED_IN: "1", FAKE_GH_CONCLUSION: "success", AC_RUN_HOSTS: "mini9", FAKE_PICK: "mini9", FAKE_SSH_DOWN: "mini9", ARDIA_AGENT_GUARDS: "1" }),
     encoding: "utf8",
@@ -750,7 +750,7 @@ const onMac = process.platform === "darwin";
 
 test("--local keeps a gpui-checks.sh run in its slot here when the disk is short, never pushing agent-check or asking CI or another Mac", { skip: (!canLock && "needs lockf or flock") || (!onMac && "gpui-checks.sh hands itself to scripts/agent/run only on a Mac") }, () => {
   for (const extra of [lowDisk, { ...lowDisk, FAKE_POWER: "Battery Power" }]) {
-    const { result, cargo, pushes, gh, ssh, picked } = nestedChecksRun(["--check", "--local", "--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt"], extra);
+    const { result, cargo, pushes, gh, ssh, picked } = nestedChecksRun(["--check", "--local", "--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt"], extra);
     assert.equal(result.status, 0, result.stderr);
     assert.match(cargo, /^slot=cargo-check-1 here=1 fmt --check /m, "fmt ran once, inside the check slot run --local took");
     assert.equal(cargo.trim().split("\n").length, 1);
@@ -763,7 +763,7 @@ test("--local keeps a gpui-checks.sh run in its slot here when the disk is short
 });
 
 test("--local keeps a gpui-checks.sh run here even when GPUI_CHECKS_CI asks for CI", { skip: !canLock && "needs lockf or flock" }, () => {
-  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--local", "--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt"], { ...lowDisk, GPUI_CHECKS_CI: "1" });
+  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--local", "--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt"], { ...lowDisk, GPUI_CHECKS_CI: "1" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(cargo, /^slot=cargo-check-1 here=1 fmt --check /m);
   assert.doesNotMatch(result.stderr, /sending it to CI/);
@@ -772,7 +772,7 @@ test("--local keeps a gpui-checks.sh run here even when GPUI_CHECKS_CI asks for 
 });
 
 test("waiting here because gh isn't signed in keeps the gpui-checks.sh run here instead of handing it to scripts/agent/run again", { skip: (!canLock && "needs lockf or flock") || (!onMac && "gpui-checks.sh hands itself to scripts/agent/run only on a Mac") }, () => {
-  const { result, cargo, pushes, ssh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt"], { ...lowDisk, FAKE_GH_SIGNED_IN: "", AC_RUN_HOSTS: "" });
+  const { result, cargo, pushes, ssh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt"], { ...lowDisk, FAKE_GH_SIGNED_IN: "", AC_RUN_HOSTS: "" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(cargo, /^slot=cargo-check-1 here=1 fmt --check /m);
   assert.equal(result.stderr.match(/waiting for a slot here instead/g)?.length, 1, result.stderr);
@@ -781,7 +781,7 @@ test("waiting here because gh isn't signed in keeps the gpui-checks.sh run here 
 });
 
 test("without --local a gpui-checks.sh run on a short disk still goes to CI", { skip: !canLock && "needs lockf or flock" }, () => {
-  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt"], { ...lowDisk, AC_RUN_HOSTS: "" });
+  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt"], { ...lowDisk, AC_RUN_HOSTS: "" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /GB free beside the checkout; sending it to CI/);
   assert.match(gh, /dispatches/);
@@ -790,7 +790,7 @@ test("without --local a gpui-checks.sh run on a short disk still goes to CI", { 
 });
 
 test("without --local GPUI_CHECKS_CI still sends a gpui-checks.sh run that found a free slot here to CI", { skip: !canLock && "needs lockf or flock" }, () => {
-  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardia-ui", "fmt"], { GPUI_CHECKS_CI: "1", AC_RUN_HOSTS: "" });
+  const { result, cargo, pushes, gh } = nestedChecksRun(["--check", "--", "scripts/gpui-checks.sh", "--crates", "ardios-ui", "fmt"], { GPUI_CHECKS_CI: "1", AC_RUN_HOSTS: "" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /--ci; sending it to CI/);
   assert.match(gh, /dispatches/);
@@ -817,17 +817,17 @@ test("agent-check push succeeds on the first try, retries once on a failure, and
 });
 
 test("empty, multiline, whitespace, or flag-like --crates values are rejected by both gpui-checks.sh and agent/run", { skip: !canLock && "needs lockf or flock" }, () => {
-  writeFileSync(join(repo, "crates", "ardia-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn guard_check() {}\n");
+  writeFileSync(join(repo, "crates", "ardios-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn guard_check() {}\n");
   for (const args of [
     ["--crates", "", "clippy", "test"],
     ["--crates=", "clippy", "test"],
     ["--crates", " , ", "clippy", "test"],
-    ["--crates", "none\nardia-app", "clippy", "test"],
-    ["--crates=none\nardia-app", "clippy", "test"],
-    ["--crates", "ardia-ui\r", "clippy", "test"],
+    ["--crates", "none\nardios-app", "clippy", "test"],
+    ["--crates=none\nardios-app", "clippy", "test"],
+    ["--crates", "ardios-ui\r", "clippy", "test"],
     ["--crates", "no ne", "clippy", "test"],
-    ["--crates", "none,ardia-ui", "clippy", "test"],
-    ["--crates", "ardia-ui,", "clippy", "test"],
+    ["--crates", "none,ardios-ui", "clippy", "test"],
+    ["--crates", "ardios-ui,", "clippy", "test"],
     ["--crates", "--bogus", "fmt", "clippy", "test"],
     ["--crates=--bogus", "fmt", "clippy", "test"],
   ]) {
@@ -854,13 +854,13 @@ test("empty, multiline, whitespace, or flag-like --crates values are rejected by
 });
 
 test("--touched CI fallback fails loudly on invalid --print-touched output or failing git status", { skip: !canLock && "needs lockf or flock" }, () => {
-  writeFileSync(join(repo, "crates", "ardia-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn touched_guard() {}\n");
+  writeFileSync(join(repo, "crates", "ardios-ui", "src", "lib.rs"), "pub fn ui() {}\npub fn touched_guard() {}\n");
   const realChecks = readFileSync(join(repo, "scripts", "gpui-checks.sh"));
   try {
     for (const [label, body, expected] of [
       ["exits non-zero", "#!/bin/bash\nexit 65\n", /couldn't resolve --touched crates/],
       ["prints empty", "#!/bin/bash\nexit 0\n", /invalid crate list: ''/],
-      ["prints multiline none+crate", "#!/bin/bash\nprintf 'none\\nardia-app\\n'\n", /invalid crate list:/],
+      ["prints multiline none+crate", "#!/bin/bash\nprintf 'none\\nardios-app\\n'\n", /invalid crate list:/],
       ["prints trailing blank line", "#!/bin/bash\nprintf 'none\\n\\n'\n", /invalid crate list:/],
       ["prints whitespace split no ne", "#!/bin/bash\nprintf 'no ne\\n'\n", /invalid crate list: 'no ne'/],
       ["prints flag token", "#!/bin/bash\nprintf -- '--bogus\\n'\n", /invalid crate list: '--bogus'/],
@@ -997,9 +997,9 @@ function runnerPicker(t) {
     "lab/probe.sh": "sw_vers -productVersion\n",
     "lab/outer.sh": ". ./probe.sh\nbash lab/outer.sh\n",
     "lab/disk.sh": "curl -fsSLO https://example.invalid/Ardia-1.dmg\n",
-    "lab/bundle-wrap.sh": "scripts/gpui-checks.sh --crates ardia-state\n",
+    "lab/bundle-wrap.sh": "scripts/gpui-checks.sh --crates ardios-state\n",
     "scripts/ci/xcode-cache-build.sh": "xcodebuild -version\n",
-    "lab/portable.sh": 'case "$(uname -s)" in Darwin) echo mac ;; esac\ncargo test -p ardia-state\n',
+    "lab/portable.sh": 'case "$(uname -s)" in Darwin) echo mac ;; esac\ncargo test -p ardios-state\n',
     "scripts/lint-patterns.sh": "echo brew install ast-grep\n",
     "scripts/ci/signing.test.mjs": "const tool = 'codesign';\n",
   };
@@ -1024,10 +1024,10 @@ test("--ci without --runner picks ubuntu for portable commands and says what it 
   const pick = runnerPicker(t);
   for (const command of [
     ["true"],
-    ["cargo", "test", "-p", "ardia-state", "--lib", "reopen"],
-    ["cargo", "test", "-p", "ardia-app", "--lib", "opened_tabs"],
-    ["scripts/gpui-checks.sh", "--crates", "ardia-ui,ardia-app", "fmt", "lint", "clippy", "test"],
-    ["bash", "-c", "scripts/gpui-checks.sh --crates ardia-app clippy; cargo test -p ardia-app --lib metallic"],
+    ["cargo", "test", "-p", "ardios-state", "--lib", "reopen"],
+    ["cargo", "test", "-p", "ardios-app", "--lib", "opened_tabs"],
+    ["scripts/gpui-checks.sh", "--crates", "ardios-ui,ardios-app", "fmt", "lint", "clippy", "test"],
+    ["bash", "-c", "scripts/gpui-checks.sh --crates ardios-app clippy; cargo test -p ardios-app --lib metallic"],
     ["node", "--test", "scripts/ci/signing.test.mjs"],
     ["python3", "-IB", "scripts/ci/gpui-tests.test.py"],
     ["scripts/lint-patterns.sh", "--test"],
@@ -1053,15 +1053,15 @@ test("--ci without --runner keeps a Mac for commands that need one and names the
     [/names apps\/iphone/, "ls", "apps/iphone"],
     [/names gpui_apple/, "cargo", "test", "-p", "gpui_apple"],
     [/names gpui_macos/, "cargo", "test", "-p", "gpui_macos"],
-    [/names macos_harnesses/, "cargo", "test", "-p", "ardia-app", "--test", "macos_harnesses"],
-    [/names ardia-webkit/, "scripts/gpui-checks.sh", "--crates", "ardia-app,ardia-webkit", "clippy"],
-    [/names ardia-hotpatch/, "cargo", "test", "-p", "ardia-hotpatch"],
-    [/names macos/i, "cargo", "test", "-p", "ardia-app", "--lib", "child_cpu::macos"],
+    [/names macos_harnesses/, "cargo", "test", "-p", "ardios-app", "--test", "macos_harnesses"],
+    [/names ardios-webkit/, "scripts/gpui-checks.sh", "--crates", "ardios-app,ardios-webkit", "clippy"],
+    [/names ardios-hotpatch/, "cargo", "test", "-p", "ardios-hotpatch"],
+    [/names macos/i, "cargo", "test", "-p", "ardios-app", "--lib", "child_cpu::macos"],
     [/names metal/, "cargo", "test", "-p", "gpui", "metal"],
     [/names open/, "bash", "-c", "open -g -n x"],
     [/names \.app/, "ls", "target/Ardia.app"],
-    [/builds the app bundle/, "scripts/gpui-checks.sh", "--crates", "ardia-ui", "bundle"],
-    [/builds the app bundle/, "scripts/gpui-checks.sh", "--crates", "ardia-ui"],
+    [/builds the app bundle/, "scripts/gpui-checks.sh", "--crates", "ardios-ui", "bundle"],
+    [/builds the app bundle/, "scripts/gpui-checks.sh", "--crates", "ardios-ui"],
     [/lab\/ios\.sh uses xcodebuild/, "bash", "lab/ios.sh"],
     [/lab\/probe\.sh uses sw_vers/, "lab/probe.sh", "2"],
     [/lab\/probe\.sh uses sw_vers/, "bash", "lab/outer.sh"],
@@ -1077,13 +1077,13 @@ test("--ci without --runner keeps a Mac for commands that need one and names the
     assert.match(stderr, reason);
     assert.match(stderr, /runner macos, because .* \(--runner ubuntu overrides it\)/);
   }
-  const built = pick(["--ci", "--artifact", "target/debug/ardia-app", "--", "cargo", "build", "-p", "ardia-app"]);
+  const built = pick(["--ci", "--artifact", "target/debug/ardios-app", "--", "cargo", "build", "-p", "ardios-app"]);
   assert.equal(built.runner, "macos");
   assert.match(built.stderr, /--artifact brings back a program built for this Mac/);
-  const builtWithDir = pick(["--ci", "--artifact", "target/probe/debug/ardia-app", "--", "cargo", "build", "-p", "ardia-app", "--target-dir", "target/probe"]);
+  const builtWithDir = pick(["--ci", "--artifact", "target/probe/debug/ardios-app", "--", "cargo", "build", "-p", "ardios-app", "--target-dir", "target/probe"]);
   assert.equal(builtWithDir.runner, "macos");
   assert.match(builtWithDir.stderr, /--artifact brings back a program built for this Mac/);
-  const crossBuilt = pick(["--ci", "--artifact", "target/x86_64-unknown-linux-gnu/debug/ardia-app", "--", "cargo", "build", "-p", "ardia-app", "--target", "x86_64-unknown-linux-gnu"]);
+  const crossBuilt = pick(["--ci", "--artifact", "target/x86_64-unknown-linux-gnu/debug/ardios-app", "--", "cargo", "build", "-p", "ardios-app", "--target", "x86_64-unknown-linux-gnu"]);
   assert.equal(crossBuilt.runner, "ubuntu");
 });
 
@@ -1407,8 +1407,8 @@ function assertRefused(result, reason) {
 
 test("a file named PRIVATE anywhere in the worktree keeps it from CI, ignored or not", { skip: !canLock && "needs lockf or flock" }, (t) => {
   const { checkout, inside, run } = privateWork(t, "private-file");
-  const folder = join(checkout, "crates", "ardia-ui", "src");
-  for (const [marker, cwd] of [["PRIVATE", checkout], ["PRIVATE", folder], ["crates/PRIVATE", folder], ["crates/ardia-ui/src/PRIVATE", checkout]]) {
+  const folder = join(checkout, "crates", "ardios-ui", "src");
+  for (const [marker, cwd] of [["PRIVATE", checkout], ["PRIVATE", folder], ["crates/PRIVATE", folder], ["crates/ardios-ui/src/PRIVATE", checkout]]) {
     writeFileSync(join(checkout, marker), "");
     assertRefused(run(undefined, cwd), new RegExp(`^run: +file ${marker}$`, "m"));
     rmSync(join(checkout, marker));

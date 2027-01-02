@@ -56,31 +56,31 @@ class BuildIdTests(unittest.TestCase):
     def test_packages_refuse_an_app_library_without_a_build_id(self):
         engine = self.root / 'engine'
         make_fake_engine(engine)
-        app_lib = self.elf('libardia_app_host.so', elf_fixture.elf_needing('GLIBC_2.2.5', 'GLIBC_2.28', notes=b''))
+        app_lib = self.elf('libardios_app_host.so', elf_fixture.elf_needing('GLIBC_2.2.5', 'GLIBC_2.28', notes=b''))
         with self.assertRaisesRegex(ValueError, 'has no GNU build ID.*-Wl,--build-id=sha1'):
             package.stage_runtime(engine, app_lib, self.root / 'stage')
         self.assertFalse((self.root / 'stage/lib/ardia/libardia_app.so').exists())
 
     def test_split_refuses_a_library_without_a_build_id_before_running_objcopy(self):
-        app_lib = self.elf('libardia_app_host.so', elf_fixture.elf_needing('GLIBC_2.28', notes=b''))
+        app_lib = self.elf('libardios_app_host.so', elf_fixture.elf_needing('GLIBC_2.28', notes=b''))
         with self.assertRaisesRegex(ValueError, 'link it with -Wl,--build-id=sha1'):
             app_symbols.split(app_lib, self.root / 'shipped')
         self.assertFalse((self.root / 'shipped').exists())
 
     def test_pack_lays_debug_files_out_by_build_id(self):
-        library = self.elf('libardia_app_host.so', elf_fixture.elf_needing('GLIBC_2.28'))
-        self.elf('libardia_app_host.so.debug', elf_fixture.elf_needing('GLIBC_2.28'))
+        library = self.elf('libardios_app_host.so', elf_fixture.elf_needing('GLIBC_2.28'))
+        self.elf('libardios_app_host.so.debug', elf_fixture.elf_needing('GLIBC_2.28'))
         archive = self.root / 'Ardia-1.0.0-linux-x64-symbols.tar.xz'
         app_symbols.pack(archive, [library])
         found = elf_fixture.BUILD_ID.hex()
         with tarfile.open(archive) as packed:
             self.assertEqual(sorted(packed.getnames()), sorted([f'.build-id/{found[:2]}/{found[2:]}.debug', 'symbols.json']))
-            self.assertEqual(json.loads(packed.extractfile('symbols.json').read()), [{'file': 'libardia_app_host.so', 'build_id': found}])
+            self.assertEqual(json.loads(packed.extractfile('symbols.json').read()), [{'file': 'libardios_app_host.so', 'build_id': found}])
             self.assertEqual({(member.uid, member.mtime) for member in packed.getmembers()}, {(0, 0)})
         self.assertEqual(list(self.root.glob('.*.partial')), [])
 
     def test_pack_refuses_symbols_that_are_not_the_shipped_librarys(self):
-        library = self.elf('libardia_app_host.so', elf_fixture.elf_needing('GLIBC_2.28'))
+        library = self.elf('libardios_app_host.so', elf_fixture.elf_needing('GLIBC_2.28'))
         archive = self.root / 'Ardia-1.0.0-linux-x64-symbols.tar.xz'
         other = elf_fixture.elf_needing('GLIBC_2.28', notes=elf_fixture.gnu_note(bytes(range(20))))
         stale = self.elf('elsewhere.debug', other)
@@ -91,7 +91,7 @@ class BuildIdTests(unittest.TestCase):
         }
         for name, (place, problem) in cases.items():
             with self.subTest(name):
-                debug = library.with_name('libardia_app_host.so.debug')
+                debug = library.with_name('libardios_app_host.so.debug')
                 debug.unlink(missing_ok=True)
                 place(debug)
                 with self.assertRaisesRegex(ValueError, problem):
@@ -111,7 +111,7 @@ class RealSplitTests(unittest.TestCase):
     def link(self, *flags):
         source = self.root / 'frame.c'
         source.write_text('int ardia_named_frame(int value) { return value * 3; }\n')
-        library = self.root / 'libardia_app_host.so'
+        library = self.root / 'libardios_app_host.so'
         subprocess.run(['cc', '-shared', '-fPIC', *flags, '-o', str(library), str(source)], check=True)
         return library
 
@@ -125,7 +125,7 @@ class RealSplitTests(unittest.TestCase):
         shipped = app_symbols.split(library, self.root / 'shipped')
         self.assertEqual(runtime_files.build_id(shipped), found)
         self.assertNotIn('.symtab', self.sections(shipped))
-        debug = shipped.with_name('libardia_app_host.so.debug')
+        debug = shipped.with_name('libardios_app_host.so.debug')
         self.assertIn('.symtab', self.sections(debug))
         symbols = subprocess.run(['readelf', '-s', '-W', str(debug)], capture_output=True, text=True, check=True).stdout
         self.assertIn('ardia_named_frame', symbols)

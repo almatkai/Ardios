@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       gpui_ref:
-        description: The full 40-character commit SHA of the Mac app (crates/ardia-app) to build, the dispatched commit when empty. A full GPUI run from a main or release-tag push must have passed on it and no check on it may have failed. Use the same SHA for the dry run and the release.
+        description: The full 40-character commit SHA of the Mac app (crates/ardios-app) to build, the dispatched commit when empty. A full GPUI run from a main or release-tag push must have passed on it and no check on it may have failed. Use the same SHA for the dry run and the release.
         type: string
         default: ""
       iphone:
@@ -97,7 +97,7 @@ jobs:
             engine
             scripts/lib
             scripts/release
-            crates/ardia-app/resources/Info.plist
+            crates/ardios-app/resources/Info.plist
             apps/site/src/content/release-notes
             apps/browser/assets/offline-game
             apps/browser/assets/offline-game-pipeline
@@ -617,7 +617,7 @@ jobs:
             /.github/release/mac-setup.sh
             /scripts/build-gpui-macos.sh
             /scripts/release/swift-shims.py
-            /crates/ardia-app/swift/
+            /crates/ardios-app/swift/
             /scripts/engine/ci/release-eligible.sh
             /scripts/lib/
             /scripts/ci/rustup.sh
@@ -631,7 +631,7 @@ jobs:
             /crates/*/src/lib.rs
             /crates/*/src/main.rs
             /crates/*/src/bin/*.rs
-            /crates/ardia-ui/preview.rs
+            /crates/ardios-ui/preview.rs
             /crates/*/tests/*.rs
             /crates/*/tests/*/main.rs
             /third_party/gpui/*/Cargo.toml
@@ -757,7 +757,7 @@ jobs:
             tree="$GITHUB_WORKSPACE/gpui"
           fi
           [ "$(git -C "$tree" rev-parse HEAD)" = "$PORT_SHA" ] || { echo "::error::the port checkout isn't the commit preflight checked ($PORT_SHA)"; exit 1; }
-          [ -f "$tree/crates/ardia-app/Cargo.toml" ] || { echo "::error::no crates/ardia-app at the port commit $PORT_SHA"; exit 1; }
+          [ -f "$tree/crates/ardios-app/Cargo.toml" ] || { echo "::error::no crates/ardios-app at the port commit $PORT_SHA"; exit 1; }
           echo "GPUI_TREE=$tree" >> "$GITHUB_ENV"
       - id: cargo-inputs
         run: &cargo-inputs |
@@ -1000,7 +1000,7 @@ jobs:
           python3 -I scripts/ci/metal-inputs.py record "$GPUI_TARGET_DIR/gpui-metal-inputs.sha256" --root "$GPUI_TREE" --profile "$METAL_PROFILE" &
           metal_pid=$!
           rm -rf "$GPUI_TARGET_DIR/gpui-ubo/ubo"
-          rm -f "$GPUI_TARGET_DIR/$METAL_PROFILE/ardia" "$GPUI_TARGET_DIR/$METAL_PROFILE/libardia_app.rlib"
+          rm -f "$GPUI_TARGET_DIR/$METAL_PROFILE/ardia" "$GPUI_TARGET_DIR/$METAL_PROFILE/libardios_app.rlib"
           find "$GPUI_TARGET_DIR" -maxdepth 6 -type d \( -name deps -o -name .fingerprint -o -name 'gpui-*' \) -prune -o -type d \( -name incremental -o -name doc -o \( -name '*.dSYM' ! -name ardia.dSYM ! -name 'ardia-*.dSYM' \) \) -prune -exec rm -rf {} +
           find "$GPUI_TARGET_DIR" -type d \( -name .fingerprint -o -name 'gpui-*' \) -prune -o -type f \( -name '*.d' -o -name '*.rcgu.o' \) -exec rm -f {} +
           status=0
@@ -1105,8 +1105,8 @@ jobs:
             /apps/site/src/content/release-notes/
             /apps/browser/official-plugins*.json
             /apps/cli/install.sh
-            /crates/ardia-app/resources/Info.plist
-            /crates/ardia-app/resources/release/
+            /crates/ardios-app/resources/Info.plist
+            /crates/ardios-app/resources/release/
             /packages/ardiacore/scripts/
             /packages/ardiacore/prebuilt-engines.tsv
             /packages/ardiacore/prebuilt-engines-mac-x64.tsv
@@ -1657,7 +1657,7 @@ jobs:
           sparse-checkout: |
             /.github/actions/ubo/
             /.github/actions/ubo-seed/
-            /crates/ardia-app/resources/ubo.sh
+            /crates/ardios-app/resources/ubo.sh
             /engine/
             /packages/ardiacore/prebuilt-engines.tsv
             /packages/ardiacore/prebuilt-engines-linux.tsv
@@ -1796,7 +1796,7 @@ jobs:
         run: |
           set -euo pipefail
           . .github/release/mac-setup.sh
-          [ -f "$GPUI_TREE/crates/ardia-app/Cargo.toml" ] || { echo "::error::no crates/ardia-app at the port commit"; exit 1; }
+          [ -f "$GPUI_TREE/crates/ardios-app/Cargo.toml" ] || { echo "::error::no crates/ardios-app at the port commit"; exit 1; }
           key="${ENGINE_KEY:-$("$GPUI_TREE/engine/engine-key.sh" --platform macos)}"
           if [ "$PORT_SHA" != "$GITHUB_SHA" ]; then
             git cat-file -e "$PORT_SHA^{commit}" 2>/dev/null || git fetch --no-tags --depth 1 origin "$PORT_SHA"

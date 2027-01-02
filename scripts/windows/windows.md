@@ -34,7 +34,7 @@ list when they go. `scripts/windows/engine/inputs` contains the icon and `Engine
 ## Build it locally
 
 `scripts\windows\dev-build.ps1 -Run` builds this checkout into `target\windows-dev\Ardia` and starts it, so the
-Windows app comes from the same branch as the Mac one. It compiles `ardia-app-host` with the `ci-package` profile (no
+Windows app comes from the same branch as the Mac one. It compiles `ardios-app-host` with the `ci-package` profile (no
 debug info, no LTO) and `CARGO_INCREMENTAL=0`, which keeps a cold `target` near 4.5 GB, and it keeps only the
 pinned engine in `target\windows-dev`. It needs Rust (the toolchain in `rust-toolchain.toml`) and the MSVC Build Tools;
 Git Bash adds uBlock Origin. Downloads resume over a flaky link (`fetch-engine.ps1 -Archive` takes an archive already
@@ -57,7 +57,7 @@ mistaken for another device's file.
 ## Updates (GPUI)
 
 An installed GPUI build (`unins000.exe` beside `Ardia.exe`, and an `Ardia.build.json` naming this CPU's `gpui` shell)
-updates itself (`crates/ardia-app/src/windows_updates.rs`, the Windows `UpdateInstaller` adapter of the shared desktop
+updates itself (`crates/ardios-app/src/windows_updates.rs`, the Windows `UpdateInstaller` adapter of the shared desktop
 lifecycle in `updater/desktop/lifecycle.rs`, wired into `updater/mod.rs` as the Windows platform); a folder
 build or a scratch data folder shows "Updates aren't set up for this build". It checks on the GPUI app's own cadence
 (`update_cadence.rs`) and on Check Now, Update or a channel switch: it reads one signed envelope,
@@ -127,7 +127,7 @@ The bullets below that name the React Native app describe what it did, for an up
 - Features the engine turns on at launch, in both the GPUI host's `AddLaunchSwitches` and the WebUI shell's
   `BeforeWebUIChromeMain`: `WebContentsDiscard` (GPUI host only) and V8's concurrent Sparkplug with high-priority
   Sparkplug, Maglev and marking threads (`launch_features.h` `kV8HighPriorityThreads`, #9679), the same four the Mac
-  (`crates/ardia-engine/src/launch.rs`, #9356) and Linux (`ac_launch_switches_linux.cc`, #9680) turn on for
+  (`crates/ardios-engine/src/launch.rs`, #9356) and Linux (`ac_launch_switches_linux.cc`, #9680) turn on for
   Speedometer 3.1. Each is merged into the launcher's `--enable-features` by name (a `<Trial` or `:param` form the
   launcher passed stays, and a relaunch never repeats one); a launcher's `--disable-features` still wins.
   `tests/launch_features.test.mjs` keeps the three platforms' lists in step. Windows compiles no page script, so the
@@ -271,7 +271,7 @@ The bullets below that name the React Native app describe what it did, for an up
   `GraphiteDawnCache`, `ShaderCache`, `GPUPersistentCache` and the profile's `GPUCache`, `DawnGraphiteCache`,
   `DawnWebGPUCache`: a relaunch differs from a first run in what the first session wrote there), and says so once it
   has opened, so a profile that crashes Ardia at every start opens again on its own. The app then copies the newest
-  set-aside `session.json` back and opens it with its tabs unloaded (`crates/ardia-state/src/launch_rescue.rs`), since
+  set-aside `session.json` back and opens it with its tabs unloaded (`crates/ardios-state/src/launch_rescue.rs`), since
   Task Manager or a power cut counts as an unfinished start too. It notes the folder it tried in `launch-rescue.json`
   first, and forgets it once a start has settled. If the guard fires again before that, the app opens empty, so a session
   that crashes Ardia every time gets an empty start after at most four crashes. When Windows asks before a sign-out, the
@@ -281,7 +281,7 @@ The bullets below that name the React Native app describe what it did, for an up
   deleted. The other three files are caches or looks that Ardia rebuilds, so they stay there. Chromium's profile (bookmarks,
   history, passwords, cookies) isn't touched. #2097's recording (the app gone about 4 s after its window appears, at
   every launch after onboarding) is that shape; the launch log now kept in `Logs` says what ended it.
-- **Crash reports.** The GPUI app reads `<profile>\Crashpad\reports`, where the profile is the one the engine reports (`crates/ardia-telemetry/src/native_crash/dump_folder.rs`), and nothing when `BREAKPAD_DUMP_LOCATION` is set or `host.info` doesn't say `crashesStayInProfile` (#13317). The module and `.ts` files below served the retired shell. `ArdiaApp.crashReports(since)` lists the minidumps Chromium's crash handler (Crashpad) wrote after
+- **Crash reports.** The GPUI app reads `<profile>\Crashpad\reports`, where the profile is the one the engine reports (`crates/ardios-telemetry/src/native_crash/dump_folder.rs`), and nothing when `BREAKPAD_DUMP_LOCATION` is set or `host.info` doesn't say `crashesStayInProfile` (#13317). The module and `.ts` files below served the retired shell. `ArdiaApp.crashReports(since)` lists the minidumps Chromium's crash handler (Crashpad) wrote after
   `since` (milliseconds), so the telemetry owner's native-crash report (`reportNativeCrashes`, the same consent as the
   Mac and Linux) can name what ended a run on the next launch. It used to answer an empty list, so a Windows crash left
   no report (#3664). `CrashDumps.h` does the work and uses only the standard library, so a test compiles it on any

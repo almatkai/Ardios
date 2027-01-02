@@ -21,5 +21,5 @@ rootProject.name = "ArdiaRust"
 include(":app")
 include(":design")
 include(":engine")
-include(":ardia-mobile")
-project(":ardia-mobile").projectDir = file("../../packages/mobile-core/android")
+include(":ardios-mobile")
+project(":ardios-mobile").projectDir = file("../../packages/mobile-core/android")

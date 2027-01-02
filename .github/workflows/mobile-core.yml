@@ -26,20 +26,20 @@ on:
       - "packages/core/src/bangList.json"
       - "packages/core/src/androidRelease.ts"
       - "scripts/phonon/**"
-      - "crates/ardia-mobile/**"
-      - "crates/ardia-flight-recorder/**"
-      - "crates/ardia-browsing-core/**"
-      - "crates/ardia-mobile-store/**"
-      - "crates/ardia-mobile-sync/**"
-      - "crates/ardia-mobile-ux/**"
-      - "crates/ardia-omnibox/**"
-      - "crates/ardia-theme/**"
-      - "crates/ardia-content-rules/**"
-      - "crates/ardia-sync-merge/**"
-      - "crates/ardia-sync-protocol/**"
-      - "crates/ardia-sync-link/**"
-      - "crates/ardia-fs/**"
-      - "crates/ardia-uniffi-bindgen/**"
+      - "crates/ardios-mobile/**"
+      - "crates/ardios-flight-recorder/**"
+      - "crates/ardios-browsing-core/**"
+      - "crates/ardios-mobile-store/**"
+      - "crates/ardios-mobile-sync/**"
+      - "crates/ardios-mobile-ux/**"
+      - "crates/ardios-omnibox/**"
+      - "crates/ardios-theme/**"
+      - "crates/ardios-content-rules/**"
+      - "crates/ardios-sync-merge/**"
+      - "crates/ardios-sync-protocol/**"
+      - "crates/ardios-sync-link/**"
+      - "crates/ardios-fs/**"
+      - "crates/ardios-uniffi-bindgen/**"
       - "packages/core-rs/Cargo.toml"
       - "packages/core-rs/crates/ardia-ffi/**"
       - "packages/core-rs/crates/ardia-import-ffi/**"
@@ -70,7 +70,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  MOBILE_CRATES: -p ardia-mobile -p ardia-browsing-core -p ardia-content-rules -p ardia-mobile-store -p ardia-mobile-sync -p ardia-omnibox -p ardia-sync-merge -p ardia-sync-protocol -p ardia-sync-link -p ardia-uniffi-bindgen
+  MOBILE_CRATES: -p ardios-mobile -p ardios-browsing-core -p ardios-content-rules -p ardios-mobile-store -p ardios-mobile-sync -p ardios-omnibox -p ardios-sync-merge -p ardios-sync-protocol -p ardios-sync-link -p ardios-uniffi-bindgen
 
 jobs:
   gate:
@@ -110,7 +110,7 @@ jobs:
       rust: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' || steps.filter.outputs.rust_checks_only == 'true' || steps.lock.outputs.manifest_changed == 'true' }}
       xcframework: ${{ steps.draft.outputs.heavy == 'true' && (steps.filter.outcome != 'success' || steps.filter.outputs.ios_native == 'true' || (steps.draft.outputs.force_native == 'true' && (steps.filter.outputs.rust == 'true' || steps.lock.outputs.manifest_changed == 'true'))) }}
       android: ${{ steps.draft.outputs.heavy == 'true' && (steps.filter.outcome != 'success' || steps.filter.outputs.android_native == 'true' || (steps.draft.outputs.force_native == 'true' && (steps.filter.outputs.rust == 'true' || steps.lock.outputs.manifest_changed == 'true'))) }}
-      ardia_ui: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.ardia_ui == 'true' }}
+      ardios_ui: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.ardios_ui == 'true' }}
       mobile_core_changed: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.mobile_core == 'true' || steps.filter.outputs.rust == 'true' || steps.lock.outputs.manifest_changed == 'true' }}
       mobile_lock_hash: ${{ steps.lock.outputs.mobile_lock_hash }}
     steps:
@@ -185,20 +185,20 @@ jobs:
             rust:
               - "packages/core/src/tlds.ts"
               - "packages/core/src/bangList.json"
-              - "crates/ardia-mobile/**"
-              - "crates/ardia-flight-recorder/**"
-              - "crates/ardia-browsing-core/**"
-              - "crates/ardia-mobile-store/**"
-              - "crates/ardia-mobile-sync/**"
-              - "crates/ardia-mobile-ux/**"
-              - "crates/ardia-omnibox/**"
-              - "crates/ardia-theme/**"
-              - "crates/ardia-content-rules/**"
-              - "crates/ardia-sync-merge/**"
-              - "crates/ardia-sync-protocol/**"
-              - "crates/ardia-sync-link/**"
-              - "crates/ardia-fs/**"
-              - "crates/ardia-uniffi-bindgen/**"
+              - "crates/ardios-mobile/**"
+              - "crates/ardios-flight-recorder/**"
+              - "crates/ardios-browsing-core/**"
+              - "crates/ardios-mobile-store/**"
+              - "crates/ardios-mobile-sync/**"
+              - "crates/ardios-mobile-ux/**"
+              - "crates/ardios-omnibox/**"
+              - "crates/ardios-theme/**"
+              - "crates/ardios-content-rules/**"
+              - "crates/ardios-sync-merge/**"
+              - "crates/ardios-sync-protocol/**"
+              - "crates/ardios-sync-link/**"
+              - "crates/ardios-fs/**"
+              - "crates/ardios-uniffi-bindgen/**"
               - "packages/core-rs/Cargo.toml"
               - "packages/core-rs/crates/ardia-ffi/**"
               - "packages/core-rs/crates/ardia-import-ffi/**"
@@ -215,7 +215,7 @@ jobs:
             cargo_manifests:
               - "Cargo.toml"
               - "Cargo.lock"
-            ardia_ui:
+            ardios_ui:
               - "apps/iphone/ArdiaUI/**"
               - ".github/workflows/mobile-core.yml"
             mobile_core:
@@ -237,8 +237,8 @@ jobs:
               - "packages/mobile-core/Package*"
               - "packages/mobile-core/Sources/**"
               - "packages/mobile-core/Tests/**"
-              - "crates/ardia-mobile/**"
-              - "crates/ardia-uniffi-bindgen/**"
+              - "crates/ardios-mobile/**"
+              - "crates/ardios-uniffi-bindgen/**"
               - "scripts/mobile/build-core.sh"
               - "scripts/lib/cargo-path.sh"
               - ".github/workflows/mobile-core.yml"
@@ -257,8 +257,8 @@ jobs:
               - "scripts/security/hostile-inputs.mjs"
               - "packages/core/src/androidRelease.ts"
               - "scripts/phonon/**"
-              - "crates/ardia-mobile/**"
-              - "crates/ardia-uniffi-bindgen/**"
+              - "crates/ardios-mobile/**"
+              - "crates/ardios-uniffi-bindgen/**"
               - "scripts/mobile/build-android-core.sh"
               - "scripts/lib/cargo-path.sh"
               - ".github/workflows/mobile-core.yml"
@@ -375,7 +375,7 @@ jobs:
           "$RUNNER_TEMP/cargo-deny/cargo-deny" --version | grep -Fx "cargo-deny ${DENY_VERSION}"
       - name: Deny
         run: |
-          for manifest in crates/ardia-mobile/Cargo.toml crates/ardia-uniffi-bindgen/Cargo.toml; do
+          for manifest in crates/ardios-mobile/Cargo.toml crates/ardios-uniffi-bindgen/Cargo.toml; do
             cargo deny --manifest-path "$manifest" --exclude-dev check advisories bans licenses sources
           done
       - uses: ./.github/actions/rust-cache-save
@@ -420,21 +420,21 @@ jobs:
             /packages/core-rs/
             /packages/core/src/tlds.ts
             /packages/core/src/bangList.json
-            /crates/ardia-mobile/
-            /crates/ardia-flight-recorder/
-            /crates/ardia-mobile-store/
-            /crates/ardia-mobile-sync/
-            /crates/ardia-mobile-ux/
-            /crates/ardia-browsing-core/
-            /crates/ardia-omnibox/
-            /crates/ardia-content-rules/
-            /crates/ardia-theme/
-            /crates/ardia-sync-merge/
-            /crates/ardia-sync-protocol/
-            /crates/ardia-sync-link/
-            /crates/ardia-fs/
-            /crates/ardia-uniffi-bindgen/
-            /crates/ardia-ui/assets/site-icons/
+            /crates/ardios-mobile/
+            /crates/ardios-flight-recorder/
+            /crates/ardios-mobile-store/
+            /crates/ardios-mobile-sync/
+            /crates/ardios-mobile-ux/
+            /crates/ardios-browsing-core/
+            /crates/ardios-omnibox/
+            /crates/ardios-content-rules/
+            /crates/ardios-theme/
+            /crates/ardios-sync-merge/
+            /crates/ardios-sync-protocol/
+            /crates/ardios-sync-link/
+            /crates/ardios-fs/
+            /crates/ardios-uniffi-bindgen/
+            /crates/ardios-ui/assets/site-icons/
             /scripts/mobile/
             /scripts/ci/
             /scripts/lib/
@@ -451,7 +451,7 @@ jobs:
             packages/mobile-core/ArdiaMobileFFI.xcframework
             packages/mobile-core/Sources/ArdiaMobile/ArdiaMobile.swift
             packages/mobile-core/.inputs-hash
-          key: mobile-core-xcframework-sim-mobile-ci-v1-${{ needs.changes.outputs.mobile_lock_hash }}-${{ hashFiles('rust-toolchain.toml', 'scripts/mobile/build-core.sh', 'scripts/lib/cargo-path.sh', 'crates/ardia-mobile/**', 'crates/ardia-flight-recorder/**', 'crates/ardia-mobile-store/**', 'crates/ardia-mobile-sync/**', 'crates/ardia-mobile-ux/**', 'crates/ardia-browsing-core/**', 'crates/ardia-omnibox/**', 'crates/ardia-content-rules/**', 'crates/ardia-theme/**', 'crates/ardia-sync-merge/**', 'crates/ardia-sync-protocol/**', 'crates/ardia-sync-link/**', 'crates/ardia-fs/**', 'crates/ardia-uniffi-bindgen/**', 'packages/core-rs/**', 'packages/core/src/tlds.ts', 'packages/core/src/bangList.json') }}
+          key: mobile-core-xcframework-sim-mobile-ci-v1-${{ needs.changes.outputs.mobile_lock_hash }}-${{ hashFiles('rust-toolchain.toml', 'scripts/mobile/build-core.sh', 'scripts/lib/cargo-path.sh', 'crates/ardios-mobile/**', 'crates/ardios-flight-recorder/**', 'crates/ardios-mobile-store/**', 'crates/ardios-mobile-sync/**', 'crates/ardios-mobile-ux/**', 'crates/ardios-browsing-core/**', 'crates/ardios-omnibox/**', 'crates/ardios-content-rules/**', 'crates/ardios-theme/**', 'crates/ardios-sync-merge/**', 'crates/ardios-sync-protocol/**', 'crates/ardios-sync-link/**', 'crates/ardios-fs/**', 'crates/ardios-uniffi-bindgen/**', 'packages/core-rs/**', 'packages/core/src/tlds.ts', 'packages/core/src/bangList.json') }}
       - id: cas-key
         run: |
           set -euo pipefail
@@ -597,9 +597,9 @@ jobs:
           path: .ci/spm
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-  ardia-ui:
+  ardios-ui:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.xcframework == 'true' && needs.changes.outputs.ardia_ui == 'true' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.xcframework == 'true' && needs.changes.outputs.ardios_ui == 'true' }}
     name: iPhone UI tests
     runs-on: blacksmith-6vcpu-macos-27
     env:
@@ -621,7 +621,7 @@ jobs:
             /.github/actions/
             /apps/iphone/
             /packages/phone/research-addresses.json
-            /crates/ardia-ui/assets/site-icons/
+            /crates/ardios-ui/assets/site-icons/
             /scripts/ci/
             /scripts/lib/
       - uses: ./.github/actions/tune-runner
@@ -642,30 +642,30 @@ jobs:
             echo "xcode=$xcode"
             echo "ardia_ui_hash=$ardia_ui_hash"
           } >> "$GITHUB_OUTPUT"
-      - id: ardia-ui
+      - id: ardios-ui
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .ci/ardia-ui
+          path: .ci/ardios-ui
           key: mobile-core-ardia-ui-v1-noindex-${{ steps.ui-key.outputs.xcode }}-${{ steps.ui-key.outputs.ardia_ui_hash }}
           restore-keys: |
             mobile-core-ardia-ui-v1-noindex-${{ steps.ui-key.outputs.xcode }}-
       - name: Restore ArdiaUI source timestamps
-        run: python3 -I scripts/ci/gpui-cache-times.py restore "$(git rev-parse HEAD)" .ci/ardia-ui/source-times.json
+        run: python3 -I scripts/ci/gpui-cache-times.py restore "$(git rev-parse HEAD)" .ci/ardios-ui/source-times.json
       - name: Test ArdiaUI on macOS
-        run: swift test --disable-index-store -j "$(sysctl -n hw.ncpu)" --package-path apps/iphone/ArdiaUI --scratch-path .ci/ardia-ui
+        run: swift test --disable-index-store -j "$(sysctl -n hw.ncpu)" --package-path apps/iphone/ArdiaUI --scratch-path .ci/ardios-ui
       - name: Prune ArdiaUI cache and record source timestamps
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ardia-ui.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ardios-ui.outputs.cache-hit != 'true' }}
         run: |
-          rm -rf .ci/ardia-ui/repositories
-          if [ -d .ci/ardia-ui ]; then
-            find .ci/ardia-ui -type d -name index -prune -exec rm -rf {} +
+          rm -rf .ci/ardios-ui/repositories
+          if [ -d .ci/ardios-ui ]; then
+            find .ci/ardios-ui -type d -name index -prune -exec rm -rf {} +
           fi
-          python3 -I scripts/ci/gpui-cache-times.py record "$(git rev-parse HEAD)" .ci/ardia-ui/source-times.json
-      - if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ardia-ui.outputs.cache-hit != 'true' }}
+          python3 -I scripts/ci/gpui-cache-times.py record "$(git rev-parse HEAD)" .ci/ardios-ui/source-times.json
+      - if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ardios-ui.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .ci/ardia-ui
-          key: ${{ steps.ardia-ui.outputs.cache-primary-key }}
+          path: .ci/ardios-ui
+          key: ${{ steps.ardios-ui.outputs.cache-primary-key }}
 
   android:
     needs: changes
@@ -738,7 +738,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: packages/mobile-core/android/core
-          key: mobile-core-android-prebuilt-arm64-mobile-ci-v1-${{ needs.changes.outputs.mobile_lock_hash }}-${{ hashFiles('rust-toolchain.toml', 'scripts/mobile/build-android-core.sh', 'scripts/lib/cargo-path.sh', 'packages/mobile-core/android/uniffi.toml', 'packages/mobile-core/android/core.properties', 'crates/ardia-mobile/**', 'crates/ardia-flight-recorder/**', 'crates/ardia-mobile-store/**', 'crates/ardia-mobile-sync/**', 'crates/ardia-mobile-ux/**', 'crates/ardia-browsing-core/**', 'crates/ardia-omnibox/**', 'crates/ardia-content-rules/**', 'crates/ardia-theme/**', 'crates/ardia-sync-merge/**', 'crates/ardia-sync-protocol/**', 'crates/ardia-sync-link/**', 'crates/ardia-fs/**', 'crates/ardia-uniffi-bindgen/**', 'packages/core-rs/**', 'packages/core/src/tlds.ts', 'packages/core/src/bangList.json') }}
+          key: mobile-core-android-prebuilt-arm64-mobile-ci-v1-${{ needs.changes.outputs.mobile_lock_hash }}-${{ hashFiles('rust-toolchain.toml', 'scripts/mobile/build-android-core.sh', 'scripts/lib/cargo-path.sh', 'packages/mobile-core/android/uniffi.toml', 'packages/mobile-core/android/core.properties', 'crates/ardios-mobile/**', 'crates/ardios-flight-recorder/**', 'crates/ardios-mobile-store/**', 'crates/ardios-mobile-sync/**', 'crates/ardios-mobile-ux/**', 'crates/ardios-browsing-core/**', 'crates/ardios-omnibox/**', 'crates/ardios-content-rules/**', 'crates/ardios-theme/**', 'crates/ardios-sync-merge/**', 'crates/ardios-sync-protocol/**', 'crates/ardios-sync-link/**', 'crates/ardios-fs/**', 'crates/ardios-uniffi-bindgen/**', 'packages/core-rs/**', 'packages/core/src/tlds.ts', 'packages/core/src/bangList.json') }}
       - id: env
         if: steps.prebuilt.outputs.cache-hit != 'true'
         uses: ./.github/actions/rust-env
@@ -864,7 +864,7 @@ jobs:
             daemon_flag="--daemon"
             trap './gradlew --stop >/dev/null 2>&1 || true' EXIT
           fi
-          ./gradlew -Pardia.core.abis=arm64-v8a -Pardia.core.prebuilt=true "$daemon_flag" --build-cache --parallel --max-workers="$(nproc)" "-Dorg.gradle.jvmargs=$GRADLE_DAEMON_JVMARGS" -Dkotlin.daemon.jvm.options=-Xmx1536m -PardiaBuildRoot="$RUNNER_TEMP/android" :app:assembleDebug :app:testDebugUnitTest :ardia-mobile:testDebugUnitTest --continue
+          ./gradlew -Pardia.core.abis=arm64-v8a -Pardia.core.prebuilt=true "$daemon_flag" --build-cache --parallel --max-workers="$(nproc)" "-Dorg.gradle.jvmargs=$GRADLE_DAEMON_JVMARGS" -Dkotlin.daemon.jvm.options=-Xmx1536m -PardiaBuildRoot="$RUNNER_TEMP/android" :app:assembleDebug :app:testDebugUnitTest :ardios-mobile:testDebugUnitTest --continue
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

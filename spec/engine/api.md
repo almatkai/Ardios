@@ -1,12 +1,12 @@
 # Engine API: the one C ABI between Chromium and the GPUI app on Linux and Windows
 
-The GPUI app (`crates/ardia-app`) drives Chromium through one C table, `ArdiaEngineApi`, on Linux and Windows.
-The canonical header is [`crates/ardia-engine/include/ardia_engine_api.h`](../crates/ardia-engine/include/ardia_engine_api.h);
-its Rust mirror is `crates/ardia-engine/src/engine_api.rs`. The header lives in the crate, not under `engine/`, so
+The GPUI app (`crates/ardios-app`) drives Chromium through one C table, `ArdiaEngineApi`, on Linux and Windows.
+The canonical header is [`crates/ardios-engine/include/ardia_engine_api.h`](../crates/ardios-engine/include/ardia_engine_api.h);
+its Rust mirror is `crates/ardios-engine/src/engine_api.rs`. The header lives in the crate, not under `engine/`, so
 changing it never moves an engine key; an engine copies it when it builds against a new version
 (`scripts/windows/engine/src/ardia/win/public/EngineApi.h` on Windows, its Linux twin under `engine/ardiacore-linux`).
 
-macOS keeps its own bridge (`crates/ardia-engine/src/macos/bridge.h`), but this API is shaped after it: the same
+macOS keeps its own bridge (`crates/ardios-engine/src/macos/bridge.h`), but this API is shaped after it: the same
 process model, the same JSON `op` payloads, the same event names. A command or event that exists on the Mac means
 the same thing here.
 
@@ -16,7 +16,7 @@ Issue: #5076. Engine-side C++ for the new parts lands later, built against CI en
 
 Chromium owns the process and its UI-thread loop. The app is a library the engine loads and starts on that thread;
 GPUI runs attached to Chromium's message pump instead of running its own loop (on the Mac:
-`crates/ardia-app/src/boot/macos.rs`, `attached_macos_application().run_embedded`).
+`crates/ardios-app/src/boot/macos.rs`, `attached_macos_application().run_embedded`).
 
 | | Windows | Linux |
 |---|---|---|
@@ -40,10 +40,10 @@ browser shuts down.
 | `ArdiaAppPreTranslateMessage` | `int32_t (const void *message)` | Windows only. Called with an `MSG *` before Chromium dispatches it; nonzero means the app consumed it. |
 | `ArdiaAppStop` | `void (void)` | Once, on the UI thread, only after a start that returned 0. See [Shutdown](#shutdown). |
 
-`crates/ardia-engine/src/engine_api.rs` has the matching `extern "C"` types (`ArdiaAppStartFn` and friends). The
-exports live in `crates/ardia-app-host` (#5494), a cdylib over `ardia-app`, which pins each one with
+`crates/ardios-engine/src/engine_api.rs` has the matching `extern "C"` types (`ArdiaAppStartFn` and friends). The
+exports live in `crates/ardios-app-host` (#5494), a cdylib over `ardios-app`, which pins each one with
 `const _: ArdiaAppStartFn = ArdiaAppStart;` so the signatures can't drift from the header. Cargo names the library
-`ardia_app_host` (`ardia_app_host.dll`, `libardia_app_host.so`); packaging installs it as `ArdiaApp.dll` or
+`ardios_app_host` (`ardios_app_host.dll`, `libardios_app_host.so`); packaging installs it as `ArdiaApp.dll` or
 `libardia_app.so`.
 
 ### What the app does in `ArdiaAppStart` and `ArdiaAppStop`
@@ -75,7 +75,7 @@ exports live in `crates/ardia-app-host` (#5494), a cdylib over `ardia-app`, whic
   windows and drops the app, then removes the event sink, cancels every host and service reply still waiting, and
   unwatches its fds and drops its queued tasks, so nothing calls the table after it returns. The quit flow itself
   (`terminateRequested`, `askBeforeTerminating`, `answerTerminate`) is #5463's.
-- `crates/ardia-app-host/tests/fake_engine/main.rs` loads the built library, hands it a fake table, pumps a loop (Xvfb on
+- `crates/ardios-app-host/tests/fake_engine/main.rs` loads the built library, hands it a fake table, pumps a loop (Xvfb on
   Linux, a Win32 message loop with `ArdiaAppPreTranslateMessage` on Windows) and checks a window attaches, a `bridge`
   `openUrls` event opens a tab with `tab.create` and `tab.show` in that window, closing that last window detaches it
   without quitting, and stop leaves no calls behind
@@ -213,7 +213,7 @@ only the fields its `size` covers. The table itself starts with `version` and th
   Fields are for things JSON can't carry: pointers, file descriptors, calls from other threads, synchronous answers.
 - `engine_api.rs` has tests that parse the header and fail when a struct's field names, order, offsets or sizes, a
   function pointer's parameter or return widths, or a `#define`, differ from the Rust mirror
-  (`cargo test -p ardia-engine engine_api`), plus pinned 64-bit offsets.
+  (`cargo test -p ardios-engine engine_api`), plus pinned 64-bit offsets.
 
 ## Threading and reentrancy
 
@@ -284,7 +284,7 @@ only the fields its `size` covers. The table itself starts with `version` and th
    on. It sends `terminateUnanswered` only for an attempt it never took an answer for: once it accepts a yes
    (`current: true`), it leaves that quit only by shutting down or with `quitCancelled`.
 
-   **The app side is one state machine** (`crates/ardia-app/src/system_quit.rs`, `SystemQuit`) driven only by
+   **The app side is one state machine** (`crates/ardios-app/src/system_quit.rs`, `SystemQuit`) driven only by
    events applied in the order they arrive, never by the queue tap:
 
    A `terminateRequested` for the attempt the machine already holds is a replay in every state and changes nothing
@@ -570,7 +570,7 @@ profile is already loaded (the prompt came from its page), so the profile-loadin
 
 ### Coverage
 
-`BrowserEngine` (`crates/ardia-engine/src/lib.rs`) has 122 methods. 62 of them are engine-facing primitives (the 51
+`BrowserEngine` (`crates/ardios-engine/src/lib.rs`) has 122 methods. 62 of them are engine-facing primitives (the 51
 without a default body, plus 11 defaulted ones an engine overrides: tracing, CLI holds, sleep/wake, cover/uncover,
 the DevTools layout, secret services, the file chooser and the terminate hook). The rest are provided wrappers over
 `global`, `tab_command`, `window_command` and `profile_command`, which follow whatever their primitive does.
@@ -600,7 +600,7 @@ macOS, Linux and Windows all build. Tracing is the example to copy.
 1. **Write the function.** `AC_ARGS_CALL(ac_tracing_begin) { … }` in `ac_tracing.cc`. Use `AC_PROFILE_CALL` when it
    needs a profile. That line is also the registration: the Mac exports every `ac_` symbol, and the Linux, Windows and
    Rust builds generate their lists from the sources.
-2. **Call it from Rust.** One method in `crates/ardia-engine/src/wire_engine/mod.rs` serves every OS:
+2. **Call it from Rust.** One method in `crates/ardios-engine/src/wire_engine/mod.rs` serves every OS:
    `self.call_service("ac_tracing_begin", "", "{}").field("started")`.
 3. **For a new file only,** add its name to the shared list in that folder's `BUILD.gn` and to
    `scripts/windows/engine/accepted-layer-sources.txt`.
@@ -638,7 +638,7 @@ Good to know:
 
 ### Why a `bridge` topic
 
-The Mac decoder (`decode_bridge_event`, now `crates/ardia-engine/src/bridge_event.rs`, shared by every platform)
+The Mac decoder (`decode_bridge_event`, now `crates/ardios-engine/src/bridge_event.rs`, shared by every platform)
 already knows ~60 event names and their payloads, with tests. Mapping each to a new desktop name would make a second
 vocabulary that drifts from the first. So a desktop engine sends those events with their Mac names and fields, and
 only the ids change form: `DesktopShared::deliver_bridge` rewrites `key` → `tab`, `windowHandle` → `window` and
@@ -812,7 +812,7 @@ the yes/no questions, and the schemas below for the rest.
 ## Page views, focus and keys
 
 On all three platforms a tab's page is a native view GPUI shows inside its own window (`gpui::NativeView`, painted
-by `ardia-ui`'s `web_slot`). The coordinator asks for it with `native_view_handle`/`devtools_view_handle`
+by `ardios-ui`'s `web_slot`). The coordinator asks for it with `native_view_handle`/`devtools_view_handle`
 (`AppCoordinator::tab_views`) on the Mac, Windows and Linux backends; the mock backend's fake handles never reach
 GPUI.
 
@@ -830,7 +830,7 @@ frames. A `tab.show {key, visible}` without a frame still tells the engine wheth
 Until `DesktopEngine` serves the `nativeView` op (#5494), `native_view_handle` answers `Unsupported` on Linux and
 Windows and the tab shows its placeholder.
 
-The reserved chords are `ardia_ui::keybindings::is_reserved_on(platform, id)`: the shortcuts no page may take on any
+The reserved chords are `ardios_ui::keybindings::is_reserved_on(platform, id)`: the shortcuts no page may take on any
 platform, and, when `platform` is Windows or Linux, also the ones the Mac keeps from a page through its menu bar
 (`MENU_RESERVED`, which the Mac's `policy::reserved_chords` reads), since those platforms have no menu bar to catch
 them.
@@ -844,7 +844,7 @@ the pre-translate hook does on Windows. The Linux engine needs to ask before the
   it), from the browser's pre-handle path (`BrowserView::PreHandleKeyboardEvent` or the X11 event source's
   dispatcher), before the renderer sees it.
 - It sends the existing `preHandleKey` question: `{"question":"preHandleKey","window":<windowHandle>,"tab":<key>,
-  "event":<KeyEvent>}`, where `KeyEvent` is `ardia_engine::KeyEvent` in camelCase (`kind`, `keyCode`,
+  "event":<KeyEvent>}`, where `KeyEvent` is `ardios_engine::KeyEvent` in camelCase (`kind`, `keyCode`,
   `characters`, `charactersIgnoringModifiers`, `modifiers`, `isRepeat`) with `keyCode` the X keycode and
   `modifiers` in the Mac's bit layout (`Modifiers::CONTROL`, `SHIFT`, `OPTION` for Alt, `COMMAND` for Super).
 - The app answers before `ask` returns. `true` means GPUI used the key: the engine drops it, along with its
@@ -874,11 +874,11 @@ App side, `AppPolicy::pre_handle_key` hands the event to the hosting window's GP
   (`desktop::count_rejected_host_input_with`, which the app points at `usage_counts.engine_host_input_rejected`).
 
 With #5494: `DesktopEngine` sends the `op` verbs for the methods in [Coverage](#coverage) (in
-`crates/ardia-engine/src/desktop_ops.rs`; ids go out as keys, handles and profile names and come back the same way),
+`crates/ardios-engine/src/desktop_ops.rs`; ids go out as keys, handles and profile names and come back the same way),
 keeping `tab.call` and `host.info` where v1 engines answer them and falling back to the old answer where an
 `unsupported` reply means a v1 engine (`ask_before_leaving`, `profile_info`, the prompts, `sleep_if_unused`). The
 quit-flow commands (`askBeforeTerminating`, `answerTerminate`, `resolveCloseWithDownloads`) stay with #5463. The
-app exports moved into `crates/ardia-app-host`, and `loader/mod.rs` no longer looks for `ardiacore.dll` or
+app exports moved into `crates/ardios-app-host`, and `loader/mod.rs` no longer looks for `ardiacore.dll` or
 `libardiacore.so` exporting `ardia_engine_api`: the engine loads the app, and the `ardia` binary on Linux and Windows
 runs only on the mock engine, in a scratch folder.
 

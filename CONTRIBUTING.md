@@ -114,7 +114,7 @@ Shape uses five fixed radii (4, 8, 10, 12 and 16 pt), square edges and height-de
 Choose a component role such as `radius::field()` or `radius::tile()` when styling a control.
 Derive nested corners with `concentric(outer, inset)` and use `capsule(height)` for a full pill.
 Colors starts with 12 semantic swatches and contrast examples. Expand Show all roles to
-inspect the complete inventory. The light and dark neutral scales in `ardia-theme` supply
+inspect the complete inventory. The light and dark neutral scales in `ardios-theme` supply
 shared default values. Preserve role names that themes or contrast settings override separately.
 
 Use `.loading(true)` on `PushButton`, `PillButton` and `IconButton` while a request is
@@ -129,7 +129,7 @@ Use `progress_bar` for determinate progress and `spinner` for indeterminate work
    The invariant suite scans public `RenderOnce` primitives, control functions returning
    elements, named variants and theme roles. It also checks indirect examples and excludes
    the nonvisual sheet focus wrapper. Review app-specific compositions in their own context.
-2. Run `scripts/lint-patterns.sh --test crates/ardia-ui/src` and
+2. Run `scripts/lint-patterns.sh --test crates/ardios-ui/src` and
    `node --test scripts/gpui-invariants.test.mjs`. Pattern lint rejects new raw colors,
    corner radii, arbitrary type measurements and styled clickable div chains in feature code.
    Existing findings remain warnings until migrated. Local comparisons use the merge base
@@ -145,7 +145,7 @@ glass experiments are developer diagnostics at `ardia://design-system#glass-play
 High contrast and systems without native glass use Classic. Normal release builds exclude the page.
 
 When adding a new control or visual variant, add a live example in
-`crates/ardia-ui/src/pages/components/`. Use the production renderer and its own metrics.
+`crates/ardios-ui/src/pages/components/`. Use the production renderer and its own metrics.
 The GPUI invariants check references to control variants and color roles. The browser interaction
 test exercises each section and checks that the examples leave the real tab and settings alone.
 
@@ -153,7 +153,7 @@ Use `--help` for onboarding steps. An optional source such as `arc` applies the 
 can skip questions. Use `fresh` to see the full set. Omit `--watch` for one launch.
 
 The first build prepares the cache. Keep the same checkout, `CARGO_TARGET_DIR` and compiler flags.
-With `--watch`, saving a Rust file in `crates/ardia-ui` or `crates/ardia-theme` starts an incremental
+With `--watch`, saving a Rust file in `crates/ardios-ui` or `crates/ardios-theme` starts an incremental
 build. A successful build restarts the preview at the requested step and source. In-window edits
 reset on restart. A failed build leaves the previous window running. Ctrl-C stops the watcher.
 

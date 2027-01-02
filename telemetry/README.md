@@ -28,4 +28,4 @@ Writers reserve a sequence number, claim its slot, store atomic payload words an
 
 Only record monotonic nanoseconds, enum codes, clipped timings and short process-local operation counters. Never encode identifiers or user content in numeric fields. The desktop IPC pair uses the low 16 bits of the request counter. Gate span codes come from the profiler's gate enum. The mobile sample kind and action code use the shared Rust enum discriminants.
 
-Run `cargo kani -p ardia-flight-recorder` for the symbolic bounds, representation and overwrite checks. The overwrite model explicitly schedules four reader loads against four writer steps. Rust tests also exercise live producers. Run `cargo test --release -p ardia-flight-recorder million_writes -- --nocapture` separately for the one-million-write measurement.
+Run `cargo kani -p ardios-flight-recorder` for the symbolic bounds, representation and overwrite checks. The overwrite model explicitly schedules four reader loads against four writer steps. Rust tests also exercise live producers. Run `cargo test --release -p ardios-flight-recorder million_writes -- --nocapture` separately for the one-million-write measurement.

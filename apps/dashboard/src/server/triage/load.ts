@@ -13,7 +13,7 @@ function requestAggregates(db: string) {
 }
 
 async function lastSync(signal?: AbortSignal) {
-  const rows = await triageRows(`SELECT value FROM ${triageDatabase()}.ardia_state FINAL WHERE key = 'ch_last_sync'`, signal);
+  const rows = await triageRows(`SELECT value FROM ${triageDatabase()}.ardios_state FINAL WHERE key = 'ch_last_sync'`, signal);
   return time(String(rows[0]?.value ?? "").replace("T", " ").replace("Z", ""));
 }
 
