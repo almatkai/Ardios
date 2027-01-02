@@ -713,7 +713,7 @@ internal fun ClearDataPane(browser: Browser, syncOffered: Boolean, done: () -> U
 
 private val aboutLinks = listOf(
     Triple("ardia.dev", "https://ardia.dev", ArdiaSymbols.globe to SettingsBadgeTints.teal),
-    Triple("Release Notes", "https://ardia.dev/release-notes", ArdiaSymbols.sparkles to SettingsBadgeTints.purple),
+    Triple("Release Notes", "https://github.com/almatkai/ardia/releases", ArdiaSymbols.sparkles to SettingsBadgeTints.purple),
     Triple("Source Code", "https://github.com/ardia-browser/ardia", ArdiaSymbols.chevronLeftForwardslashChevronRight to SettingsBadgeTints.blue),
 )
 

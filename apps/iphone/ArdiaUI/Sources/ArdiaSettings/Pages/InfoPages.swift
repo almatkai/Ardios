@@ -102,7 +102,7 @@ struct AboutPage: View {
       }
       Section {
         ExternalLinkRow(title: "ardia.dev", systemImage: "globe") { actions.run(.openInNewTab("https://ardia.dev")) }
-        ExternalLinkRow(title: String(localized: "Release Notes"), systemImage: "doc.text.fill") { actions.run(.openInNewTab("https://ardia.dev/release-notes")) }
+        ExternalLinkRow(title: String(localized: "Release Notes"), systemImage: "doc.text.fill") { actions.run(.openInNewTab("https://github.com/almatkai/ardia/releases")) }
         ExternalLinkRow(title: String(localized: "Source Code"), systemImage: "chevron.left.forwardslash.chevron.right") { actions.run(.openInNewTab("https://github.com/ardia-browser/ardia")) }
       } footer: {
         Text("No account needed. Data stays on your devices and in iCloud Drive.")
