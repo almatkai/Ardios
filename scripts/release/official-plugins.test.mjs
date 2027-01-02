@@ -190,9 +190,9 @@ test("a plugin folder with a .. member, or a plugin.json that's missing, older t
 test("the program registry is the pin's reservations and legacy installs, with or without anything installed", () => {
   const LEGACY = [{ owner: "cli", program: "ardia", root: "Library/Application Support/Ardia/CLI", current: "current" }];
   const registry = JSON.parse(run(["registry"]));
-  assert.deepEqual(registry, { version: 1, claims: { ardia: "cli" }, legacyInstalls: LEGACY });
+  assert.deepEqual(registry, { version: 1, claims: { ardia: "cli", ardios: "cli" }, legacyInstalls: LEGACY });
   run(["verify-registry", JSON.stringify(registry)]);
-  assert.match(run(["verify-registry", JSON.stringify({ ...registry, claims: {} })], { ok: false }), /lost the pin's reservation of ardia/);
+  assert.match(run(["verify-registry", JSON.stringify({ ...registry, claims: {} })], { ok: false }), /lost the pin's reservation of ardi(a|os)/);
   assert.match(run(["verify-registry", JSON.stringify({ ...registry, legacyInstalls: [] })], { ok: false }), /doesn't match/);
   const dir = testFolder("ac-registry-");
   const unpublished = structuredClone(realPin);

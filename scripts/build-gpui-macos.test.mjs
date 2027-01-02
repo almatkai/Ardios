@@ -512,7 +512,7 @@ test("real release packaging copies Assets.car and AppIcon.icns and sets both ic
   const resources = join(app, "Contents/Resources");
   assert.equal(readFileSync(join(resources, "Assets.car"), "utf8"), "fake-car-AppIcon");
   assert.equal(readFileSync(join(resources, "AppIcon.icns"), "utf8"), "fake-icns-AppIcon");
-  assert.equal(plistValue(app, "CFBundleDisplayName"), "Ardia");
+  assert.equal(plistValue(app, "CFBundleDisplayName"), "Ardios");
   assert.equal(plistValue(app, "CFBundleIconFile"), "AppIcon");
   assert.equal(plistValue(app, "CFBundleIconName"), "AppIcon");
 });
