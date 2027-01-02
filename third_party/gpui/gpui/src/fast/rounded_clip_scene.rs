@@ -29,6 +29,7 @@ pub(crate) fn compile(scene: &mut Scene) {
     if !scene.composites_without_effects()
         || crate::fast::layers::scene::holds_composited_effects(&scene.paint_operations)
     {
+        round_quads_filling_their_clip(scene);
         return;
     }
     // The platform reads the original placements for layout, stacking, and
@@ -198,6 +199,51 @@ pub(crate) fn compile(scene: &mut Scene) {
     scene.fast_rounded_clip.compiled = true;
 }
 
+fn round_quads_filling_their_clip(scene: &mut Scene) {
+    let mut rounded = Vec::new();
+    for scope in &scene.fast_rounded_clip.scopes {
+        let radii = scope
+            .shape
+            .radii
+            .map(|radius| ScaledPixels(radius.width.0.min(radius.height.0)));
+        let painted = scene
+            .paint_operations
+            .get(scope.operations.clone())
+            .unwrap_or_default();
+        rounded.extend(painted.iter().filter_map(|operation| match operation {
+            PaintOperation::Primitive(crate::Primitive::Quad(quad))
+                if is_square(quad) && fills(quad, &scope.shape) =>
+            {
+                Some((quad.bounds, quad.background, radii))
+            }
+            _ => None,
+        }));
+    }
+    if rounded.is_empty() {
+        return;
+    }
+    for quad in scene.quads.iter_mut().filter(|quad| is_square(quad)) {
+        if let Some((_, _, radii)) = rounded.iter().find(|(bounds, background, _)| {
+            *bounds == quad.bounds && *background == quad.background
+        }) {
+            quad.corner_radii = *radii;
+        }
+    }
+}
+
+fn is_square(quad: &crate::Quad) -> bool {
+    quad.corner_radii == crate::Corners::default()
+}
+
+fn fills(quad: &crate::Quad, shape: &Shape) -> bool {
+    let near = |a: ScaledPixels, b: ScaledPixels| (a.0 - b.0).abs() < 1.;
+    let (drawn, clip) = (quad.bounds, shape.bounds);
+    near(drawn.left(), clip.left())
+        && near(drawn.top(), clip.top())
+        && near(drawn.right(), clip.right())
+        && near(drawn.bottom(), clip.bottom())
+}
+
 fn current<'a>(root: &'a mut Scene, stack: &'a mut [LayerContent]) -> &'a mut Scene {
     match stack.last_mut() {
         Some(content) => content.scene_mut().expect("private clip"),
@@ -314,6 +360,76 @@ mod tests {
         scene.clear();
         assert_eq!(scene.traffic_lights, None);
         assert_eq!(scene.client_corner_radii, Corners::default());
+    }
+
+    #[test]
+    fn a_fill_keeps_its_clips_corners_while_a_blur_shows_elsewhere() {
+        let rect = |x: f32, y: f32, side: f32| Bounds {
+            origin: point(ScaledPixels(x), ScaledPixels(y)),
+            size: size(ScaledPixels(side), ScaledPixels(side)),
+        };
+        let panel = rect(0., 0., 64.);
+        let radius = size(ScaledPixels(12.), ScaledPixels(12.));
+        let square = size(ScaledPixels(0.), ScaledPixels(0.));
+        let radii = Corners {
+            top_left: radius,
+            top_right: radius,
+            bottom_right: square,
+            bottom_left: square,
+        };
+        let fill = |bounds: Bounds<ScaledPixels>, hue: f32| Quad {
+            bounds,
+            content_mask: ContentMask { bounds },
+            background: crate::hsla(hue, 1., 0.5, 0.5).into(),
+            ..Default::default()
+        };
+        let mut scene = Scene::default();
+        scene.insert_primitive(fill(panel, 0.1));
+        record(
+            &mut scene,
+            ClipOperation::Begin(Shape {
+                bounds: panel,
+                radii,
+            }),
+        );
+        scene.insert_primitive(fill(rect(0.4, 0., 64.), 0.3));
+        scene.insert_primitive(fill(rect(8., 8., 20.), 0.5));
+        record(&mut scene, ClipOperation::End);
+        crate::fast::layers::scene::insert_effect(
+            &mut scene,
+            &PaintOperation::VisualEffect(crate::VisualEffectRegion {
+                id: 1,
+                order: 0,
+                bounds: rect(100., 100., 40.),
+                content_mask: rect(0., 0., 200.),
+                continuous: false,
+                corner_radii: Corners::default(),
+                material: crate::VisualEffectMaterial::Sidebar,
+                blending: crate::VisualEffectBlending::WithinWindow,
+                state: crate::VisualEffectState::Active,
+                emphasized: false,
+                appearance: crate::BackdropAppearance::System,
+                layers: None,
+                alpha: 1.,
+                triangle: None,
+            }),
+            crate::Point::default(),
+        );
+        scene.finish();
+
+        assert!(!scene.fast_rounded_clip.compiled);
+        let drawn = |hue: f32| {
+            let background = crate::hsla(hue, 1., 0.5, 0.5).into();
+            scene
+                .quads
+                .iter()
+                .find(|quad| quad.background == background)
+                .unwrap()
+                .corner_radii
+        };
+        assert_eq!(drawn(0.3), radii.map(|radius| radius.width));
+        assert_eq!(drawn(0.1), Corners::default(), "painted outside the clip");
+        assert_eq!(drawn(0.5), Corners::default(), "smaller than the clip");
     }
 
     #[test]
