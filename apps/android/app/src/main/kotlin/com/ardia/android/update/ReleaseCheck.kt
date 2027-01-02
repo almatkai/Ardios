@@ -164,7 +164,7 @@ object ReleaseCheck {
         val version = releaseOfDownloadUrl(offer.downloadUrl) ?: return null
         if (offer.version != version.text || offer.checksumUrl != apkChecksumUrl(version)) return null
         val sha256 = offer.sha256?.takeIf { SHA256.matches(it) }
-        return DownloadRequest(apkDownloadUrl(version), apkChecksumUrl(version), apkName(version), "Ardia ${version.text}", version, sha256)
+        return DownloadRequest(apkDownloadUrl(version), apkChecksumUrl(version), apkName(version), "Ardios ${version.text}", version, sha256)
     }
 
     fun assetDigest(value: Any?): String? = (value as? String)?.let { ASSET_DIGEST.matchEntire(it)?.groupValues?.get(1) }
@@ -297,7 +297,7 @@ object ReleaseCheck {
         return now >= nextAt
     }
 
-    fun updateReadyMessage(offer: OfferedRelease) = "Ardia ${offer.version} is ready to install"
+    fun updateReadyMessage(offer: OfferedRelease) = "Ardios ${offer.version} is ready to install"
 
     private const val TRY_AGAIN = "Try again"
 
@@ -307,23 +307,23 @@ object ReleaseCheck {
         if (offer != null && status != UpdateStatus.Current) {
             val v = offer.version
             return when (handoff) {
-                UpdateHandoff.Downloading -> UpdateRow("Downloading Ardia $v…", progressDetail(progress), null, UpdateRowAction.None)
-                UpdateHandoff.Verifying -> UpdateRow("Checking Ardia $v…", null, null, UpdateRowAction.None)
+                UpdateHandoff.Downloading -> UpdateRow("Downloading Ardios $v…", progressDetail(progress), null, UpdateRowAction.None)
+                UpdateHandoff.Verifying -> UpdateRow("Checking Ardios $v…", null, null, UpdateRowAction.None)
                 UpdateHandoff.Ready -> UpdateRow(updateReadyMessage(offer), null, "Install", UpdateRowAction.Install)
                 UpdateHandoff.Installing -> UpdateRow(updateReadyMessage(offer), "Confirm in Android’s installer.", null, UpdateRowAction.None)
-                UpdateHandoff.NeedsPermission -> UpdateRow("Allow Ardia to install apps", null, "Open settings", UpdateRowAction.Permission)
+                UpdateHandoff.NeedsPermission -> UpdateRow("Allow Ardios to install apps", null, "Open settings", UpdateRowAction.Permission)
                 UpdateHandoff.Failed -> UpdateRow("The download didn’t finish", null, TRY_AGAIN, UpdateRowAction.Download)
                 UpdateHandoff.Refused -> UpdateRow("The download didn’t match the release", null, TRY_AGAIN, UpdateRowAction.Download)
                 UpdateHandoff.Unchecked -> UpdateRow("Couldn’t check the download", null, TRY_AGAIN, UpdateRowAction.Install)
                 UpdateHandoff.Unprepared -> UpdateRow("Couldn’t prepare the update", null, TRY_AGAIN, UpdateRowAction.Install)
                 UpdateHandoff.InstallFailed -> UpdateRow("Couldn’t install the update", null, TRY_AGAIN, UpdateRowAction.Install)
                 UpdateHandoff.Unavailable -> UpdateRow("Couldn’t start the download", null, "Copy link", UpdateRowAction.Copy)
-                else -> UpdateRow("Ardia $v is available", null, "Download", UpdateRowAction.Download)
+                else -> UpdateRow("Ardios $v is available", null, "Download", UpdateRowAction.Download)
             }
         }
         return when (status) {
             UpdateStatus.Checking -> UpdateRow("Checking for updates…", null, null, UpdateRowAction.None)
-            UpdateStatus.Current -> UpdateRow("Ardia is up to date", null, "Check", UpdateRowAction.Check)
+            UpdateStatus.Current -> UpdateRow("Ardios is up to date", null, "Check", UpdateRowAction.Check)
             UpdateStatus.Incomplete, UpdateStatus.Failed -> UpdateRow("Couldn’t check for updates", null, TRY_AGAIN, UpdateRowAction.Check)
             else -> UpdateRow("Check for updates", null, null, UpdateRowAction.Check)
         }

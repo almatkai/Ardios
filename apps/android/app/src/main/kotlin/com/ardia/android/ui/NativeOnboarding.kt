@@ -591,11 +591,11 @@ private fun ColumnScope.DefaultBrowser(advance: () -> Unit) {
         ) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnboardingLayout.browserWordsGap), horizontalAlignment = Alignment.CenterHorizontally) {
                 Heading(
-                    AnnotatedString(if (status.isDefault) "Ardia is your default browser" else "Make Ardia your default browser"),
+                    AnnotatedString(if (status.isDefault) "Ardios is your default browser" else "Make Ardios your default browser"),
                     TextStyle(fontSize = 28.sp, lineHeight = 34.sp),
                 )
                 Text(
-                    if (status.isDefault) "Links from other apps open in Ardia." else "Open links from other apps in Ardia.",
+                    if (status.isDefault) "Links from other apps open in Ardios." else "Open links from other apps in Ardios.",
                     modifier = Modifier.fillMaxWidth(),
                     style = TextStyle(fontSize = 17.sp, lineHeight = 22.sp),
                     color = scheme.onSurfaceVariant,
@@ -603,7 +603,7 @@ private fun ColumnScope.DefaultBrowser(advance: () -> Unit) {
                 )
             }
             if (action != null) {
-                val second = if (status.canAsk) "Select Ardia" else "Choose Browser app"
+                val second = if (status.canAsk) "Select Ardios" else "Choose Browser app"
                 OnboardingList(listOf(ListRow("1. Tap “$action”"), ListRow("2. $second")))
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnboardingLayout.actionsGap)) {

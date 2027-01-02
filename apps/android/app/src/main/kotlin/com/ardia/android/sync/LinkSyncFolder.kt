@@ -63,10 +63,10 @@ data class LinkPlace(val address: String, val server: String, val isComputer: Bo
 }
 
 internal fun linkProblem(error: SyncLinkException): String = when (error) {
-    is SyncLinkException.BadCode -> "Ardia can’t read this code. Make a new one and scan it."
+    is SyncLinkException.BadCode -> "Ardios can’t read this code. Make a new one and scan it."
     is SyncLinkException.Expired -> "This code was already used or has expired. Make a new one and scan it."
     is SyncLinkException.Declined -> "The request wasn’t approved. Make a new code to try again."
     is SyncLinkException.Removed -> "This phone was removed. Scan a new code to connect it again."
     is SyncLinkException.Full -> "Too many devices are connected. Remove one first."
-    is SyncLinkException.Unreachable -> "Ardia can’t reach it. Make sure it’s on and connected to the internet."
+    is SyncLinkException.Unreachable -> "Ardios can’t reach it. Make sure it’s on and connected to the internet."
 }

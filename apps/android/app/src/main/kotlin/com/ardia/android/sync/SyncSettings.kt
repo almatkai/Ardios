@@ -724,10 +724,10 @@ private fun DeviceRow(device: ViewDevice, now: Long) {
 }
 
 private fun healthAdvice(health: SyncHealth, drive: Boolean, link: LinkPlace?): String? = when (health) {
-    SyncHealth.FolderProblem -> if (link != null) "This phone was removed or lost its key. Make a new code and scan it." else if (drive) "Ardia can’t open Google Drive. Tap Google Drive below and choose your computer’s Google account." else "Ardia can’t open the sync folder. Choose it again below."
+    SyncHealth.FolderProblem -> if (link != null) "This phone was removed or lost its key. Make a new code and scan it." else if (drive) "Ardios can’t open Google Drive. Tap Google Drive below and choose your computer’s Google account." else "Ardios can’t open the sync folder. Choose it again below."
     SyncHealth.NeedsReset -> "This phone’s sync data can’t be read. Stop syncing, then connect again with your recovery phrase."
     SyncHealth.ChainMissing -> if (link != null) "There’s no sync data there yet. Turn on sync on your computer." else if (drive) "Your computer’s sync data is gone from Google Drive. Turn sync back on on your computer, or choose where it syncs now." else "Your computer’s sync data is gone from this folder. Turn sync back on on your computer, or choose the folder it uses now."
-    SyncHealth.Offline -> if (link?.isComputer == true) "Your computer has to be on, awake, and running Ardia. Changes wait here until then." else "Ardia will try again in a minute."
+    SyncHealth.Offline -> if (link?.isComputer == true) "Your computer has to be on, awake, and running Ardios. Changes wait here until then." else "Ardios will try again in a minute."
     else -> null
 }
 

@@ -297,7 +297,7 @@ class AndroidSync(
             Arrays.fill(key, 0)
             if (place == null || !kept) {
                 paired.secret?.let { Arrays.fill(it, 0) }
-                fail("Ardia couldn’t finish connecting. Try again.")
+                fail("Ardios couldn’t finish connecting. Try again.")
                 return
             }
             paired.secret?.let { secret ->
@@ -383,13 +383,13 @@ class AndroidSync(
                 false
             }
         }
-        if (!kept) return fail("Ardia can’t keep access to this folder. Choose another.")
+        if (!kept) return fail("Ardios can’t keep access to this folder. Choose another.")
         stateFlow.update { it.copy(connecting = true, problem = null) }
         try {
             val place = io { DocumentSyncFolder.locate(resolver, tree) }
             if (place == null) {
                 releaseUnless(tree)
-                return fail("Ardia can’t read this folder. Choose another.")
+                return fail("Ardios can’t read this folder. Choose another.")
             }
             return connect(SyncLocation.Folder(place), beganPaired)
         } finally {
@@ -488,7 +488,7 @@ class AndroidSync(
                 SyncKeyRead.Missing, SyncKeyRead.Damaged -> {
                     discard(location)
                     showHealth(SyncHealth.NeedsReset)
-                    return fail("Ardia lost this phone’s sync key. Stop syncing, then connect again with your recovery phrase.")
+                    return fail("Ardios lost this phone’s sync key. Stop syncing, then connect again with your recovery phrase.")
                 }
             }
         }
@@ -510,7 +510,7 @@ class AndroidSync(
         val pairing = stateFlow.value.pairing ?: return false
         if (name == pairing.deviceName) return false
         val updated = pairing.copy(deviceName = name)
-        if (!io { pairingStore.save(updated) }) return fail("Ardia couldn’t save the new name. Try again.")
+        if (!io { pairingStore.save(updated) }) return fail("Ardios couldn’t save the new name. Try again.")
         stateFlow.update { it.copy(pairing = updated) }
         return true
     }
@@ -670,7 +670,7 @@ class AndroidSync(
                     Arrays.fill(key.entropy, 0)
                     val problem = when {
                         pairing.usesLink -> LINK_LOST
-                        !pairing.usesDrive -> "Ardia lost access to the sync folder. Choose it again."
+                        !pairing.usesDrive -> "Ardios lost access to the sync folder. Choose it again."
                         DriveAuthorization.configured -> DRIVE_RECONNECT
                         else -> DRIVE_NOT_BUILT
                     }
@@ -1038,7 +1038,7 @@ class AndroidSync(
         retirePending()
         stateFlow.value.legacySyncProblem?.let { discard(location); return fail(it) }
         val previous = stateFlow.value.pairing
-        val localState = stateStore() ?: return fail("Ardia couldn’t finish connecting. Try again.")
+        val localState = stateStore() ?: return fail("Ardios couldn’t finish connecting. Try again.")
         val paired = io {
             val deviceId = try {
                 syncNewDeviceId()
@@ -1076,7 +1076,7 @@ class AndroidSync(
         }
         if (paired == null) {
             discard(location)
-            return fail("Ardia couldn’t finish connecting. Try again.")
+            return fail("Ardios couldn’t finish connecting. Try again.")
         }
         val copy = entropy.copyOf()
         forgetPhrase()
@@ -1102,7 +1102,7 @@ class AndroidSync(
         if (!io { pairingStore.save(updated) }) {
             Arrays.fill(entropy, 0)
             discard(location)
-            return fail("Ardia couldn’t save the folder. Try again.")
+            return fail("Ardios couldn’t save the folder. Try again.")
         }
         if (restarting) {
             cancelCycle()
@@ -1242,7 +1242,7 @@ class AndroidSync(
         return when (check) {
             FolderCheck.MATCHES, FolderCheck.NO_SYNC_DATA -> null
             FolderCheck.MISMATCH -> "This folder belongs to a different recovery phrase."
-            FolderCheck.UNAVAILABLE -> "Ardia can’t read this folder. Make sure it’s on this phone."
+            FolderCheck.UNAVAILABLE -> "Ardios can’t read this folder. Make sure it’s on this phone."
         }
     }
 

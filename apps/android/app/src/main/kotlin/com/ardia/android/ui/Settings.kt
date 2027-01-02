@@ -69,7 +69,7 @@ internal enum class SettingsPane(val title: String) {
     BrowseForMe("Browse for Me"),
     PinchToSummarize("Pinch to Summarize"),
     ClearData("Clear Browsing Data"),
-    About("About Ardia"),
+    About("About Ardios"),
     Licenses("Open Source Licenses"),
     WhatsSent(TelemetryWords.whatsSent),
     AppIcon(AppIconWords.title),

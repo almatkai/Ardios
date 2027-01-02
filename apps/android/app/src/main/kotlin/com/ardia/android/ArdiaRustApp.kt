@@ -149,7 +149,7 @@ class ArdiaRustApp : Application(), SyncOwner {
         browser.blocking.startBackgroundWork()
         browser.reading.warmUp(this, store)
         if (store.expoUpgrade.expoDataLeftBehind) {
-            browser.notice("Ardia couldn’t import your previous browser data. The original files are still on this phone.")
+            browser.notice("Ardios couldn’t import your previous browser data. The original files are still on this phone.")
         }
         val deviceName = withContext(Dispatchers.IO) {
             Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
