@@ -553,34 +553,86 @@ fn dev_build_gate_catches_debug_and_release_mode_dev_bundles() {
         true,
         true,
         Some(RELEASE_BUNDLE_ID),
-        Some("0.2.50")
+        Some("0.2.50"),
+        None
     ));
     assert!(is_dev_build_for(
         false,
         true,
         Some(DEV_BUNDLE_ID),
-        Some("0.2.50")
+        Some("0.2.50"),
+        None
     ));
     assert!(is_dev_build_for(
         false,
         true,
         Some("com.ardia.browser.dev"),
-        Some("0.2.50")
+        Some("0.2.50"),
+        None
     ));
-    assert!(is_dev_build_for(false, true, None, Some("0.2.50")));
+    assert!(is_dev_build_for(false, true, None, Some("0.2.50"), None));
     assert!(!is_dev_build_for(
         false,
         true,
         Some(RELEASE_BUNDLE_ID),
+        None,
         None
     ));
-    assert!(is_dev_build_for(false, false, None, None));
-    assert!(is_dev_build_for(false, false, None, Some("  ")));
+    assert!(is_dev_build_for(false, false, None, None, None));
+    assert!(is_dev_build_for(false, false, None, Some("  "), None));
     assert!(!is_dev_build_for(
         false,
         false,
         None,
-        Some("0.2.50-nightly.3")
+        Some("0.2.50-nightly.3"),
+        None
+    ));
+}
+
+#[test]
+fn a_released_ardios_on_the_dev_bundle_id_is_not_a_dev_build() {
+    let ardios = Some("Ardios");
+    assert!(!is_dev_build_for(
+        false,
+        true,
+        Some(DEV_BUNDLE_ID),
+        Some("0.4.2-nightly.1"),
+        ardios
+    ));
+    assert!(!is_dev_build_for(
+        false,
+        true,
+        Some(DEV_BUNDLE_ID),
+        Some("0.4.1"),
+        ardios
+    ));
+    assert!(is_dev_build_for(
+        false,
+        true,
+        Some(DEV_BUNDLE_ID),
+        None,
+        ardios
+    ));
+    assert!(is_dev_build_for(
+        false,
+        true,
+        Some(DEV_BUNDLE_ID),
+        Some(" "),
+        ardios
+    ));
+    assert!(is_dev_build_for(
+        false,
+        true,
+        Some(DEV_BUNDLE_ID),
+        Some("0.4.1"),
+        Some(" ")
+    ));
+    assert!(is_dev_build_for(
+        true,
+        true,
+        Some(DEV_BUNDLE_ID),
+        Some("0.4.1"),
+        ardios
     ));
 }
 

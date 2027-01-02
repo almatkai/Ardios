@@ -123,23 +123,31 @@ pub fn is_dev_build_for(
     macos: bool,
     bundle_id: Option<&str>,
     release_version: Option<&str>,
+    brand: Option<&str>,
 ) -> bool {
     if debug {
         return true;
     }
+    let stamped = release_version.is_some_and(|v| !v.trim().is_empty());
     if macos {
-        bundle_id != Some(RELEASE_BUNDLE_ID)
+        let ardios = stamped && brand.is_some_and(|b| !b.trim().is_empty());
+        bundle_id != Some(RELEASE_BUNDLE_ID) && !ardios
     } else {
-        release_version.is_none_or(|v| v.trim().is_empty())
+        !stamped
     }
 }
 
 pub fn is_dev_build() -> bool {
+    let macos = OsKind::current().is_mac();
+    let brand = macos
+        .then(|| crate::updater::platform::info_string("ArdiaBrandName"))
+        .flatten();
     is_dev_build_for(
         cfg!(debug_assertions),
-        OsKind::current().is_mac(),
+        macos,
         main_bundle_id().as_deref(),
         option_env!("ARDIA_RELEASE_VERSION"),
+        brand.as_deref(),
     )
 }
 
