@@ -14,7 +14,7 @@ This is **Ardios**, the owner's fork of Ardia. Always talk about the product as 
 | Release notes | `https://github.com/almatkai/Ardios/releases/tag/ardios-v<version>`, opened in a tab after each update | `ardia.dev/release-notes` |
 | Version | `ardios.env` | `version.env` |
 
-- Crates in `crates/` are `ardios-*` here and `ardia-*` upstream: merge upstream with `scripts/ardios-rename.py --merge <ref>` (`.agents/guides/ardios-rename.md`). `packages/core-rs`, the `ardia` CLI, `ARDIA_*` and ArdiaCore keep their names.
+- Crates in `crates/` are `ardios-*` here and `ardia-*` upstream: merge upstream with `scripts/ardios-rename.py --merge <ref>` (`.agents/guides/ardios-rename.md`). `packages/core-rs`, `ARDIA_*` and ArdiaCore keep their names; `ardios` is an alias of the `ardia` CLI.
 - These names stay as they are, on purpose and for good: the bundle id `dev.ardia.browser`, the profile data folders and the Keychain item "Ardia Safe Storage". Changing them would break updates for installed copies, lose saved passwords and cookies, and reset macOS permissions.
 - Mac releases are signed with the owner's identity (`ARDIOS_MAC_IDENTITY` in `ardios.env`), never ad hoc, so keychain access survives updates. A signed Ardios still runs Chromium on the mock keychain on purpose: every saved cookie and password is sealed with its key (#113).
 - Guides and skills that name upstream things (ardia.dev, `scripts/release.sh`, the `release` and `stats` skills, upstream issues) describe upstream Ardia. In Ardios, follow this section and `ardios-release-train` instead.

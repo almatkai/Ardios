@@ -270,18 +270,39 @@ impl Linker {
         let adoption = official
             .then(|| self.legacy_install(&request.id, &catalog))
             .flatten();
-        let declared = programs_of(&request.manifest);
-        let linked = programs::install_adopting(
-            &request.id,
-            &request.dir,
-            &folder_id,
-            &approved,
-            version,
-            &declared,
-            &places,
-            adoption.as_ref(),
-            pinned.clone(),
-        )?;
+        let install = |programs: &[Program]| {
+            programs::install_adopting(
+                &request.id,
+                &request.dir,
+                &folder_id,
+                &approved,
+                version,
+                programs,
+                &places,
+                adoption.as_ref(),
+                pinned.clone(),
+            )
+        };
+        let mut declared = programs_of(&request.manifest);
+        let ardios = official
+            .then(|| programs::ardios_beside(&request.id, &declared))
+            .flatten();
+        let with_ardios = match ardios {
+            Some(ardios) => {
+                let both = [declared.as_slice(), &[ardios]].concat();
+                let linked = install(&both)?;
+                let kept_out = linked.refused.contains_key(programs::ARDIOS);
+                (!kept_out).then_some((both, linked))
+            }
+            None => None,
+        };
+        let linked = match with_ardios {
+            Some((both, linked)) => {
+                declared = both;
+                linked
+            }
+            None => install(&declared)?,
+        };
         if linked.adoption == Adoption::Busy {
             return Err(ADOPTION_BUSY.into());
         }

@@ -15,6 +15,18 @@ add no conflicts. It stops before committing: resolve what is left, `git add`, t
 normal merge commit with their commit as the second parent. A plain `git merge` instead conflicts in almost every file
 both sides touched. A new upstream crate gets its Ardios name by adding it to `CRATES` in the script.
 
+## The command and the variables
+
+Both names work, and the old one stays for good.
+
+- `ardios` and `ardia` are one command (`spec/cli.md`).
+- The app reads `ARDIA_<NAME>`, and takes `ARDIOS_<NAME>` for it at the start of a launch: `main` on a Mac
+  (`crates/ardios-app/src/env_names.rs`) and `scripts/linux/ardia-launch` on Linux. When both are set, `ARDIA_` wins, so
+  a test launch that names its scratch folder never opens another one. Read and document variables as `ARDIA_`.
+- On Windows only `ARDIA_` works. The engine there reads `ARDIA_DATA_DIR` before the app starts, so taking the new name
+  only in the app would give the app and the engine different profiles.
+- The command itself and the scripts read only `ARDIA_`.
+
 ## Names that stay
 
 - **What the engine is built from**: `engine/`, `scripts/windows/engine/` and `packages/core-rs` (the crates

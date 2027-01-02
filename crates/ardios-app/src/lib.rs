@@ -66,6 +66,7 @@ mod easels;
 pub mod engine_cli_counts;
 mod engine_mute;
 mod engine_zoom;
+pub mod env_names;
 pub mod events_pump;
 pub mod extension_package;
 mod extension_window_requests;

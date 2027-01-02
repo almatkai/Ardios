@@ -72,7 +72,8 @@
         "commandLine"
       ],
       "reservedPrograms": [
-        "ardia"
+        "ardia",
+        "ardios"
       ],
       "example": "ardia tabs"
     }

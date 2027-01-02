@@ -375,6 +375,13 @@ test("ARDIA_OZONE_PLATFORM chooses the platform when no switch does, and anythin
   assert.deepEqual(launch(t, [], { ...app, env: { ARDIA_OZONE_PLATFORM: "Wayland" } }), ["browser --ozone-platform=x11"]);
 });
 
+test("a variable named ARDIOS_ works like its ARDIA_ one, which wins when both are set", (t) => {
+  const app = { appLibrary: true, sharedWayland: true };
+  assert.deepEqual(launch(t, [], { ...app, env: { ...WAYLAND_SESSION, ARDIOS_OZONE_PLATFORM: "x11" } }), ["browser --ozone-platform=x11"]);
+  assert.deepEqual(launch(t, [], { ...app, env: { ARDIOS_OZONE_PLATFORM: "x11", ARDIA_OZONE_PLATFORM: "wayland" } }), SHARED);
+  assert.deepEqual(launch(t, [], { ...app, env: { ...WAYLAND_SESSION, ARDIOS_: "x", ARDIOS_OZONE_PLATFORM: "two words; $(false)" } }), SHARED);
+});
+
 test("a Wayland platform chosen by switch or ARDIA_OZONE_PLATFORM shares the display only when the engine ships its libwayland", (t) => {
   const unshared = ["browser --ozone-platform=wayland"];
   for (const sharedWayland of [false, true]) {

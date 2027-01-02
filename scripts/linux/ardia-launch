@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -u
+for name in "${!ARDIOS_@}"; do
+  read_as="ARDIA_${name#ARDIOS_}"
+  [[ "$read_as" == ARDIA_ || -n "${!read_as+set}" ]] || export "$read_as=${!name}"
+done
 here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 browser="$here/ardia"
 helper="$here/chrome-sandbox"

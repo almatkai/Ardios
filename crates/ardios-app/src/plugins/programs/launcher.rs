@@ -1,11 +1,15 @@
 use std::path::PathBuf;
 
 use super::{
-    Bin, CURRENT, Cause, LinkedOne, Places, Program, Refusal, Seen, commit_link, os, pointer,
-    refusal,
+    ARDIA, ARDIOS, Bin, CURRENT, Cause, LinkedOne, Places, Program, Refusal, Seen, commit_link, os,
+    pointer, refusal,
 };
 
 pub(super) const BROWSER: &str = ".browser-launcher";
+
+fn reached_by(name: &str) -> &str {
+    if name == ARDIOS { ARDIA } else { name }
+}
 
 pub(super) fn target(program: &Program, plugin: &str, places: &Places) -> PathBuf {
     places
@@ -32,7 +36,7 @@ pub(super) fn commit(
     };
     if places.confined.is_none()
         && plugin == "cli"
-        && let Some(launcher) = os::browser_launcher(&places.shadowable, &program.name)
+        && let Some(launcher) = os::browser_launcher(&places.shadowable, reached_by(&program.name))
     {
         let store = places.plugin_store(plugin);
         let path = store.join(BROWSER);

@@ -357,13 +357,19 @@ fn removes_through_v3(route: &Route<'_>, bench: &Bench) {
     assert_eq!(detail.version.as_deref(), Some("1.0.0"));
     assert_eq!(detail.programs, vec!["ardia".to_owned()]);
     assert!(detail.official && detail.active);
-    assert_eq!(
-        route.linked_programs("cli"),
-        vec![LinkedProgram {
-            program: "ardia".into(),
+    let commands: &[&str] = if cfg!(windows) {
+        &["ardia"]
+    } else {
+        &["ardia", "ardios"]
+    };
+    let linked: Vec<LinkedProgram> = commands
+        .iter()
+        .map(|program| LinkedProgram {
+            program: (*program).into(),
             version: Some("1.0.0".into()),
-        }]
-    );
+        })
+        .collect();
+    assert_eq!(route.linked_programs("cli"), linked);
     let identity = route.removal_identity("cli").unwrap();
     assert!(identity.folder_id.starts_with("v3:"), "{identity:?}");
     assert!(std::fs::symlink_metadata(launcher(&bench.scratch, "ardia")).is_ok());
@@ -530,7 +536,7 @@ fn official_update_with_changed_manifest_relinks_instead_of_looping_on_unreviewe
         matches!(
             manager.programs().state("cli"),
             Some(LinkState::Linked { ref linked, ref version, .. })
-                if linked == &["ardia"] && version.starts_with("0.11.0-")
+                if linked[0] == "ardia" && version.starts_with("0.11.0-")
         ),
         "unexpected state: {:?}",
         manager.programs().state("cli")
@@ -581,7 +587,7 @@ fn startup_heals_verified_official_plugin_with_stale_approved_hash() {
         matches!(
             second.programs().state("cli"),
             Some(LinkState::Linked { ref linked, ref version, .. })
-                if linked == &["ardia"] && version.starts_with("0.11.0-")
+                if linked[0] == "ardia" && version.starts_with("0.11.0-")
         ),
         "unexpected state: {:?}",
         second.programs().state("cli")

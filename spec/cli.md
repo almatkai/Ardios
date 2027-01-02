@@ -36,6 +36,10 @@ is what Ardia does for it: how it ships, how it's installed, and the contract th
   `HKCU\Environment`, so a program started afterwards finds the real `ardia.exe`. The `.cmd` launcher in
   `<data folder>\bin` stays off PATH: `cmd.exe` would run whatever follows `&` in a URL passed to it. Uninstalling
   removes the junction and the PATH entry. Isolated instances never touch PATH.
+- **`ardios`** is the same command under this browser's name. On a Mac and on Linux the app links it beside `ardia`, to
+  the same program, for the official Command Line plugin only. An `ardios` that is someone else's stays, and never
+  holds back `ardia` or its updates. Windows has only `ardia`, because the folder on PATH holds the plugin's own files:
+  `ardios` comes there once the plugin ships an `ardios.exe`.
 - **`apps/cli/install.sh`** is the one file of the command kept here: the engine's Linux packaging test
   (`engine/patches/build/tests/test_linux_release.py`) reads it, and moving it would change the engine key. It is a copy
   of the pinned release's `install.sh`; when the engine is next rebuilt, that test can read the fetched installer and
