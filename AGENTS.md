@@ -1,6 +1,22 @@
 # AGENTS.md
 
-Ardia is a browser for macOS, Windows, Linux, iOS and Android: a GPUI/Rust desktop app in `crates/`, the ArdiaCore Chromium framework in `engine/`, native phone apps in `apps/iphone/` and `apps/android/`, shared cores in `packages/`.
+Ardios is a browser for macOS, Windows, Linux, iOS and Android: a GPUI/Rust desktop app in `crates/`, the ArdiaCore Chromium framework in `engine/`, native phone apps in `apps/iphone/` and `apps/android/`, shared cores in `packages/`.
+
+## This Repo Is Ardios
+
+This is **Ardios**, the owner's fork of Ardia. Always talk about the product as Ardios, and ship it as Ardios.
+
+| What | Ardios (this repo) | Upstream Ardia (not ours) |
+| --- | --- | --- |
+| Repository | `almatkai/Ardios` (`origin`; the old name `almatkai/ardia` redirects) | `ardia-browser/ardia` (`upstream`, fetch only) |
+| Pull requests | `gh pr create -R almatkai/Ardios --draft --base "$(scripts/ardios-release-branch.sh current)"` | never open, comment or push there |
+| Releases | `scripts/ardios-release.sh`, tags `ardios-v<version>`, skill `ardios-release-train` | `scripts/release.sh`, tags `v<version>`, skill `release` |
+| Release notes | `https://github.com/almatkai/Ardios/releases/tag/ardios-v<version>`, opened in a tab after each update | `ardia.dev/release-notes` |
+| Version | `ardios.env` | `version.env` |
+
+- The name Ardia is still in code identifiers: crates `ardia-*`, the `ardia` CLI, `ARDIA_*` variables and the ArdiaCore framework. They are being renamed in stages. Until a stage lands, use the names that are in the code.
+- These names stay as they are, on purpose and for good: the bundle id `dev.ardia.browser`, the profile data folders and the Keychain item "Ardia Safe Storage". Changing them would break updates for installed copies, lose saved passwords and cookies, and reset macOS permissions.
+- Guides and skills that name upstream things (ardia.dev, `scripts/release.sh`, the `release` and `stats` skills, upstream issues) describe upstream Ardia. In Ardios, follow this section and `ardios-release-train` instead.
 
 Every session loads this file, so it holds only rules that apply everywhere. Read the guide for your area, or the nearest nested `AGENTS.md`, before working there. What the person driving the session says explicitly overrides the workflow defaults here.
 
@@ -16,7 +32,7 @@ The owner's own words:
 
 These rules are for changes after 0.2.53-nightly.5. What that nightly already does stays as it is.
 
-- "me" is the owner of Ardia personally, not whoever is driving the session.
+- "me" is the owner of Ardios personally, not whoever is driving the session.
 - Only the owner can change or remove a rule.
 - Under rules 3, 4 and 5, an agent asks the owner in chat and waits for their answer.
 
@@ -35,14 +51,14 @@ These rules are for changes after 0.2.53-nightly.5. What that nightly already do
 - **Local builds are never required** before a push or a PR: CI runs the full suite. Never start a full local app build, or refuse to push, when the user wants to skip local builds or lacks the toolchain.
 - **Engine builds run on Engine CI**, for all six desktop targets; no local Chromium checkout is needed. A fix that belongs in `engine/` is made there, not worked around in UI code. Check patches with `scripts/engine/series-zero-fuzz.py --platform all` (`.agents/guides/engine.md`).
 - **AI only through the plugin.** The base browser contains and runs no AI code. AI ships as an opt-in first-party plugin on public extension points. Phone exceptions are in `apps/iphone/AGENTS.md`.
-- **Keep the CLI backwards compatible**: `ardia` commands and control-socket contracts keep working through aliases or fallbacks, and nightly CLI builds go out under `@nightly`. Errors tell apart Ardia not running, `cliControl` being off, and a protocol or version mismatch, and say how to fix each.
+- **Keep the CLI backwards compatible**: `ardia` commands and control-socket contracts keep working through aliases or fallbacks, and nightly CLI builds go out under `@nightly`. Errors tell apart Ardios not running, `cliControl` being off, and a protocol or version mismatch, and say how to fix each.
 - **Stay on the user's chosen provider and harness.** Keep repo guidance provider-agnostic, and never start another provider's subagents unless the user names that provider or model.
 - **No attribution lines** in commits or PR descriptions: no `Co-Authored-By: <agent>`, `Generated with ...` or session links.
 - **No unrequested releases or public deploys.** Never publish a release, deploy outside CI or post publicly unless asked. Scheduled and background jobs stop at an open PR.
 
 ## Knowledge
 
-- What helps another contributor or agent belongs in this repo, never in scratch files or local memory: rules and gotchas in `.agents/guides/` or the nearest `AGENTS.md` or `README.md`, Ardia-specific maintainer workflows in `.agents/skills/<name>/SKILL.md` (`.claude/skills` links there). Personal or generic skills stay in each contributor's own skills folder. Local memory holds only personal hostnames, credentials and preferences.
+- What helps another contributor or agent belongs in this repo, never in scratch files or local memory: rules and gotchas in `.agents/guides/` or the nearest `AGENTS.md` or `README.md`, Ardios-specific maintainer workflows in `.agents/skills/<name>/SKILL.md` (`.claude/skills` links there). Personal or generic skills stay in each contributor's own skills folder. Local memory holds only personal hostnames, credentials and preferences.
 - Fix root causes, in the same PR: the code, script, guard or guide that let a problem happen. Never skip or retry a flaky test; drive time from an injected clock and prove the fix under parallel load.
 - Fix outdated or wasteful scripts and docs you come across, here or in a new PR. Stop for the user only on product, safety or anti-abuse decisions, and raise an unanswered one again until it is settled.
 
@@ -89,6 +105,6 @@ These rules are for changes after 0.2.53-nightly.5. What that nightly already do
 | Product specs: Dia parity, config, control socket, CLI, plugins, privacy, known issues | `spec/` |
 | Native iPhone app (SwiftUI + Rust core via UniFFI): layout, build, decisions, gaps | `apps/iphone/AGENTS.md` |
 | Native Android app (Compose + Rust core via UniFFI): layout, build, architecture | `apps/android/README.md` |
-| Ardia maintainer skills (`release`, `stats`, `optimize-ci`, `ardia-design-system`, `ardios-release-train`: where finished work lands and how Ardios versions ship in order) | `.agents/skills/<name>/SKILL.md` |
+| Ardios maintainer skills (`ardios-release-train`: where finished work lands and how Ardios versions ship in order; `ardia-design-system`, `optimize-ci`; `release` and `stats` are upstream Ardia only) | `.agents/skills/<name>/SKILL.md` |
 | Personal workflow and generic design, motion, or language skills | Each contributor's own user skills directory, never this repo (repo rules win on any conflict) |
 | CLI & native GUI skills (`ardia`, `cua-driver`) | Installed/updated via `ardia skills install --auto` |
